@@ -405,6 +405,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: the live counter's end-of-burst summary shows the gross
+  speed with the accuracy, and the net speed below it. Deleting text typed
+  before the burst (held Backspace, Ctrl+Backspace) no longer lowers the net
+  speed, which could fall to a few wpm after a fast burst.
 - `KeyStats.Core`: Caps Lock and Num Lock pressed in an excluded app now toggle
   the tracked lock state, so the next characters typed elsewhere keep the right
   case and numpad meaning.

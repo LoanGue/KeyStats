@@ -9,8 +9,10 @@ public enum LiveMode : byte
     Summary,
 }
 
+/// <param name="Wpm">Vitesse brute : caractères tapés par minute de frappe active, divisés par 5.</param>
 /// <param name="Accuracy">Entre 0 et 1 ; en mode frappe, celle de la rafale en cours.</param>
-public readonly record struct LiveReading(LiveMode Mode, double Wpm, double Cpm, double Accuracy);
+/// <param name="NetWpm">Bilan seulement : même mesure, caractères de la rafale effacés ensuite retranchés.</param>
+public readonly record struct LiveReading(LiveMode Mode, double Wpm, double Cpm, double Accuracy, double NetWpm = 0);
 
 /// <summary>
 /// Données du compteur en direct. Alimenté par le thread d'analyse, lu par l'interface : protégé
@@ -29,8 +31,9 @@ public sealed class LiveMeter
     private long _lastMs = long.MinValue;
     private bool _visible;
 
-    // Rafale en cours (pour le bilan) : suite d'activité sans arrêt de 4 s.
-    private int _chars, _counted, _deleted, _typos;
+    // Rafale en cours (pour le bilan) : suite d'activité sans arrêt de 4 s. _alive : caractères de la rafale
+    // pas encore effacés ; seuls ceux-là sont retranchés, effacer un texte plus ancien n'est pas une faute de frappe.
+    private int _chars, _counted, _deleted, _alive, _typos;
     private long _activeMs;
 
     public LiveMeter(AnalysisSettings? settings = null) => _s = settings ?? AnalysisSettings.Default;
@@ -49,6 +52,7 @@ public sealed class LiveMeter
         {
             long gap = Touch(ms);
             _chars++;
+            _alive++;
             if (gap >= 0 && gap <= _s.ActiveGapMs) _counted++;
             _ms[_head] = ms;
             _space[_head] = CharClass.IsWhitespace(c);
@@ -64,7 +68,9 @@ public sealed class LiveMeter
         lock (_lock)
         {
             Touch(ms);
-            _deleted += n;
+            int own = Math.Min(n, _alive);
+            _alive -= own;
+            _deleted += own;
         }
     }
 
@@ -99,8 +105,8 @@ public sealed class LiveMeter
             }
             if (idle < IdleMs + SummaryMs)
             {
-                double cpm = _activeMs > 0 ? Math.Max(0, _counted - _deleted) * 60000.0 / _activeMs : 0;
-                return new LiveReading(LiveMode.Summary, cpm / 5, cpm, accuracy);
+                double cpm = PerMinute(_counted), net = PerMinute(Math.Max(0, _counted - _deleted));
+                return new LiveReading(LiveMode.Summary, cpm / 5, cpm, accuracy, net / 5);
             }
             _visible = false;
             return default;
@@ -124,9 +130,11 @@ public sealed class LiveMeter
 
     private void ResetStretch()
     {
-        _chars = _counted = _deleted = _typos = 0;
+        _chars = _counted = _deleted = _alive = _typos = 0;
         _activeMs = 0;
     }
+
+    private double PerMinute(int chars) => _activeMs > 0 ? chars * 60000.0 / _activeMs : 0;
 
     /// <summary>Vraie frappe : assez de caractères et d'espaces dans les dernières secondes.</summary>
     private bool ShouldShow(long now)

@@ -55,6 +55,37 @@ public sealed class LiveMeterTests
     }
 
     [Fact]
+    public void Effacer_un_texte_tape_avant_la_rafale_ne_compte_pas_contre_le_bilan()
+    {
+        var meter = new LiveMeter();
+        long ms = Type(meter, "un ancien texte deja tape", T0, 200) + 5000;
+        for (int i = 0; i < 40; i++, ms += 33) meter.OnDelete(ms, 1);
+        long last = Type(meter, "bonjour tout le monde ici les", ms, 200);
+
+        var summary = meter.Read(last + LiveMeter.IdleMs + 500);
+        // 29 caractères comptés en 1 287 + 33 + 5 600 ms de frappe : rien n'est retranché.
+        double cpm = 29 * 60000.0 / (39 * 33 + 33 + 28 * 200);
+        Assert.Equal(LiveMode.Summary, summary.Mode);
+        Assert.Equal(cpm / 5, summary.Wpm, 3);
+        Assert.Equal(cpm / 5, summary.NetWpm, 3);
+    }
+
+    [Fact]
+    public void Bilan_donne_la_vitesse_brute_et_la_vitesse_nette()
+    {
+        var meter = new LiveMeter();
+        long ms = Type(meter, "bonjour tout le monde ici", T0, 200);
+        meter.OnDelete(ms + 200, 1);
+        meter.OnDelete(ms + 300, 1);
+        long last = Type(meter, "ci", ms + 500, 200);
+
+        var summary = meter.Read(last + LiveMeter.IdleMs + 500);
+        // 26 caractères comptés, 2 effacés, en 4 800 + 200 + 100 + 200 + 200 ms.
+        Assert.Equal(26 * 60000.0 / 5500 / 5, summary.Wpm, 3);
+        Assert.Equal(24 * 60000.0 / 5500 / 5, summary.NetWpm, 3);
+    }
+
+    [Fact]
     public void Pause_au_dela_de_2_s_exclue_de_la_vitesse()
     {
         var meter = new LiveMeter();
@@ -117,7 +148,7 @@ public sealed class LiveDisplayTests
     public void Texte_pendant_la_frappe_et_au_bilan()
     {
         Assert.Equal(new LiveText("63 wpm", "315 cpm"), LiveDisplay.Text(LiveMode.Typing, 62.6, 314.8, 0.9));
-        Assert.Equal(new LiveText("63 wpm · 96\u00A0%", "bilan"), LiveDisplay.Text(LiveMode.Summary, 63.4, 317, 0.958));
+        Assert.Equal(new LiveText("63 wpm · 96\u00A0%", "net 55 wpm"), LiveDisplay.Text(LiveMode.Summary, 63.4, 317, 0.958, 54.6));
         Assert.Equal(new LiveText("", ""), LiveDisplay.Text(LiveMode.Hidden, 60, 300, 1));
     }
 
@@ -147,7 +178,7 @@ public sealed class LiveDisplayTests
         Assert.Equal(new LiveText("60 wpm", "300 cpm"), LiveDisplay.Frame(new(LiveMode.Typing, 60, 300, 1), smoother, 0));
         // Une constante de temps plus tard, 63 % du chemin vers 80 : wpm et cpm suivent ensemble.
         Assert.Equal(new LiveText("73 wpm", "363 cpm"), LiveDisplay.Frame(new(LiveMode.Typing, 80, 400, 1), smoother, 1000));
-        Assert.Equal(LiveDisplay.Text(LiveMode.Summary, 80, 400, 0.95), LiveDisplay.Frame(new(LiveMode.Summary, 80, 400, 0.95), smoother, 1250));
+        Assert.Equal(LiveDisplay.Text(LiveMode.Summary, 80, 400, 0.95, 72), LiveDisplay.Frame(new(LiveMode.Summary, 80, 400, 0.95, 72), smoother, 1250));
     }
 
     [Fact]
