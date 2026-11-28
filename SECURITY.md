@@ -1,0 +1,39 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Vulnerabilities are reported privately through GitHub: **Security** tab of the repository,
+then **Report a vulnerability** (https://github.com/LoanGue/KeyStats/security/advisories/new).
+This is the only channel. A vulnerability never goes into a public issue or pull request.
+
+A useful report gives the affected version or commit, the steps to reproduce, and what an
+attacker gains. It never contains real typed text, window titles or a real passphrase.
+
+## Supported versions
+
+Only the latest commit on `main` receives fixes. There are no maintained release branches.
+
+## Scope
+
+KeyStats records keystrokes, so the following count as vulnerabilities:
+
+- typed text, window titles or the private key reaching disk in clear (database, log,
+  temporary file, exception message, crash dump written by KeyStats);
+- the agent being able to decrypt what it records, or the private key outliving the
+  dashboard's lock or close;
+- any network traffic or listening port, or a dependency loaded from the network;
+- another non-administrator Windows account reading the data or driving the agent's named pipe;
+- injected keystrokes being recorded at all;
+- excluded applications or password fields being recorded beyond a key count.
+
+## Out of scope
+
+- A process running under the same Windows account, in any session, can read the data folder
+  and open the agent's named pipe: the pipe is restricted to the current user, not to the
+  session, and the data folder keeps the default per-user permissions. Such a process reads the
+  aggregated statistics, which are stored in clear, but not the encrypted text and titles.
+- A dump of the dashboard process itself written by Windows Error Reporting can hold the
+  passphrase or decrypted text (see "Vie privée" in the README).
+
+The design these guarantees rest on is described in the README ("Vie privée") and in
+CLAUDE.md ("Règles impératives").
