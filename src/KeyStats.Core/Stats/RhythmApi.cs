@@ -26,7 +26,8 @@ public sealed record RhythmCapitals(long Opposite, long SameSide, long CapsLock)
 /// <param name="Fingers">Les dix doigts, de l'auriculaire gauche à l'auriculaire droit.</param>
 public sealed record Rhythm(
     string From, string To, bool DayTablesUnfiltered, double? MedianDelayMs, IReadOnlyList<RhythmBigram> Bigrams,
-    TimeDistribution Hold, long CharPresses, long Overlaps, IReadOnlyList<RhythmFinger> Fingers, RhythmFlow Flow, RhythmCapitals Capitals);
+    TimeDistribution Hold, long CharPresses, long Overlaps, IReadOnlyList<RhythmFinger> Fingers, RhythmFlow Flow, RhythmCapitals Capitals,
+    RhythmRegularity Regularity);
 
 /// <summary>
 /// Route <c>/api/rhythm</c> : bigrammes qui ralentissent, durées d'appui, chevauchement, et doigté AZERTY standard
@@ -57,6 +58,7 @@ public static class RhythmApi
             bigrams.Ranked(MinCount, MaxBigrams), KeyLoad.Hold(holds), m.GetValueOrDefault(DayMetric.CharPresses),
             m.GetValueOrDefault(DayMetric.Overlaps), KeyLoad.Fingers(holds), bigrams.Flow(),
             new RhythmCapitals(m.GetValueOrDefault(DayMetric.ShiftOppositeCapitals), m.GetValueOrDefault(DayMetric.ShiftSameSideCapitals),
-                m.GetValueOrDefault(DayMetric.CapsLockCapitals)));
+                m.GetValueOrDefault(DayMetric.CapsLockCapitals)),
+            RhythmRegularityTable.Read(db, range));
     }
 }

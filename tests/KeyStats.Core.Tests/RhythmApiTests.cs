@@ -114,6 +114,39 @@ public sealed class RhythmApiTests : IDisposable
     }
 
     [Fact]
+    public void Regularite_par_jour_et_sur_la_periode()
+    {
+        var ratio = LogScale.IntervalRatio;
+        int one = ratio.Bucket(1);
+        // Le 26 : 70 intervalles au rythme habituel, 30 deux fois plus lents ; le 25 : 50, tous réguliers.
+        var counts = new int[LogScale.Buckets];
+        counts[one] = 70;
+        counts[ratio.Bucket(2)] = 30;
+        _temp.Db.Exec($"INSERT INTO day_hist VALUES (20261126, {(int)HistogramKind.IntervalRatio}, 0, X'{Convert.ToHexString(HistogramCodec.Encode(counts))}')");
+        _temp.Db.Exec($"INSERT INTO day_hist VALUES (20261125, {(int)HistogramKind.IntervalRatio}, 0, {OneBucket(one, 50)})");
+        AddMetric(20261126, DayMetric.RhythmIntervals, 100);
+        AddMetric(20261126, DayMetric.RhythmHitches, 4);
+        AddMetric(20261126, DayMetric.RhythmWordStarts, 30);
+        AddMetric(20261126, DayMetric.RhythmWordStartHesitations, 3);
+        AddMetric(20261125, DayMetric.RhythmIntervals, 50);
+
+        var g = Read("period=week").Regularity;
+
+        Assert.Equal((150, 4, 30, 3), (g.Intervals, g.Hitches, g.WordStarts, g.Hesitations));
+        Assert.Equal(7, g.Days.Count);
+        var d26 = Assert.Single(g.Days, d => d.Day == "2026-11-26");
+        Assert.Equal(0.04, d26.HitchRate!.Value, 6);
+        // Quartile haut dans la case « deux fois », bas et médiane dans la case « une fois ».
+        double m = ratio.Middle(one);
+        Assert.Equal((ratio.Middle(ratio.Bucket(2)) - m) / (2 * m), d26.Spread!.Value, 6);
+        var d25 = Assert.Single(g.Days, d => d.Day == "2026-11-25");
+        Assert.Equal((0.0, 0.0), (d25.HitchRate, d25.Spread));
+        // Sur la semaine, 120 des 150 au rythme habituel : le quartile haut y reste.
+        Assert.Equal(0, g.Spread!.Value, 6);
+        Assert.All(g.Days.Where(d => d.Day is not ("2026-11-25" or "2026-11-26")), d => Assert.Equal((0, null, null), (d.Intervals, d.HitchRate, d.Spread)));
+    }
+
+    [Fact]
     public void Periode_vide()
     {
         var r = Read("period=day");
@@ -122,6 +155,7 @@ public sealed class RhythmApiTests : IDisposable
         Assert.Equal((null, 0), (r.Hold.MedianMs, r.Hold.Bins.Count));
         Assert.Equal(new RhythmFlow(0, 0, 0), r.Flow);
         Assert.All(r.Fingers, f => Assert.Equal(0, f.Presses));
+        Assert.Equal((0, null), (r.Regularity.Intervals, r.Regularity.Spread));
     }
 
     [Fact]

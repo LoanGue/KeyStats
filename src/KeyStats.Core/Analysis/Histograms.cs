@@ -51,16 +51,19 @@ public sealed class LogScale
     }
 
     /// <summary>Médiane approchée (milieu géométrique de la case médiane), ou NaN si vide.</summary>
-    public double Median(ReadOnlySpan<int> counts)
+    public double Median(ReadOnlySpan<int> counts) => Quantile(counts, 0.5);
+
+    /// <summary>Quantile approché <paramref name="q"/> (entre 0 et 1), milieu de sa case, ou NaN si vide.</summary>
+    public double Quantile(ReadOnlySpan<int> counts, double q)
     {
         long total = 0;
         foreach (int c in counts) total += c;
         if (total == 0) return double.NaN;
-        long half = (total + 1) / 2, run = 0;
+        long target = Math.Max(1, (long)Math.Ceiling(q * total)), run = 0;
         for (int i = 0; i < counts.Length; i++)
         {
             run += counts[i];
-            if (run >= half) return Middle(i);
+            if (run >= target) return Middle(i);
         }
         return Max;
     }
