@@ -13,4 +13,4 @@ Build plan for KeyStats. One issue and one PR per step.
   - [ ] Pages and charts, AZERTY heatmap
   - [ ] Millisecond view and history recalculation
 - [x] 7. `install.ps1`, `uninstall.ps1`, README (#59)
-- [ ] Repository standards: LICENSE, SECURITY.md, CONTRIBUTING.md
+- [x] Repository standards: LICENSE, SECURITY.md, CONTRIBUTING.md (#60)
