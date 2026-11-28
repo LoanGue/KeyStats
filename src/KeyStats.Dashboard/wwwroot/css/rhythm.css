@@ -263,3 +263,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.rhythm-figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 28px;
+}

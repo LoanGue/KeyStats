@@ -25,6 +25,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Dashboard`: Rythme page, "Régularité" card: hitch rate within
+  words, word-start hesitation rate and usual spread around the median
+  interval over the period, plus the hitch rate day by day. `/api/rhythm`
+  gains a `regularity` object with the totals, the spread (half the
+  interquartile range of interval ratios, over the median) and one entry per
+  day of the period.
 - `KeyStats.Core`: rhythm regularity of each writing session. Intervals
   between two letters of a word are divided by the session median; a hitch is
   one at least three times the median and at least 400 ms, a word-start

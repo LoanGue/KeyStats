@@ -59,6 +59,8 @@ Windows 11 range les nouvelles icônes dans le menu déroulant de la zone de not
 
 Le raccourci « KeyStats » du menu Démarrer ouvre le tableau de bord : vue d'ensemble, vitesse, fautes, clavier, rythme, lettres et mots, raccourcis, activité et origine, réglages. Les statistiques s'affichent sans déverrouillage.
 
+La page Rythme mesure aussi la régularité de la frappe : un accroc est un arrêt au milieu d'un mot au moins trois fois plus long que l'intervalle médian de la session (400 ms au minimum), une hésitation le même arrêt avant un mot ; les pauses de plus de 2 secondes ne comptent pas. L'écart habituel indique de combien les intervalles s'éloignent d'ordinaire de la médiane. Les jours enregistrés avant cette mesure se remplissent par un recalcul de l'historique.
+
 Le bouton « Déverrouiller » de l'en-tête ouvre les données chiffrées par Windows Hello ou par la phrase de secours. Une fois déverrouillées, la page Activité et origine affiche les titres de fenêtres ; le recalcul de l'historique et l'ajout de Windows Hello dans Réglages le demandent aussi. La clé reste en mémoire jusqu'au bouton « Verrouiller » ou à la fermeture de la fenêtre. La phrase de secours est la seule façon de relire les données si Windows Hello n'est plus disponible (nouvelle machine, réinstallation de Windows) : elle doit être conservée à part.
 
 La page Réglages modifie les applications exclues, les seuils d'analyse, le compteur en direct, le dossier de sauvegarde et la phrase de secours, propose l'export CSV et le recalcul de l'historique.
