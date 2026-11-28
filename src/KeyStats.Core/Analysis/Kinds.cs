@@ -123,6 +123,15 @@ public enum DayMetric
     ShiftSameSideCapitals = 71,
     /// <summary>Majuscules tapées sous Verr. Maj, sans touche Maj.</summary>
     CapsLockCapitals = 72,
+
+    /// <summary>Intervalles entre deux lettres d'un même mot, dans les sessions dont le rythme est mesuré (<c>RhythmMeter</c>).</summary>
+    RhythmIntervals = 80,
+    /// <summary>Accrocs : intervalles dans un mot au moins trois fois plus longs que la médiane de la session.</summary>
+    RhythmHitches = 81,
+    /// <summary>Débuts de mot (lettre après une espace) dans les mêmes sessions.</summary>
+    RhythmWordStarts = 82,
+    /// <summary>Hésitations avant un mot : même seuil que les accrocs, au début du mot.</summary>
+    RhythmWordStartHesitations = 83,
 }
 
 /// <summary>Histogrammes journaliers (table <c>day_hist</c>). Valeurs enregistrées en base.</summary>
@@ -141,4 +150,6 @@ public enum HistogramKind
     /// (sous-clé = paire de touches, voir <c>OverlapTracker.Sub</c>).
     /// </summary>
     OverlapMs = 5,
+    /// <summary>Intervalle entre deux lettres d'un même mot divisé par la médiane de la session (échelle <c>LogScale.IntervalRatio</c>).</summary>
+    IntervalRatio = 6,
 }
