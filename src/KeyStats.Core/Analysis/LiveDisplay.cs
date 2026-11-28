@@ -15,11 +15,11 @@ public static class LiveDisplay
     /// <summary>Taille et marge du compteur à 96 ppp.</summary>
     public const int Width = 150, Height = 52, Margin = 12;
 
-    /// <summary>Vitesse en cours (wpm, cpm en petit), ou bilan de la rafale (wpm et précision).</summary>
-    public static LiveText Text(LiveMode mode, double wpm, double cpm, double accuracy) => mode switch
+    /// <summary>Vitesse en cours (wpm, cpm en petit), ou bilan de la rafale (wpm brut et précision, wpm net en petit).</summary>
+    public static LiveText Text(LiveMode mode, double wpm, double cpm, double accuracy, double netWpm = 0) => mode switch
     {
         LiveMode.Typing => new($"{Round(wpm)} wpm", $"{Round(cpm)} cpm"),
-        LiveMode.Summary => new($"{Round(wpm)} wpm · {Round(accuracy * 100)}\u00A0%", "bilan"),
+        LiveMode.Summary => new($"{Round(wpm)} wpm · {Round(accuracy * 100)}\u00A0%", $"net {Round(netWpm)} wpm"),
         _ => new("", ""),
     };
 
@@ -39,7 +39,7 @@ public static class LiveDisplay
     /// </summary>
     public static LiveText Frame(LiveReading reading, LiveSmoother smoother, long now)
     {
-        if (reading.Mode != LiveMode.Typing) return Text(reading.Mode, reading.Wpm, reading.Cpm, reading.Accuracy);
+        if (reading.Mode != LiveMode.Typing) return Text(reading.Mode, reading.Wpm, reading.Cpm, reading.Accuracy, reading.NetWpm);
         double wpm = smoother.Next(reading.Wpm, now);
         double cpm = reading.Wpm > 0 ? reading.Cpm * wpm / reading.Wpm : reading.Cpm;
         return Text(reading.Mode, wpm, cpm, reading.Accuracy);
