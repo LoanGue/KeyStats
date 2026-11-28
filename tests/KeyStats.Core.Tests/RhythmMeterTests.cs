@@ -54,6 +54,27 @@ public sealed class RhythmMeterTests
     }
 
     [Fact]
+    public void Ecart_au_dela_de_32767_ms_reste_une_pause_avec_un_temps_actif_long()
+    {
+        // Un écart de 70,3 s tronqué en short donnerait 4,8 s : il serait compté comme un accroc.
+        var settings = new AnalysisSettings { ActiveGapMs = 100_000, SessionGapMs = 120_000 };
+        var stats = new Typist().Type("le chat dort sur le ca").Wait(70_000).Type("napé du salon depuis ce matin").Analyze(settings);
+
+        Assert.Equal(29, Metric(stats, DayMetric.RhythmIntervals));
+        Assert.Equal(0, Metric(stats, DayMetric.RhythmHitches));
+    }
+
+    [Fact]
+    public void Longue_session_agrandit_le_tampon()
+    {
+        var stats = new Typist().Type(string.Join(' ', Enumerable.Repeat(Prose, 10))).Analyze();
+
+        Assert.Equal(300, Metric(stats, DayMetric.RhythmIntervals));
+        Assert.Equal(109, Metric(stats, DayMetric.RhythmWordStarts));
+        Assert.Equal(0, Metric(stats, DayMetric.RhythmHitches));
+    }
+
+    [Fact]
     public void Seuil_minimal_de_400_ms_en_frappe_rapide()
     {
         // À 100 ms par touche, 3 fois la médiane ferait 300 ms : un écart de 350 ms n'est pas un accroc.

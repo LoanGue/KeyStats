@@ -128,7 +128,7 @@ public enum DayMetric
     RhythmIntervals = 80,
     /// <summary>Accrocs : intervalles dans un mot au moins trois fois plus longs que la médiane de la session.</summary>
     RhythmHitches = 81,
-    /// <summary>Débuts de mot (lettre après une espace) dans les mêmes sessions.</summary>
+    /// <summary>Débuts de mot (lettre après un blanc : espace, tabulation ou saut de ligne) dans les mêmes sessions.</summary>
     RhythmWordStarts = 82,
     /// <summary>Hésitations avant un mot : même seuil que les accrocs, au début du mot.</summary>
     RhythmWordStartHesitations = 83,
