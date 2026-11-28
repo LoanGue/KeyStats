@@ -121,3 +121,14 @@ dotnet run --project src/KeyStats.Dashboard -- --db $env:TEMP\keystats-test.db
 ```
 
 La fenêtre affiche une page WebView2 servie en mémoire sous `https://keystats.app/` : les fichiers de `wwwroot` et les routes `/api/…` passent par l'interception des requêtes, sans serveur ni port ouvert. Toute autre adresse est refusée. Le profil WebView2 est rangé dans `webview\`, à côté de la base. Le corps de la requête qui porte la phrase de secours est effacé après usage, mais les chaînes JavaScript et .NET restent en mémoire jusqu'au passage du ramasse-miettes : un vidage après plantage peut donc la contenir (voir « Vie privée »).
+
+## Sécurité
+
+Les vulnérabilités se signalent en privé par l'onglet Security du dépôt, selon [SECURITY.md](SECURITY.md), et jamais dans une issue publique.
+
+## Licences
+
+KeyStats est distribué sous licence MIT ([LICENSE](LICENSE)). Deux éléments tiers gardent leur propre licence, détaillés dans [NOTICE](NOTICE) :
+
+- la table des longueurs de mots en français, dérivée de [Lexique 4.15](http://www.lexique.org) (New, Pallier, Schalchli, Bourgin et Gimenes, 2026), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ;
+- Apache ECharts 6.1.0, sous licence Apache 2.0, dans `src/KeyStats.Dashboard/wwwroot/vendor/echarts/`.
