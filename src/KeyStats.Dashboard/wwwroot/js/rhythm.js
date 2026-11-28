@@ -5,12 +5,16 @@ import { chartCard, drawCharts } from "./chart-card.js";
 import { bigramsCard } from "./rhythm-bigrams.js";
 import { fingersCard, flowSection } from "./rhythm-hands.js";
 import { holdCard } from "./rhythm-hold.js";
+import { regularityCard } from "./rhythm-regularity.js";
 import { el, showEmptyPeriod } from "./states.js";
 import { unfilteredKeys } from "./typos.js";
 
-/** Rien à montrer : ni appui de caractère, ni enchaînement, ni durée d'appui. */
+/** Rien à montrer : ni appui de caractère, ni enchaînement, ni durée d'appui, ni rythme mesuré. */
 const isEmpty = (data) =>
-  !data.charPresses && !data.bigrams.length && !data.hold.bins.length;
+  !data.charPresses &&
+  !data.bigrams.length &&
+  !data.hold.bins.length &&
+  !data.regularity.intervals;
 
 export async function renderRhythm(view, ctx) {
   const data = await getJson(`/api/rhythm${ctx.query}`);
@@ -26,11 +30,18 @@ export async function renderRhythm(view, ctx) {
     holdCard(data.hold, data.charPresses, data.overlaps),
     fingersCard(data.fingers),
   ].map((c) => chartCard({ ...c, footnote }));
+  // La régularité, pleine largeur, vient après la paire doigts / enchaînements pour ne pas la séparer.
+  const regularity = chartCard({
+    ...regularityCard(data.regularity),
+    footnote,
+  });
   const grid = el("div", "chart-grid");
   grid.append(
     ...cards.map((c) => c.section),
     flowSection(data.flow, data.capitals, footnote),
+    regularity.section,
   );
+  cards.push(regularity);
   view.replaceChildren(grid);
   await drawCharts(cards, ctx.isCurrent);
 }
