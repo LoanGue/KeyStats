@@ -25,6 +25,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Core`: rhythm regularity of each writing session. Intervals
+  between two letters of a word are divided by the session median; a hitch is
+  one at least three times the median and at least 400 ms, a word-start
+  hesitation the same gap before a word. Stored as day metrics (80 to 83) and a
+  day histogram of interval ratios (`IntervalRatio`); recomputing from the raw
+  archive fills them for past days.
 - `LICENSE` (MIT) and `NOTICE`: the French word-length table derived from
   Lexique 4.15 stays under CC BY-SA 4.0, and the vendored Apache ECharts under
   Apache 2.0. `SECURITY.md` makes GitHub private vulnerability reporting the

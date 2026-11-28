@@ -15,6 +15,8 @@ public sealed class LogScale
     public static LogScale BigramLatency { get; } = new(10, 1000);
     public static LogScale DetectionDelay { get; } = new(50, 30000);
     public static LogScale Overlap { get; } = new(5, 1000);
+    /// <summary>Rapport sans unité : intervalle dans un mot sur la médiane de la session.</summary>
+    public static LogScale IntervalRatio { get; } = new(0.25, 8);
 
     private readonly double _ratio;
 

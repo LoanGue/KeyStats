@@ -44,7 +44,8 @@ public sealed class SessionRecord
 }
 
 /// <summary>Un caractère tapé pendant la session, avec le précédent pour les bigrammes ('\0' : pas de bigramme).</summary>
-internal readonly record struct CharObservation(char C, char Prev, short LatencyMs);
+/// <remarks><c>LatencyMs</c> est borné pour les bigrammes, <c>GapMs</c> au temps actif ; -1 au-delà ou sans précédent.</remarks>
+internal readonly record struct CharObservation(char C, char Prev, short LatencyMs, short GapMs);
 
 /// <summary>
 /// Accumule une session de frappe, décide à la fin si c'est de l'écriture et verse alors ses
@@ -71,6 +72,7 @@ public sealed class SessionBuilder : ICorrectionSink
     private bool _counted;
     private readonly HashSet<char> _distinct = [];
     private readonly List<CharObservation> _chars = [];
+    private readonly RhythmMeter _rhythm = new();
     private readonly List<(long Minute, int Ms)> _writing = [];
     private readonly int[] _wordLengths = new int[MaxWordLength + 1];
     private int _wordLen;
@@ -158,7 +160,8 @@ public sealed class SessionBuilder : ICorrectionSink
         char prev = isolated ? '\0' : _prev;
         long latency = ms - _prevMs;
         short lat = prev != '\0' && latency >= 0 && latency <= _s.BigramMaxLatencyMs ? (short)latency : (short)-1;
-        _chars.Add(new CharObservation(c, prev, lat));
+        short gap = prev != '\0' && latency >= 0 && latency <= _s.ActiveGapMs ? (short)latency : (short)-1;
+        _chars.Add(new CharObservation(c, prev, lat, gap));
         _prev = isolated ? '\0' : c;
         _prevMs = ms;
 
@@ -306,6 +309,7 @@ public sealed class SessionBuilder : ICorrectionSink
             _stats.AddChar(day, r.Kind, o.C);
             if (o.Prev != '\0') _stats.AddBigram(day, o.Prev, o.C, o.LatencyMs);
         }
+        _rhythm.Commit(_stats, day, _chars);
         for (int len = 1; len <= MaxWordLength; len++)
         {
             if (_wordLengths[len] > 0) _stats.AddWordLength(day, r.Kind, len, _wordLengths[len]);
