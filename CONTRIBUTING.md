@@ -33,3 +33,7 @@ To restore the former CI, change the ruleset first, then the workflow:
 
 1. In the `main` ruleset, replace the required `pr-gate` check with the checks of the restored workflow (or remove the requirement). Otherwise every open PR stays blocked on a check that no longer reports.
 2. Restore `.github/workflows/ci.yml` from history and delete `pr-gate.yml` in a PR.
+
+## Licence
+
+Contributions are accepted under the MIT License of the repository (see `LICENSE`). Third-party material keeps its own licence and is listed in `NOTICE`.
