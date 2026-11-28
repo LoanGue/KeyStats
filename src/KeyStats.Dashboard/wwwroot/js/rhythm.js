@@ -17,7 +17,11 @@ const isEmpty = (data) =>
   !data.regularity.intervals;
 
 export async function renderRhythm(view, ctx) {
-  const data = await getJson(`/api/rhythm${ctx.query}`);
+  // Le seuil de pause vient des réglages, facultatif pour la note de la régularité.
+  const [data, settings] = await Promise.all([
+    getJson(`/api/rhythm${ctx.query}`),
+    getJson("/api/settings").catch(() => null),
+  ]);
   if (!ctx.isCurrent()) return;
   if (isEmpty(data)) {
     showEmptyPeriod(view, ctx);
@@ -32,7 +36,10 @@ export async function renderRhythm(view, ctx) {
   ].map((c) => chartCard({ ...c, footnote }));
   // La régularité, pleine largeur, vient après la paire doigts / enchaînements pour ne pas la séparer.
   const regularity = chartCard({
-    ...regularityCard(data.regularity),
+    ...regularityCard(
+      data.regularity,
+      settings?.thresholds?.activeGapMs ?? null,
+    ),
     footnote,
   });
   const grid = el("div", "chart-grid");

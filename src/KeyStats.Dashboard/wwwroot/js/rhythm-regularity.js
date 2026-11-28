@@ -1,7 +1,7 @@
 // Carte « Régularité » de la page Rythme : accrocs au milieu des mots, hésitations avant un mot, dispersion.
 
 import { baseOption, token, valueAxis } from "./charts.js";
-import { dayLong, dayTick, nf, nf1, pct } from "./format.js";
+import { dayLong, dayTick, nf, nf1, pct, shortDelay } from "./format.js";
 import { figure } from "./rhythm-hold.js";
 import { el } from "./states.js";
 
@@ -70,13 +70,19 @@ function option(days) {
   };
 }
 
-export function regularityCard(g) {
+/** Seuil de pause des réglages, s'il a pu être lu : au-delà, un arrêt ne compte ni comme accroc ni comme hésitation. */
+const pauses = (pauseMs) =>
+  pauseMs == null
+    ? "Les arrêts plus longs que le seuil de pause des Réglages ne comptent pas."
+    : `Les arrêts de plus de ${shortDelay(pauseMs)} (seuil de pause des Réglages) ne comptent pas.`;
+
+export function regularityCard(g, pauseMs) {
   const card = {
     title: "Régularité",
     note:
       "Un accroc est un arrêt au milieu d'un mot au moins trois fois plus long que l'intervalle médian de la session, " +
-      "400 ms au minimum ; une hésitation, le même arrêt avant la première lettre d'un mot. Les pauses de plus de 2 s ne comptent pas. " +
-      "L'écart habituel dit de combien les intervalles s'éloignent d'ordinaire de la médiane.",
+      `400 ms au minimum ; une hésitation, le même arrêt avant la première lettre d'un mot. ${pauses(pauseMs)} ` +
+      "L'écart habituel dit de combien les intervalles s'éloignent d'ordinaire de la médiane, à 10 % près environ.",
     className: "rhythm-regularity",
     wide: true,
   };
