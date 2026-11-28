@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `LICENSE` (MIT) and `NOTICE`: the French word-length table derived from
+  Lexique 4.15 stays under CC BY-SA 4.0, and the vendored Apache ECharts under
+  Apache 2.0. `SECURITY.md` makes GitHub private vulnerability reporting the
+  only reporting channel. The README links both.
+
 - `KeyStats.Dashboard`: the "Détail à la milliseconde" page replays one
   session key by key once the data is unlocked. Sessions of the period are
   listed with a search by application or date; the chosen one is drawn on two
