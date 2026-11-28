@@ -1,0 +1,28 @@
+KeyStats
+Copyright (c) 2026 LoanGue
+
+KeyStats is released under the MIT License (see LICENSE), except for the
+third-party material below, which keeps its own licence.
+
+French word lengths
+-------------------
+The table of French word lengths in src/KeyStats.Core/Reference/WordLengths.cs
+(occurrences per million by word length, and the 3.95 letters average) is
+derived from Lexique 4.15: the orthographic forms (1_Mot) weighted by their
+film-subtitle frequency (11_FreqOrtho), split at non-letters, then counted by
+length.
+
+  Source:  Lexique 4.15, http://www.lexique.org
+  Authors: New, Pallier, Schalchli, Bourgin and Gimenes (2026),
+           Behavior Research Methods 58(5), 140
+  Licence: Creative Commons Attribution-ShareAlike 4.0 International
+           (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+
+This derived table is distributed under CC BY-SA 4.0, not under the MIT
+License.
+
+Apache ECharts
+--------------
+src/KeyStats.Dashboard/wwwroot/vendor/echarts/echarts.min.js is Apache ECharts
+6.1.0, distributed under the Apache License 2.0. Its LICENSE and NOTICE files
+sit next to it; VENDOR.md gives its source and checksums.
