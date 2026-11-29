@@ -92,8 +92,10 @@ export function keyCard(ctx) {
       return status.show(failure(error), true);
     }
     enrolling = false;
-    // Carte quittée pendant l'invite : Hello activé ne passe pas sous silence.
+    // Carte quittée pendant l'invite : l'état de la clé est relu pour la prochaine visite, et Hello
+    // activé ne passe pas sous silence.
     if (!section.isConnected) {
+      ctx.refreshKey();
       if (result.outcome === "done") ctx.notify(texts.done);
       return;
     }
