@@ -450,6 +450,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the cells of the "Touches enfoncées ensemble" matrix
+  can be reached from the keyboard (#327). Tab enters the matrix on one cell,
+  the arrow keys, Home and End move between cells, and the line under the
+  matrix shows the focused or hovered cell's count and last use, which was
+  only in a mouse tooltip before.
 - `KeyStats.Dashboard`: when the key state cannot be read, the Détail à la
   milliseconde page says so with a Réessayer button instead of showing the lock
   card, which pointed to Réglages as if the data were locked.
