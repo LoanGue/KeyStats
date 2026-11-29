@@ -33,7 +33,7 @@ export async function renderSettings(view, ctx) {
     keyCard(ctx),
     recomputeCard(ctx),
     backupCard(backup, ctx.retry),
-    exportCard(ctx.query),
+    exportCard(ctx),
   );
   view.replaceChildren(grid);
 }
