@@ -51,14 +51,21 @@ public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? P
     /// <c>kind</c> (prose, mixed, code). <paramref name="firstDay"/> est le premier jour enregistré, pour
     /// « all » (null : base vide, la plage se réduit à aujourd'hui). Null si un paramètre est invalide.
     /// </summary>
-    public static StatsFilter? Parse(WebQuery query, int today, int? firstDay)
+    public static StatsFilter? Parse(WebQuery query, int today, int? firstDay) => Parse(query, today, () => firstDay);
+
+    /// <summary>
+    /// Comme <see cref="Parse(WebQuery, int, int?)"/>, mais <paramref name="firstDay"/> n'est lu que pour
+    /// « all » : les autres périodes n'en ont pas besoin.
+    /// </summary>
+    public static StatsFilter? Parse(WebQuery query, int today, Func<int?> firstDay)
     {
+        ArgumentNullException.ThrowIfNull(firstDay);
         ArgumentNullException.ThrowIfNull(query);
         if (!TryPeriod(query["period"], out var period) || !TryKind(query["kind"], out var kind)
             || !query.TryGetId("app", out int? app) || !query.TryGetId("device", out int? device))
             return null;
         if (period == StatsPeriod.All)
-            return new StatsFilter(period, new DayRange(Math.Min(firstDay ?? today, today), today), null, app, kind, device);
+            return new StatsFilter(period, new DayRange(Math.Min(firstDay() ?? today, today), today), null, app, kind, device);
         var range = new DayRange(LocalDayClock.KeyOf(LocalDayClock.DateOf(today).AddDays(1 - DaysOf(period))), today);
         return new StatsFilter(period, range, range.Before(), app, kind, device);
     }

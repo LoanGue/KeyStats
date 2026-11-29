@@ -421,6 +421,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: the statistics routes read the first recorded day from
+  `day_metric` only for `period=all`, instead of on every request (#134).
 - `KeyStats.Dashboard`: a view that answers within 150 ms replaces the previous
   one directly; the loading skeleton only appears for a slower view, so it no
   longer flashes on every filter change. The view is marked `aria-busy` while
