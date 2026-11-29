@@ -489,6 +489,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: a WAL truncation refused after a passphrase or Windows Hello
+  change (the agent reading at that moment) is retried when the dashboard
+  closes its database, so the old key envelope no longer stays in
+  `keystats.db-wal` while the agent runs; refusals are counted (#397).
 - `KeyStats.Dashboard`: when the answer to the setup wizard's request is lost
   and "Réessayer" then finds encryption already set up, the wizard reads the
   key state again and shows the confirmation with the real Windows Hello

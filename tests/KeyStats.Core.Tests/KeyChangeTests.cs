@@ -113,6 +113,28 @@ public sealed class KeyChangeTests : IDisposable
         Assert.False(Contains(ReadFilesOpen(), old.Wrapped));
     }
 
+    [Fact]
+    public void Journal_refuse_retente_a_la_fermeture_du_tableau_de_bord()
+    {
+        SetUp(withHello: false);
+        Assert.True(_session.TryUnlockWithPassphrase(_temp.Db, Phrase));
+        _temp.Db.Exec("PRAGMA busy_timeout = 100");
+        string wal = _temp.DbPath + "-wal";
+
+        using var agent = KeyStatsDb.Open(_temp.DbPath);
+        agent.Exec("BEGIN");
+        Assert.Equal(1L, agent.Scalar("SELECT count(*) FROM key_store"));
+        Rewrap(KeyStoreKind.Passphrase);
+        Assert.True(_temp.Db.WalTruncatePending);
+        Assert.Equal(1, _temp.Db.WalTruncateRefusals);
+        agent.Exec("COMMIT");
+
+        // L'agent garde la base ouverte : seul le tableau de bord peut vider le journal en fermant la sienne.
+        Assert.NotEqual(0, new FileInfo(wal).Length);
+        _temp.Reopen();
+        Assert.Equal(0, new FileInfo(wal).Length);
+    }
+
     private void Rewrap(KeyStoreKind kind)
     {
         if (kind == KeyStoreKind.Passphrase) KeyRewrap.SetPassphrase(_temp.Db, _session, NewPhrase, 2, Iterations);

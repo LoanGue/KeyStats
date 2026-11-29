@@ -23,8 +23,9 @@ public static class KeyStoreQueries
     /// Remplace la protection du même type en une transaction : l'ancienne enveloppe est écrasée de zéros
     /// dans sa page (<c>secure_delete</c>), puis le journal WAL est reporté dans la base et vidé, pour que
     /// ni le fichier ni son journal ne la gardent. Si une lecture d'une autre connexion (l'agent) bloque ce
-    /// report au-delà du délai d'attente, l'écriture reste faite, mais les anciennes pages restent dans le
-    /// journal jusqu'à ce que l'agent le réécrive ou le vide en fermant la base.
+    /// report au-delà du délai d'attente, l'écriture reste faite, et le vidage est retenté à la fermeture de
+    /// cette connexion (<see cref="KeyStatsDb.WalTruncatePending"/>) ; d'ici là, les anciennes pages restent
+    /// dans le journal.
     /// </summary>
     public static void ReplaceKeyStore(this KeyStatsDb db, KeyStoreEntry e)
     {
@@ -41,7 +42,7 @@ public static class KeyStoreQueries
         {
             db.Exec($"PRAGMA secure_delete = {previous}");
         }
-        db.TruncateWal();
+        db.TruncateWalOrRetryLater();
     }
 
     public static IReadOnlyList<KeyStoreEntry> GetKeyStore(this KeyStatsDb db)
