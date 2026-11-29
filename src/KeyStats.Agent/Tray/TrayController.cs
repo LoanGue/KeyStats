@@ -8,10 +8,11 @@ namespace KeyStats.Agent.Tray;
 /// Relie l'icône à <see cref="PauseSources"/> : sélection (clic gauche, Entrée) +5 min, menu du clic droit, infobulle
 /// tenue à jour par une minuterie d'une seconde, active seulement pendant une pause à durée fixée.
 /// Chaque clic qui prolonge la pause est confirmé par <paramref name="snoozed"/> (pause restante, en ms).
-/// Thread de la fenêtre de session uniquement.
+/// Les commandes qui ne touchent pas la pause (statistiques, compteur) passent à <paramref name="other"/>, et
+/// <paramref name="counterOn"/> coche le compteur dans le menu. Thread de la fenêtre de session uniquement.
 /// </summary>
 internal sealed class TrayController(PauseSources pauses, Func<long> now, Func<TimeZoneInfo> zone,
-    Action<PauseTransition> apply, Action<long> snoozed) : IDisposable
+    Action<PauseTransition> apply, Action<long> snoozed, Func<bool> counterOn, Action<TrayCommand> other) : IDisposable
 {
     private const nuint TickTimer = 1;
 
@@ -39,7 +40,7 @@ internal sealed class TrayController(PauseSources pauses, Func<long> now, Func<T
                 break;
             case TrayApi.WM_CONTEXTMENU:
                 long snoozeUntil = pauses.SnoozeUntil;
-                _ = Execute(TrayMenu.Show(_hwnd, (short)(wParam & 0xFFFF), (short)((wParam >> 16) & 0xFFFF), snoozeUntil != 0));
+                _ = Execute(TrayMenu.Show(_hwnd, (short)(wParam & 0xFFFF), (short)((wParam >> 16) & 0xFFFF), snoozeUntil != 0, counterOn()));
                 break;
         }
     }
@@ -100,6 +101,7 @@ internal sealed class TrayController(PauseSources pauses, Func<long> now, Func<T
             case TrayCommand.SnoozeUntilResumed: Changed(pauses.SnoozeUntilResumedManually(t)); break;
             case TrayCommand.ResumeNow: Changed(pauses.ResumeNow(t)); break;
             case TrayCommand.Quit: _ = User32.PostMessage(_hwnd, User32.WM_CLOSE, 0, 0); break;
+            case TrayCommand.OpenStats or TrayCommand.ToggleCounter: other(command); break;
         }
         return true;
     }

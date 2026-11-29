@@ -26,7 +26,6 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private const int ERROR_GEN_FAILURE = 31; // repli si Windows ne donne pas de code
     private static RawInputCapture? s_current;
 
-    private const int VK_CAPITAL = 0x14, VK_NUMLOCK = 0x90;
     // Messages privés de la fenêtre de capture seule : la fenêtre de session a les siens (TrayIcon,
     // ControlBridge), les mêmes valeurs n'y entrent pas en conflit.
     // Recalage demandé par un autre thread (réveil, déverrouillage, changement d'heure).
@@ -38,7 +37,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private const uint ResyncPeriodMs = 10 * 60 * 1000;
 
     private readonly EventRing _ring;
-    private readonly RingWriter _writer;
+    private readonly LockedWriter _writer;
     private readonly EventWaitHandle _signal;
     private readonly EventClock _clock = new();
     private readonly Dictionary<nint, ushort> _devices = new(8);
@@ -56,7 +55,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
     public RawInputCapture(EventRing ring, EventWaitHandle signal, FocusChannel? focus = null, ExclusionList? exclusions = null)
     {
         _ring = ring;
-        _writer = new RingWriter(ring, ReadLocks);
+        _writer = new LockedWriter(ring);
         _signal = signal;
         _focus = focus;
         if (focus is not null) _watcher = new ForegroundWatcher(focus, exclusions ?? ExclusionList.Default, ring, _clock, signal);
@@ -131,6 +130,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
                 _ready.Set();
                 return;
             }
+            _writer.Seed(ReadLocks());
             _ready.Set();
             // Sans minuterie, l'heure reste juste jusqu'au prochain recalage demandé : l'échec est ignoré.
             _ = Timers.SetTimer(_hwnd, ResyncTimer, ResyncPeriodMs, 0);
@@ -228,13 +228,15 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private void OnKeyboard(nint device, RAWKEYBOARD* kb)
     {
         _counters.KeyboardMessages++;
+        bool keyUp = (kb->Flags & RawInputDecoder.KeyBreak) != 0;
         if (!RawInputDecoder.Keyboard(kb->MakeCode, kb->Flags, kb->VKey, device != 0, out var kind, out var key))
         {
             if (device == 0) _counters.Injected++;
             else _counters.Ignored++;
+            _writer.Skip(kb->VKey, keyUp);
             return;
         }
-        Push(new InputEvent(_clock.NowMs(), kind, key, DeviceId(device)));
+        Push(new InputEvent(_clock.NowMs(), kind, key, DeviceId(device)), kb->VKey, keyUp);
     }
 
     private void OnMouse(nint device, RAWMOUSE* mouse)
@@ -247,7 +249,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
         for (int i = 0; i < n; i++) Push(events[i]);
     }
 
-    private void Push(in InputEvent e)
+    private void Push(in InputEvent e, ushort virtualKey = 0, bool keyUp = false)
     {
         // Un changement de fenêtre resté sans marqueur passe avant, sinon la frappe serait rangée sous
         // la fenêtre précédente. S'il n'a toujours pas de place, la frappe est perdue avec lui
@@ -255,21 +257,22 @@ internal sealed unsafe class RawInputCapture : IDisposable
         if (_focus is { HasPending: true } focus && !focus.RepublishPending(_ring))
         {
             _writer.MarkLost();
+            _writer.Skip(virtualKey, keyUp);
             _counters.Lost++;
         }
-        else if (_writer.Write(e))
+        else if (_writer.Write(e, virtualKey, keyUp))
             _counters.Written++;
         else
             _counters.Lost++;
         _signal.Set();
     }
 
-    /// <summary>Verr Maj et Verr Num, lus sur le thread de capture pour la remise à zéro.</summary>
+    /// <summary>Verr Maj et Verr Num au démarrage de la capture, point de départ du <see cref="LockTracker"/>.</summary>
     private static LockKeys ReadLocks()
     {
         var locks = LockKeys.None;
-        if ((User32.GetKeyState(VK_CAPITAL) & 1) != 0) locks |= LockKeys.CapsLock;
-        if ((User32.GetKeyState(VK_NUMLOCK) & 1) != 0) locks |= LockKeys.NumLock;
+        if ((User32.GetKeyState(LockTracker.VK_CAPITAL) & 1) != 0) locks |= LockKeys.CapsLock;
+        if ((User32.GetKeyState(LockTracker.VK_NUMLOCK) & 1) != 0) locks |= LockKeys.NumLock;
         return locks;
     }
 
