@@ -13,6 +13,10 @@ function fakeNode(tag) {
     focused: false,
     focus() {
       this.focused = true;
+      globalThis.document.activeElement = this;
+    },
+    contains(node) {
+      return this.children.includes(node);
     },
     replaceChildren(...nodes) {
       this.children = nodes;
@@ -46,7 +50,16 @@ test("closing a notice moves the focus to the given node", () => {
   const title = fakeNode("h1");
   showNotice(region, "Phrase changée.", title);
   region.children[1].click();
+  assert.deepEqual(region.children, []);
   assert.equal(title.focused, true);
+});
+
+test("a notice replacing a focused one focuses its own close button", () => {
+  const region = fakeNode("div");
+  showNotice(region, "Premier.");
+  region.children[1].focus();
+  showNotice(region, "Second.");
+  assert.equal(globalThis.document.activeElement, region.children[1]);
 });
 
 test("a new notice replaces the previous one", () => {
