@@ -21,22 +21,18 @@ internal struct FocusCounters
 internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionList exclusions, EventRing ring, EventClock clock, EventWaitHandle signal) : IDisposable
 {
     private const int TitleMax = 512, PathMax = 1024, ERROR_ACCESS_DENIED = 5;
-    private const uint HostedRetryMs = 250;
-    private const int HostedRetries = 40; // 10 s : au-delà, le cadre reste jugé exclu
     private const uint TitleCheckMs = 500;
     private static ForegroundWatcher? s_current;
 
     private readonly FocusTracker _tracker = new(exclusions);
     private readonly TitleDebounce _titles = new();
+    private readonly HostedAppResolver _hosted = new((nint)(delegate* unmanaged<nint, uint, nuint, uint, void>)&OnHostedRetry);
     private nuint _titleTimer;
     private FocusCounters _counters;
     private nint _foregroundHook, _nameHook, _window;
     private uint _pid = uint.MaxValue; // aucun processus lu
-    private uint _hostedPid; // appli du Store dans le cadre au premier plan, 0 sinon
-    private nuint _hostedTimer;
-    private int _hostedRetriesLeft;
     private string _exe = "";
-    private bool _elevated, _excluded, _frameHost;
+    private bool _elevated, _excluded;
 
     public FocusCounters Counters => _counters;
 
@@ -91,7 +87,7 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     /// <summary>Sur le thread de capture, avant la fin de sa boucle de messages.</summary>
     public void Dispose()
     {
-        StopHostedRetry();
+        _hosted.Dispose();
         StopTitleTimer();
         Unhook(ref _nameHook);
         Unhook(ref _foregroundHook);
@@ -127,13 +123,12 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         uint pid;
         _ = WinEvents.GetWindowThreadProcessId(hwnd, &pid);
         // Un autre cadre du Store héberge une autre appli : relu comme un autre processus.
-        if (pid != _pid || (_frameHost && hwnd != _window)) SwitchProcess(pid);
-        if (_frameHost && _hostedPid == 0) AdoptHosted(hwnd);
+        if (pid != _pid || (_hosted.FrameHost && hwnd != _window)) SwitchProcess(pid);
+        if (_hosted.TryAdopt(hwnd, _pid)) AdoptHosted();
         _window = hwnd;
-        if (_frameHost && _hostedPid == 0) StartHostedRetry();
-        else StopHostedRetry();
+        if (!_hosted.Schedule()) _counters.HookErrors++;
         string title = _excluded ? "" : ReadTitle(hwnd);
-        uint owner = _hostedPid != 0 ? _hostedPid : pid;
+        uint owner = _hosted.HostedPid != 0 ? _hosted.HostedPid : pid;
         long now = clock.NowMs();
         if (_tracker.Observe(new ForegroundWindow(now, hwnd, (int)owner, _exe, title, _elevated)) is { } change) Route(change, now);
     }
@@ -163,11 +158,8 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     private void SwitchProcess(uint pid)
     {
         _pid = pid;
-        _hostedPid = 0;
-        StopHostedRetry();
-        _hostedRetriesLeft = HostedRetries;
         ReadProcess(pid);
-        _frameHost = HostedApp.IsFrameHost(_exe);
+        _hosted.Reset(HostedApp.IsFrameHost(_exe));
         _exe = HostedApp.Judged(_exe);
         _excluded = _tracker.IsExcluded(_exe);
         Unhook(ref _nameHook);
@@ -184,15 +176,12 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
 
     /// <summary>
     /// Cadre du Store : nom, élévation et exclusion pris de l'appli hébergée dès qu'elle a sa fenêtre
-    /// enfant. Jusque-là le cadre est jugé exclu, et la recherche refaite par minuterie. Le crochet des
-    /// titres se pose alors sur le cadre, qui porte le titre.
+    /// enfant. Jusque-là le cadre est jugé exclu, et la recherche refaite par <see cref="HostedAppResolver"/>.
+    /// Le crochet des titres se pose alors sur le cadre, qui porte le titre.
     /// </summary>
-    private void AdoptHosted(nint frame)
+    private void AdoptHosted()
     {
-        uint hosted = HostedApp.Find(frame, _pid);
-        if (hosted == 0) return;
-        _hostedPid = hosted;
-        ReadProcess(hosted);
+        ReadProcess(_hosted.HostedPid);
         _excluded = _tracker.IsExcluded(_exe);
         if (!_excluded && _nameHook == 0) HookNames();
     }
@@ -231,28 +220,14 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         if (!_titles.Holding) StopTitleTimer();
     }
 
-    /// <summary>Minuterie du thread de capture, sans fenêtre : livrée par sa boucle de messages.</summary>
-    private void StartHostedRetry()
-    {
-        if (_hostedTimer != 0 || _hostedRetriesLeft <= 0) return;
-        _hostedTimer = Timers.SetTimer(0, 0, HostedRetryMs, (nint)(delegate* unmanaged<nint, uint, nuint, uint, void>)&OnHostedRetry);
-        if (_hostedTimer == 0) _counters.HookErrors++;
-    }
-
-    private void StopHostedRetry()
-    {
-        if (_hostedTimer != 0) _ = Timers.KillTimer(0, _hostedTimer);
-        _hostedTimer = 0;
-    }
-
+    /// <summary>Rappel de la minuterie de <see cref="HostedAppResolver"/>, livré par la boucle de messages du thread de capture.</summary>
     [UnmanagedCallersOnly]
     private static void OnHostedRetry(nint hwnd, uint msg, nuint id, uint time)
     {
         if (s_current is not { } w) return;
         try
         {
-            if (--w._hostedRetriesLeft <= 0) w.StopHostedRetry();
-            if (w._frameHost && w._hostedPid == 0) w.Observe(w._window);
+            if (w._hosted.Tick(w._window)) w.Observe(w._window);
         }
         catch (Exception)
         {

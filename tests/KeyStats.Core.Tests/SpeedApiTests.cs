@@ -52,9 +52,16 @@ public sealed class SpeedApiTests : IDisposable
         _temp.Db.Exec("UPDATE session SET utc_offset_min = -300 WHERE start_ms = 2000");
         var s = Read("period=week");
         Assert.Equal([null, 19], s.Sessions.Select(x => x.LocalHour));
-        Assert.Equal(5, SpeedApi.LocalHour(30 * 60_000, 270));
-        Assert.Equal(23, SpeedApi.LocalHour(0, -1));
     }
+
+    [Theory]
+    [InlineData(30 * 60_000L, 270, 5)]
+    [InlineData(0L, -1, 23)]
+    [InlineData(0L, 0, 0)]
+    [InlineData(23 * 3_600_000L, 60, 0)]
+    [InlineData(-3_600_000L, 0, 23)]
+    public void Heure_locale_ramenee_entre_0_et_23(long startMs, int offsetMin, int hour) =>
+        Assert.Equal(hour, SpeedApi.LocalHour(startMs, offsetMin));
 
     [Fact]
     public void Filtre_d_appli_sur_les_sessions_et_les_semaines()

@@ -503,6 +503,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the Vitesse page buckets sessions per hour with the
+  `localHour` of `/api/speed`, the hour in the time zone in force when the
+  session was typed, so a time-zone change no longer moves older sessions
+  (#493, #186). Sessions written before the offset was kept fall back to the
+  browser's hour until a recompute from the raw data. Recorder tests prove
+  that two sessions around a zone change or a daylight saving change keep
+  their own `utc_offset_min` (#495).
 - `KeyStats.Core`, `KeyStats.Dashboard`: the first-run wizard no longer opens
   a Windows Hello prompt on a machine where Hello is not set up.
   `POST /api/setup` answers `unavailable` without writing anything, and the
@@ -523,6 +530,9 @@ All notable changes to this project are documented here. The format follows
   being reported as a file left by it; a left file is a distinct
   `KeystrokeLeft` result, and the `failed` answer naming it after a
   statistics failure is covered by a test (#490).
+- `KeyStats.Agent`: a Store app frame closed while the agent still looks for
+  the hosted app no longer publishes one extra excluded window change for the
+  dead frame: the retries stop as soon as the frame is gone (#496).
 - `KeyStats.Dashboard`: the combinations matrix of the Raccourcis page is a
   `grid` with `gridcell` cells, so screen readers switch to focus mode when a
   cell takes focus and the arrow keys reach the matrix (#467). The
