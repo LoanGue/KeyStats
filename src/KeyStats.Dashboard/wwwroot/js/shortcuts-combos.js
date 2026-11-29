@@ -107,6 +107,7 @@ function matrix(groups, combos, detail) {
     row.cells.forEach((c, i) => {
       const text = cellText(rowName(row.modifier), groups[i], c);
       const td = el("td");
+      // Implicite dans une table role="grid" ; explicite pour les tests et les lecteurs anciens.
       td.setAttribute("role", "gridcell");
       td.dataset.detail = text;
       const tile = el("span", `shortcuts-tile l${level(c.count, max)}`);
