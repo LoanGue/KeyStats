@@ -83,12 +83,19 @@ public static class SettingsStore
                 return;
             }
             // Fichier ouvert sans partage en suppression : refus d'accès (MoveFileEx) ou violation de partage.
-            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && attempt < MoveAttempts)
+            // Toute autre erreur (disque plein, temporaire absent) est levée tout de suite.
+            catch (Exception e) when (IsHeldOpen(e) && attempt < MoveAttempts)
             {
                 Thread.Sleep(MoveDelayMs);
             }
         }
     }
+
+    private const int ErrorSharingViolation = 32, ErrorLockViolation = 33;
+
+    private static bool IsHeldOpen(Exception e) =>
+        e is UnauthorizedAccessException
+        || (e is IOException && (e.HResult & 0xFFFF) is ErrorSharingViolation or ErrorLockViolation);
 
     private static SettingsLoad Invalid() => new(KeyStatsSettings.Default, SettingsStatus.Invalid);
 
