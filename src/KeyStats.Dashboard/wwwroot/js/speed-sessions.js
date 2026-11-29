@@ -13,10 +13,10 @@ import {
   sessionCount,
   wpm,
 } from "./format.js";
+import { median, SPEED_BIN as BIN, speedBins } from "./speed-stats.js";
 import { el } from "./states.js";
 
 const WINDOW = 10; // sessions de la médiane glissante
-const BIN = 5; // largeur d'une tranche de l'histogramme, en mots/min
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 
@@ -31,12 +31,6 @@ const hourTick = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
   minute: "2-digit",
 });
-export function median(values) {
-  const s = [...values].sort((a, b) => a - b);
-  const mid = s.length >> 1;
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
-
 const round1 = (v) => Math.round(v * 10) / 10;
 
 /** Infobulle d'une session : « date · application », puis le détail. */
@@ -229,16 +223,6 @@ const marker = (x, color, type, text, position) => ({
     fontSize: 12,
   },
 });
-
-/** Sessions par tranche de width mots/min, de la tranche de la plus lente (début lo) à celle de la plus rapide. */
-export function speedBins(speeds, width = BIN) {
-  const fastest = speeds.reduce((a, b) => Math.max(a, b));
-  const lo =
-    Math.floor(speeds.reduce((a, b) => Math.min(a, b)) / width) * width;
-  const counts = Array(Math.floor((fastest - lo) / width) + 1).fill(0);
-  for (const v of speeds) counts[Math.floor((v - lo) / width)]++;
-  return { lo, counts };
-}
 
 export function distributionCard(sessions) {
   const speeds = sessions.map((s) => s.realWpm);

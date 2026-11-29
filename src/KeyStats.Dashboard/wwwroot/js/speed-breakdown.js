@@ -4,7 +4,7 @@ import { legend } from "./chart-card.js";
 import { baseOption, token, valueAxis } from "./charts.js";
 import { appName } from "./filters.js";
 import { isoWeek, nf, sessionCount, wpm } from "./format.js";
-import { median } from "./speed-sessions.js";
+import { median } from "./speed-stats.js";
 import { el } from "./states.js";
 
 const HOURS = 24;

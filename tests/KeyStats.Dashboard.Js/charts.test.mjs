@@ -7,7 +7,7 @@ import { isoWeek } from "../../src/KeyStats.Dashboard/wwwroot/js/format.js";
 import {
   median,
   speedBins,
-} from "../../src/KeyStats.Dashboard/wwwroot/js/speed-sessions.js";
+} from "../../src/KeyStats.Dashboard/wwwroot/js/speed-stats.js";
 
 test("median of an odd and an even count, without sorting the input", () => {
   const values = [9, 1, 5];
