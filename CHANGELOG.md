@@ -493,6 +493,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: when a failed rollback leaves the database faulted, the
+  analysis thread closes it, opens it again and goes on recording with a new
+  `Recorder` instead of refusing every write until the next start (#452). The
+  live counter, the time zone, the current window and the external pause carry
+  over; the time since the last pulse becomes a `Stopped` period. A failed
+  reopen is retried a minute later.
 - `KeyStats.Core`: the `Stopped` periods the agent recovers at start from its
   last pulse are no longer dropped after an hour of refused writes; they leave
   with the first batch that succeeds, which also rewrites the pulse, so that
