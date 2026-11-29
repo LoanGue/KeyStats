@@ -118,6 +118,8 @@ Un seul agent tourne par base et par session Windows : un second lancement s'arr
 
 Aucun texte ni titre de fenêtre ne passe par ce tube. La commande `snooze` du tube n'affiche pas de confirmation sur le compteur.
 
+L'espace des tubes nommés est commun à la machine : un autre programme ou un autre compte peut prendre ce nom avant l'agent. L'agent tourne alors sans tube et retente toutes les 30 secondes ; `agent.log` reçoit `pipe-unavailable` avec le code d'erreur au premier échec, puis `pipe-open` et le nombre d'échecs quand le tube s'ouvre.
+
 ### Tableau de bord sur une base de test
 
 ```powershell
