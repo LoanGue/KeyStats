@@ -151,7 +151,7 @@ public sealed class SessionBuilder : ICorrectionSink
     /// Un caractère produit. <paramref name="isolated"/> : pas de bigramme avec le précédent ni avec
     /// le suivant (répétition automatique, caractère sorti d'une touche morte sans composition).
     /// <paramref name="composed"/> : lettre composée avec une touche morte (ê = ^ puis e) ; l'écart qui
-    /// y mène compte deux appuis, il n'entre pas dans la mesure du rythme.
+    /// y mène compte deux appuis, il n'entre pas dans la mesure du rythme (ni intervalle, ni début de mot).
     /// </summary>
     public void OnChar(char c, long ms, bool isolated, bool composed = false)
     {
