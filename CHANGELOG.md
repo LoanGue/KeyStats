@@ -447,6 +447,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the header explains the key states that offer no
+  unlock button. It says "Chiffrement non configuré" with a Configurer button
+  that opens the setup wizard, "Aucun déverrouillage disponible" when neither
+  Windows Hello nor a recovery phrase is stored, and "État du chiffrement
+  inconnu" when the key state cannot be read, instead of showing nothing.
+
 - `KeyStats.Agent`: a fatal error or an incomplete stop leaves a line in
   `agent.log` next to the database (UTC time, event, exception type or exit
   code), since the agent has no console. The detail keeps ASCII letters,
