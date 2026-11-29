@@ -229,5 +229,23 @@ public sealed partial class KeyStatsDb : IDisposable
 
     internal static byte[] Blob(SqliteDataReader r, int i) => r.IsDBNull(i) ? [] : (byte[])r.GetValue(i);
 
-    public void Dispose() => _conn.Dispose();
+    public void Dispose()
+    {
+        // Vidage refusé plus tôt (changement de clé pendant une lecture de l'agent) : dernière tentative,
+        // sans faire échouer la fermeture. L'état est remis avant la tentative : un second Dispose ne
+        // touche plus la connexion fermée. Si l'agent lit encore, l'attente est bornée par busy_timeout.
+        if (WalTruncatePending && !_inTransaction)
+        {
+            WalTruncatePending = false;
+            try
+            {
+                TruncateWal();
+            }
+            catch (SqliteException)
+            {
+                // Base déjà en erreur : le journal reste tel quel, comme avant ce vidage.
+            }
+        }
+        _conn.Dispose();
+    }
 }

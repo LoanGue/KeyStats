@@ -32,6 +32,27 @@ public sealed partial class KeyStatsDb
         return r.Read() && r.GetInt64(0) == 0;
     }
 
+    /// <summary>
+    /// Vrai après un vidage du journal refusé (<see cref="TruncateWalOrRetryLater"/>) et pas encore réussi :
+    /// le journal peut encore garder des pages effacées. Retenté à la fermeture de la connexion.
+    /// </summary>
+    public bool WalTruncatePending { get; private set; }
+
+    /// <summary>Vidages refusés depuis l'ouverture, pour le diagnostic : un compteur, rien d'autre.</summary>
+    public int WalTruncateRefusals { get; private set; }
+
+    /// <summary>
+    /// <see cref="TruncateWal"/> qui retient un refus : la fermeture de la connexion le retente, tant qu'une autre
+    /// (l'agent) garde la base ouverte et que SQLite ne vide donc pas le journal de lui-même.
+    /// </summary>
+    public bool TruncateWalOrRetryLater()
+    {
+        bool done = TruncateWal();
+        WalTruncatePending = !done;
+        if (!done) WalTruncateRefusals++;
+        return done;
+    }
+
     public sealed class DbTransaction : IDisposable
     {
         private KeyStatsDb? _db;
