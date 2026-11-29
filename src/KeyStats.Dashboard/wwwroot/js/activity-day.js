@@ -49,13 +49,18 @@ function bands(day) {
   );
 }
 
-/** Graduations toutes les trois heures, prises sur les heures locales du jour (changements d'heure compris). */
-function tickMarks(day) {
+/**
+ * Graduations toutes les trois heures, prises sur les heures locales du jour (changements d'heure
+ * compris), plus le début de la frise quand il ne tombe pas sur l'une d'elles : un jour qui commence
+ * à 1 h (changement d'heure à minuit) ; chacune : [x, heure].
+ */
+export function tickMarks(day) {
   const n = day.keys.length;
   const seen = new Set();
   const marks = day.hours.filter(
     (h) => h.hour % 3 === 0 && !seen.has(h.hour) && seen.add(h.hour),
   );
+  if (day.hours.length && marks[0]?.minute !== 0) marks.unshift(day.hours[0]);
   return [...marks.map((h) => [(h.minute * width) / n, h.hour]), [width, 24]];
 }
 
@@ -83,7 +88,7 @@ function tickLabels(marks) {
 }
 
 /** Une ligne par heure locale écoulée : touches et temps non observé ; une heure répétée est signalée. */
-function hourRows(day) {
+export function hourRows(day) {
   const n = day.keys.length;
   const seen = new Set();
   return day.hours.flatMap((h, k) => {
