@@ -20,6 +20,8 @@ public sealed class KeySetupTests : IDisposable
         public List<string> Deleted { get; } = [];
         public Action? DuringPrompt { get; set; }
 
+        public Task<bool> IsAvailableAsync() => Task.FromResult(true);
+
         public Task<byte[]?> CreateAndSignAsync(string credentialId, byte[] challenge)
         {
             Created.Add((credentialId, challenge));

@@ -28,6 +28,9 @@ public sealed class KeyChangeTests : IDisposable
         public byte[]? Signature { get; set; } = signature;
         public List<string> Created { get; } = [];
         public Action? DuringPrompt { get; set; }
+        public bool Available { get; set; } = true;
+
+        public Task<bool> IsAvailableAsync() => Task.FromResult(Available);
 
         public Task<byte[]?> CreateAndSignAsync(string credentialId, byte[] challenge)
         {
@@ -241,6 +244,18 @@ public sealed class KeyChangeTests : IDisposable
         Assert.StartsWith("KeyStats-", entry.CredentialId, StringComparison.Ordinal);
         using var other = new KeySession();
         Assert.True(await other.TryUnlockWithHelloAsync(_temp.Db, _hello));
+    }
+
+    [Fact]
+    public async Task Hello_indisponible_sur_la_machine_repond_unavailable_sans_invite()
+    {
+        string url = WebRouter.Origin + KeyChangeApi.HelloPath;
+        SetUp(withHello: false);
+        Assert.True(_session.TryUnlockWithPassphrase(_temp.Db, Phrase));
+        _hello.Available = false;
+        Assert.Equal("unavailable", Outcome(await Post(url, "{}")));
+        Assert.Empty(_hello.Created);
+        Assert.DoesNotContain(_temp.Db.GetKeyStore(), e => e.Kind == KeyStoreKind.WindowsHello);
     }
 
     [Fact]

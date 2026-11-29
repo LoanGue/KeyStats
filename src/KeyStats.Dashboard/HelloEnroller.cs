@@ -11,6 +11,18 @@ namespace KeyStats.Dashboard;
 /// </summary>
 internal sealed class HelloEnroller : IHelloEnroller
 {
+    public async Task<bool> IsAvailableAsync()
+    {
+        try
+        {
+            return await KeyCredentialManager.IsSupportedAsync();
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     public async Task<byte[]?> CreateAndSignAsync(string credentialId, byte[] challenge)
     {
         try

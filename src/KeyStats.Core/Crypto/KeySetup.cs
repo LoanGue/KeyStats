@@ -6,6 +6,12 @@ namespace KeyStats.Core.Crypto;
 /// <summary>Création de la clé Windows Hello de KeyStats, fournie par le tableau de bord (WinRT).</summary>
 public interface IHelloEnroller
 {
+    /// <summary>
+    /// Vrai si Windows Hello peut créer une clé sur cette machine (code PIN, empreinte ou visage configuré,
+    /// aucune stratégie contraire), sans invite. Jamais d'exception.
+    /// </summary>
+    Task<bool> IsAvailableAsync();
+
     /// <summary>Crée la clé <paramref name="credentialId"/>, puis lui fait signer le défi.</summary>
     /// <returns>La signature, ou null si l'utilisateur annule ou si Hello n'est pas disponible.</returns>
     Task<byte[]?> CreateAndSignAsync(string credentialId, byte[] challenge);

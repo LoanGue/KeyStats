@@ -12,6 +12,8 @@ const texts = {
   done: "Windows Hello est activé.",
   refused:
     "Windows Hello n'a pas pu être activé. La confirmation a été refusée ou la fenêtre fermée.",
+  unavailable:
+    "Windows Hello n'est pas configuré sur ce PC. Ajoutez un code PIN, une empreinte ou la reconnaissance faciale dans Paramètres > Comptes > Options de connexion, puis réessayez.",
   locked: "Déverrouillez d'abord les données détaillées, puis réessayez.",
   setup: "Le chiffrement n'est pas encore configuré.",
 };
@@ -98,10 +100,13 @@ export function keyCard(ctx) {
       locked: texts.locked,
       setup: texts.setup,
     };
-    status.show(
-      Object.hasOwn(known, outcome) ? known[outcome] : texts.refused,
-      !Object.hasOwn(known, outcome),
-    );
+    // Hello absent de la machine : aucune invite ne s'est ouverte, le message dit quoi configurer.
+    const message = Object.hasOwn(known, outcome)
+      ? known[outcome]
+      : outcome === "unavailable"
+        ? texts.unavailable
+        : texts.refused;
+    status.show(message, !Object.hasOwn(known, outcome));
     adopt(result.key);
     // Le bouton a été redessiné : le focus le suit. Avec locked, le dialogue de déverrouillage l'a pris.
     if (outcome === "done") status.node.focus();
