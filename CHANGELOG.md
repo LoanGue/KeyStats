@@ -512,6 +512,9 @@ All notable changes to this project are documented here. The format follows
   being reported as a file left by it; a left file is a distinct
   `KeystrokeLeft` result, and the `failed` answer naming it after a
   statistics failure is covered by a test (#490).
+- `KeyStats.Agent`: a Store app frame closed while the agent still looks for
+  the hosted app no longer publishes one extra excluded window change for the
+  dead frame: the retries stop as soon as the frame is gone (#496).
 - `KeyStats.Dashboard`: the combinations matrix of the Raccourcis page is a
   `grid` with `gridcell` cells, so screen readers switch to focus mode when a
   cell takes focus and the arrow keys reach the matrix (#467). The

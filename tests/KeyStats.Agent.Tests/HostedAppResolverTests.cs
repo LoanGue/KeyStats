@@ -8,6 +8,21 @@ namespace KeyStats.Agent.Tests;
 public sealed unsafe class HostedAppResolverTests
 {
     [Fact]
+    public void Cadre_detruit_pendant_les_essais_arrete_la_minuterie_sans_relecture()
+    {
+        nint frame = CreateFrame();
+        using var resolver = NewResolver();
+        resolver.Reset(frameHost: true);
+        Assert.True(resolver.Schedule());
+        Assert.True(resolver.Retrying);
+        Assert.True(resolver.Tick(frame));
+
+        Assert.NotEqual(0, User32.DestroyWindow(frame));
+        Assert.False(resolver.Tick(frame));
+        Assert.False(resolver.Retrying);
+    }
+
+    [Fact]
     public void Essais_epuises_la_minuterie_s_arrete()
     {
         nint frame = CreateFrame();
@@ -41,6 +56,9 @@ public sealed unsafe class HostedAppResolverTests
         Assert.False(resolver.TryAdopt(0, 0));
     }
 
+    [Fact]
+    public void Fenetre_nulle_jugee_morte() => Assert.False(HostedAppResolver.IsAlive(0));
+
     private static HostedAppResolver NewResolver() =>
         new((nint)(delegate* unmanaged<nint, uint, nuint, uint, void>)&OnTimer);
 
@@ -56,6 +74,7 @@ public sealed unsafe class HostedAppResolverTests
         {
             nint hwnd = User32.CreateWindowEx(0, cls, null, 0, 0, 0, 0, 0, User32.HWND_MESSAGE, 0, 0, 0);
             Assert.NotEqual(0, hwnd);
+            Assert.True(HostedAppResolver.IsAlive(hwnd));
             return hwnd;
         }
     }

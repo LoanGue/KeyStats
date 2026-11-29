@@ -17,6 +17,8 @@ internal static unsafe partial class WinEvents
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")]
+    public static partial int IsWindow(nint hwnd);
+    [LibraryImport("user32.dll")]
     public static partial uint GetWindowThreadProcessId(nint hwnd, uint* processId);
     [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
     public static partial int GetWindowText(nint hwnd, char* text, int max);
