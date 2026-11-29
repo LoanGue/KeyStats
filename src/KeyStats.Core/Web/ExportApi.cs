@@ -83,7 +83,7 @@ public static class ExportApi
                 KeystrokeFile? detail = null;
                 if (session is not null)
                 {
-                    switch (KeystrokeExport.Write(db, session.TryUse<KeystrokeExport.Totals>, clock, plan.Filter.Range, folder, erase))
+                    switch (KeystrokeExport.Write(db, session, clock, plan.Filter.Range, folder, erase))
                     {
                         case null: return new ExportOutcome("locked", null, []);
                         case KeystrokeLeft left: return Left(folder, left.Name);
