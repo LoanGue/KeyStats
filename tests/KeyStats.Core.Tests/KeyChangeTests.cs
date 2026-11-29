@@ -131,8 +131,20 @@ public sealed class KeyChangeTests : IDisposable
 
         // L'agent garde la base ouverte : seul le tableau de bord peut vider le journal en fermant la sienne.
         Assert.NotEqual(0, new FileInfo(wal).Length);
+        KeyStatsDb dashboard = _temp.Db;
         _temp.Reopen();
         Assert.Equal(0, new FileInfo(wal).Length);
+        dashboard.Dispose(); // second Dispose : sans effet, sans exception
+    }
+
+    [Fact]
+    public void Journal_vide_du_premier_coup_ne_laisse_rien_en_attente()
+    {
+        SetUp(withHello: false);
+        Assert.True(_session.TryUnlockWithPassphrase(_temp.Db, Phrase));
+        Rewrap(KeyStoreKind.Passphrase);
+        Assert.False(_temp.Db.WalTruncatePending);
+        Assert.Equal(0, _temp.Db.WalTruncateRefusals);
     }
 
     private void Rewrap(KeyStoreKind kind)
