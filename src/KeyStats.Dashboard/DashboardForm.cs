@@ -47,7 +47,7 @@ internal sealed class DashboardForm : Form
         catch (LockRefusedException)
         {
             Fail("Le dossier des données ne permet pas de protéger les rapports de plantage (disque FAT ou partage réseau "
-                + "sans droits d'accès) : un vidage pourrait y garder du texte tapé. Placez les données sur un disque NTFS.");
+                + "sans droits d'accès) : un vidage pourrait y garder du texte tapé. Placez les données sur un disque NTFS (option --db).");
         }
         catch (WebView2RuntimeNotFoundException)
         {
