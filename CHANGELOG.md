@@ -465,6 +465,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: a window that rewrites its title continuously (progress
+  counter, timer) no longer leaves one focus change per rewrite (#17). A
+  title-only change is kept until the title has held 2 s; a new window or a
+  change of exclusion or elevation still goes through at once.
+  `--probe` prints `titles_held`.
 - `KeyStats.Core`: each session stores the UTC offset of the time zone in
   force when it started (schema version 3, `session.utc_offset_min`), and
   `/api/speed` returns its `localHour`, the hour in the zone where it was
