@@ -4,7 +4,8 @@ using KeyStats.Core.Input;
 namespace KeyStats.Core.Recording;
 
 /// <summary>Compteurs de la pompe, sans contenu.</summary>
-public readonly record struct PumpCounters(long Events, long Errors, long UnknownMarkers);
+/// <param name="Reopens">Réouvertures réussies de la base en faute ; une réouverture ratée compte dans <paramref name="Errors"/>.</param>
+public readonly record struct PumpCounters(long Events, long Errors, long UnknownMarkers, long Reopens = 0);
 
 /// <summary>
 /// Côté consommateur de l'<see cref="EventRing"/>, sur le thread d'analyse : remplace chaque marqueur
@@ -27,7 +28,9 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
 
     private readonly InputEvent[] _batch = new InputEvent[BatchSize];
     private long _lastMs = long.MinValue, _events, _errors, _unknownMarkers;
-    private long _lastReopenMs = long.MinValue;
+    private long _lastReopenMs = long.MinValue, _reopens;
+    // Compteurs des enregistrements remplacés, pour qu'une réouverture ne les efface pas.
+    private RecorderCounters _retired;
     // Dernière fenêtre passée à l'enregistrement, reprise par celui d'une base rouverte.
     private FocusChange? _lastFocus;
 
@@ -36,7 +39,10 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
 
     /// <summary>Lu par un autre thread une fois la pompe arrêtée.</summary>
     public PumpCounters Counters =>
-        new(Volatile.Read(ref _events), Volatile.Read(ref _errors), Volatile.Read(ref _unknownMarkers));
+        new(Volatile.Read(ref _events), Volatile.Read(ref _errors), Volatile.Read(ref _unknownMarkers), Volatile.Read(ref _reopens));
+
+    /// <summary>Compteurs de tous les enregistrements depuis le démarrage, lus une fois la pompe arrêtée.</summary>
+    public RecorderCounters RecorderCounters => _retired + recorder.Counters;
 
     public void Drain()
     {
@@ -89,7 +95,9 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
             return;
         }
         var pause = recorder.ExternalPause;
+        _retired += recorder.Counters;
         recorder = next;
+        Volatile.Write(ref _reopens, _reopens + 1);
         // Le temps depuis le dernier pouls réussi devient une pause Stopped : ses statistiques sont perdues.
         next.RecordStart(nowMs);
         if (pause != 0) next.BeginPause(pause, nowMs);

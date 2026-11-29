@@ -465,6 +465,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Agent`: a reopen of the faulted database is counted
+  (`reopens=` in the diagnostic probe, a `db-reopened` line in `agent.log`
+  with the loss counters so far), and the write, raw and statistics loss
+  counters of the faulted recorder carry over to the new one instead of
+  restarting from zero (#531).
 - `KeyStats.Agent`: the control pipe logs its outage through the shared
   `Outage` helper (`pipe-unavailable` once, `pipe-open <n>` on recovery) (#489).
   A test covers the recreation of a lost pipe at the next retry (#473).
@@ -510,6 +515,11 @@ All notable changes to this project are documented here. The format follows
   Session typo counts (`day_metric`) stay on the session's start day, with the
   other session metrics. Older days change only after a recompute from the raw
   data.
+- `KeyStats.Core`, `KeyStats.Dashboard`: a WAL truncation refused after a key
+  change (the agent was reading) is now retried when the dashboard locks and
+  before each manual backup, not only when the dashboard exits, so the old key
+  envelope does not stay in `keystats.db-wal` while the window stays open
+  (#516).
 - `KeyStats.Dashboard`: the Vitesse page buckets sessions per hour with the
   `localHour` of `/api/speed`, the hour in the time zone in force when the
   session was typed, so a time-zone change no longer moves older sessions

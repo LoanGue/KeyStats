@@ -185,11 +185,17 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
 
     private long Now() => _capture.Clock.PeekMs();
 
-    /// <summary>Thread d'analyse, base en faute : compteur en direct, fuseau et seuils repris.</summary>
+    /// <summary>
+    /// Thread d'analyse, base en faute : compteur en direct, fuseau et seuils repris. La réouverture est
+    /// notée dans le journal avec les pertes cumulées jusque-là, rien que des nombres.
+    /// </summary>
     private Recorder ReopenRecorder(long nowMs)
     {
+        var lost = _loop.RecorderCounters;
         _storage = AgentStorage.Reopen(_storage, _dbPath);
-        return new Recorder(_storage.Db, _storage.Archive, _dayClock, nowMs, _analysis, _live);
+        var next = new Recorder(_storage.Db, _storage.Archive, _dayClock, nowMs, _analysis, _live);
+        DiagnosticLog.Append(DiagnosticLog.PathFor(_dbPath), ReopenLog.EventName, ReopenLog.Detail(lost));
+        return next;
     }
 
     /// <summary>Statistiques et compteur, depuis le menu de l'icône. Le compteur change tout de suite, même si le fichier refuse le choix.</summary>

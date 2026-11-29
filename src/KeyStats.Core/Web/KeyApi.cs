@@ -44,6 +44,8 @@ public static class KeyApi
         router.Post(Path + "/lock", _ =>
         {
             session.Lock();
+            // Ancienne enveloppe encore dans le journal après un changement de clé : la fenêtre peut rester ouverte longtemps.
+            db.RetryWalTruncate();
             return Task.FromResult(Respond(db, session));
         });
     }

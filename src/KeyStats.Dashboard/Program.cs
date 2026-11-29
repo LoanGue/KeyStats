@@ -46,7 +46,7 @@ internal static class Program
         ActivityApi.Register(router, stats, session);
         ShortcutsApi.Register(router, stats);
         DetailApi.Register(router, stats, session);
-        BackupApi.Register(router, dbPath, folderPicker, agent, () => stats.NowMs);
+        BackupApi.Register(router, dbPath, folderPicker, agent, () => stats.NowMs, () => db.RetryWalTruncate());
         ExportApi.Register(router, stats, dbPath, session, folderPicker, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         RecomputeApi.Register(router, stats, dbPath, session, new RecomputeJob(dbPath, session, () => stats.NowMs));
         using var form = new DashboardForm(router, Path.Combine(dataDir, "webview"));
