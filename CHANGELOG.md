@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- `KeyStats.Core`, `KeyStats.Dashboard`: the Export CSV card offers
+  "Détail touche par touche", the one clear-text export of what was typed
+  (#369). It needs the dashboard unlocked and a warning the user accepts;
+  `POST /api/export` answers `locked` without opening the folder dialog
+  otherwise. The file streams from the decrypted raw straight to the picked
+  folder, with no temporary file, and is deleted if writing fails. Rule 1 of
+  `CLAUDE.md`, the README and `SECURITY.md` state this single exception.
+
 - `KeyStats.Core`: after a passphrase change or a Windows Hello re-enrolment,
   the replaced key envelope is overwritten in the database file and the WAL
   journal is emptied, and the backup mirror drops it at its next run. Copies
