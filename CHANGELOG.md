@@ -460,6 +460,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: an exception while the capture thread applies new
+  exclusions counts in the focus counters (`focus_callback_errors`) instead of
+  the keyboard callback errors (#78).
 - `KeyStats.Agent`: a refused `settings.json` writes
   `settings-refused start` or `settings-refused reload` to `agent.log` (#78).
 - `KeyStats.Agent`: a failed nightly backup leaves a trace in `agent.log`
