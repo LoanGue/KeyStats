@@ -10,21 +10,25 @@ import { el, showEmptyPeriod } from "./states.js";
 const lockIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
-function lockCard(ctx) {
+/** Carte centrée au cadenas : titre et texte ; les boutons s'ajoutent à box. */
+function lockPanel(title, body) {
   const box = el("section", "card detail-lock");
   const icon = el("span", "detail-lock-icon");
   // Contenu fixe de ce module, jamais de données reçues.
   icon.innerHTML = lockIcon;
   const text = el("div");
-  text.append(
-    el("h2", null, "Cette vue demande le déverrouillage"),
-    el(
-      "p",
-      null,
-      "Le détail touche par touche est chiffré sur cet ordinateur. Déverrouillez pour le consulter ; il se reverrouille quand vous cliquez sur « Verrouiller ».",
-    ),
-  );
+  text.append(el("h2", null, title), el("p", null, body));
   box.append(icon, text);
+  const wrap = el("div", "detail-lock-wrap");
+  wrap.append(box);
+  return { wrap, box, text };
+}
+
+function lockCard(ctx) {
+  const { wrap, box, text } = lockPanel(
+    "Cette vue demande le déverrouillage",
+    "Le détail touche par touche est chiffré sur cet ordinateur. Déverrouillez pour le consulter ; il se reverrouille quand vous cliquez sur « Verrouiller ».",
+  );
   if (ctx.key?.hello) {
     const hello = el(
       "button",
@@ -49,8 +53,6 @@ function lockCard(ctx) {
         "Aucun moyen de déverrouillage n'est disponible pour le moment. La page Réglages indique l'état du chiffrement.",
       ),
     );
-  const wrap = el("div", "detail-lock-wrap");
-  wrap.append(box);
   return wrap;
 }
 
@@ -102,8 +104,29 @@ function keysCard(session, keys) {
   return section;
 }
 
+/** /api/key n'a pas répondu : rien ne dit si les données sont verrouillées. */
+function unknownCard(ctx) {
+  const { wrap, box } = lockPanel(
+    "L'état du chiffrement n'a pas pu être lu",
+    "Le détail touche par touche ne s'affiche qu'une fois les données déverrouillées, et le tableau de bord n'a pas pu savoir si elles le sont.",
+  );
+  const retry = el("button", "btn btn-primary", "Réessayer");
+  retry.type = "button";
+  retry.addEventListener("click", async () => {
+    retry.disabled = true;
+    await ctx.refreshKey();
+    ctx.retry();
+  });
+  box.append(retry);
+  return wrap;
+}
+
 export async function renderDetail(view, ctx) {
-  if (!ctx.key?.unlocked) {
+  if (!ctx.key) {
+    view.replaceChildren(unknownCard(ctx));
+    return;
+  }
+  if (!ctx.key.unlocked) {
     view.replaceChildren(lockCard(ctx));
     return;
   }
@@ -137,14 +160,11 @@ export async function renderDetail(view, ctx) {
       } catch (error) {
         if (!ctx.isCurrent() || id !== asked) return;
         if (error instanceof ApiError && error.status === 403) {
-          // Verrouillé entre-temps : la page repasse à l'état verrouillé.
-          try {
-            await ctx.refreshKey();
-          } catch {
-            // État inconnu : le message d'échec ci-dessous suffit.
-          }
+          // Verrouillé entre-temps : la page repasse à l'état verrouillé. Un état devenu inconnu
+          // (null) garde le message d'échec ci-dessous.
+          await ctx.refreshKey();
           if (!ctx.isCurrent() || id !== asked) return;
-          if (!ctx.key?.unlocked) {
+          if (ctx.key && !ctx.key.unlocked) {
             ctx.retry();
             return;
           }
