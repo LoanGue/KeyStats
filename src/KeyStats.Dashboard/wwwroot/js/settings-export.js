@@ -193,10 +193,17 @@ function lost(n) {
     : ` ${n} blocs du brut n'ont pas pu être déchiffrés : ils manquent au détail touche par touche.`;
 }
 
-function describe(result) {
+/** Échec dont le détail touche par touche, en clair, n'a pas pu être supprimé : la page le nomme. */
+const left = ({ folder, files }) =>
+  `L'export a échoué, et le fichier ${files.join(", ")} n'a pas pu être supprimé de ${folder}. Il contient en clair une partie des touches tapées sur la période : supprimez-le vous-même.`;
+
+/** Texte de la ligne d'état après la réponse de /api/export, et s'il signale un problème. */
+export function describe(result) {
   if (result.error) return [failure(result.error), true];
   if (result.outcome === "cancelled") return [""];
   if (result.outcome === "invalid") return [texts.invalid, true];
+  if (result.outcome === "failed" && result.files?.length && result.folder)
+    return [left(result), true];
   if (result.outcome !== "done") return [texts.failed, true];
   const n = result.files.length;
   return [
