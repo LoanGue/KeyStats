@@ -447,6 +447,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: when the key state cannot be read, the Détail à la
+  milliseconde page says so with a Réessayer button instead of showing the lock
+  card, which pointed to Réglages as if the data were locked.
+
 - `KeyStats.Dashboard`: the header explains the key states that offer no
   unlock button. It says "Chiffrement non configuré" with a Configurer button
   that opens the setup wizard, "Aucun déverrouillage disponible" when neither
