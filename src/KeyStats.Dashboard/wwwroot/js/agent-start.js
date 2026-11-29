@@ -12,6 +12,16 @@ export function startLabel(result) {
     : { text: "Réessayer", title: FAILED_TITLE };
 }
 
+/** Un bouton masqué reprend son libellé : un nouvel arrêt ne montre pas l'échec d'avant. */
+export function showAgentStart(button, shown) {
+  if (!shown) {
+    const label = startLabel({ agentRunning: true });
+    button.textContent = label.text;
+    button.title = label.title;
+  }
+  button.hidden = !shown;
+}
+
 /** Relie le bouton ; onDone relit l'état de l'agent une fois la demande terminée. */
 export function initAgentStart(button, onDone) {
   button.addEventListener("click", async () => {

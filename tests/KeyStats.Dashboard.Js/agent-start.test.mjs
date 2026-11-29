@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import {
   FAILED_TITLE,
+  showAgentStart,
   startLabel,
 } from "../../src/KeyStats.Dashboard/wwwroot/js/agent-start.js";
 
@@ -22,4 +23,14 @@ test("a failed start or a failed request offers to try again", () => {
     again,
   );
   assert.deepEqual(startLabel(null), again);
+});
+
+test("a hidden button gets its label back for the next stop", () => {
+  const button = { textContent: "Réessayer", title: FAILED_TITLE, hidden: false };
+  showAgentStart(button, false);
+  assert.deepEqual(button, { textContent: "Relancer", title: "", hidden: true });
+  button.textContent = "Réessayer";
+  showAgentStart(button, true);
+  assert.equal(button.textContent, "Réessayer");
+  assert.equal(button.hidden, false);
 });

@@ -1,6 +1,6 @@
 // Cadre du tableau de bord : routage par fragment (#/page?filtres), en-tête et état de l'agent.
 
-import { initAgentStart } from "./agent-start.js";
+import { initAgentStart, showAgentStart } from "./agent-start.js";
 import { getJson } from "./api.js";
 import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
@@ -41,7 +41,7 @@ async function refreshStatus() {
   key = k.status === "fulfilled" ? k.value : null;
   $("agent-on").hidden = s.status !== "fulfilled" || !status.agentRunning;
   $("agent-off").hidden = s.status !== "fulfilled" || status.agentRunning;
-  $("agent-start").hidden = $("agent-off").hidden;
+  showAgentStart($("agent-start"), !$("agent-off").hidden);
   const shown = keyHeader(key);
   $("key-locked").hidden = !shown.locked;
   $("key-open").hidden = !shown.open;

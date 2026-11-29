@@ -44,6 +44,19 @@ public sealed class AgentApiTests
     }
 
     [Fact]
+    public async Task Agent_apparu_apres_le_delai_signale_l_echec_et_l_agent_qui_tourne()
+    {
+        var router = new WebRouter(AppContext.BaseDirectory);
+        AgentApi.Register(router, () => _running, () =>
+        {
+            _running = true;
+            return Task.FromResult(false);
+        });
+        var response = await router.HandleAsync("POST", WebRouter.Origin + AgentApi.StartPath, "{}"u8.ToArray());
+        Assert.Equal("""{"outcome":"failed","agentRunning":true}""", Encoding.UTF8.GetString(response.Body));
+    }
+
+    [Fact]
     public async Task Lecture_de_la_route_refusee()
     {
         var router = new WebRouter(AppContext.BaseDirectory);
