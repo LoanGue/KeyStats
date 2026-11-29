@@ -1,7 +1,7 @@
 namespace KeyStats.Core.Analysis;
 
 /// <summary>
-/// Régularité du rythme d'une session d'écriture, mesurée à son enregistrement sur les intervalles
+/// Régularité du rythme d'une session de prose, mesurée à son enregistrement sur les intervalles
 /// déjà relevés. Chaque intervalle entre deux lettres d'un même mot est divisé par la médiane de la
 /// session : la mesure ne dépend pas de la vitesse. Un accroc est un intervalle dans un mot au moins
 /// <see cref="HitchRatio"/> fois plus long que la médiane et d'au moins <see cref="HitchMinMs"/> ;

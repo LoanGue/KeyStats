@@ -318,7 +318,8 @@ public sealed class SessionBuilder : ICorrectionSink
             _stats.AddChar(day, r.Kind, o.C);
             if (o.Prev != '\0') _stats.AddBigram(day, o.Prev, o.C, o.LatencyMs);
         }
-        _rhythm.Commit(_stats, day, _chars);
+        // Le rythme du code (auto-complétion, symboles au milieu des identifiants) n'est pas celui de la prose.
+        if (r.Kind == SessionKind.Prose) _rhythm.Commit(_stats, day, _chars);
         for (int len = 1; len <= MaxWordLength; len++)
         {
             if (_wordLengths[len] > 0) _stats.AddWordLength(day, r.Kind, len, _wordLengths[len]);
