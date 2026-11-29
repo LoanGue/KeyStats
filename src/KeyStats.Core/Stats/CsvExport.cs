@@ -126,7 +126,7 @@ public static class CsvExport
         TimeZoneInfo.ConvertTimeFromUtc(DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime, clock.Zone)
             .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
-    private static Dictionary<int, string> Devices(KeyStatsDb db)
+    internal static Dictionary<int, string> Devices(KeyStatsDb db)
     {
         var list = new Dictionary<int, string>();
         using var cmd = db.Command("SELECT id, label FROM device");
