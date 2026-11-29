@@ -236,7 +236,8 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     {
         if (_shutDown) return _loop.Closed;
         _shutDown = true;
-        // D'abord le tube : plus aucune commande ne doit arriver pendant l'arrêt.
+        // D'abord le tube, sans attente (ControlBridge.Dispose ferme sans attendre) : plus aucune commande ne doit arriver pendant l'arrêt, et le budget
+        // de fin de session (5 s) reste aux 1 s de la capture et aux 3,5 s de l'analyse.
         _control?.Dispose();
         _backup.Dispose();
         bool captureStopped = _capture.Stop(CaptureStopTimeout);

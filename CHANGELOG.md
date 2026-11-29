@@ -439,6 +439,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Agent`: a control-pipe reply already computed
+  when the server stops is always sent, even when the handler outlasts the
+  stop wait; the server then releases the pipe itself (#88). The agent stops
+  the pipe without waiting on the end-of-session path, so the 5 s Windows
+  grants after `WM_ENDSESSION` go to the capture and analysis threads (#69).
 - `KeyStats.Dashboard`: on a day that starts at 1 h because the clock change
   falls at midnight (America/Santiago, Asia/Beirut), the minute-by-minute strip
   of the Activité page has its "1 h" tick at the start of the axis.
