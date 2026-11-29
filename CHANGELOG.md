@@ -465,6 +465,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Agent`: a reopen of the faulted database is counted
+  (`reopens=` in the diagnostic probe), and the write, raw and statistics loss
+  counters of the faulted recorder carry over to the new one instead of
+  restarting from zero (#531).
 - `KeyStats.Agent`: the control pipe logs its outage through the shared
   `Outage` helper (`pipe-unavailable` once, `pipe-open <n>` on recovery) (#489).
   A test covers the recreation of a lost pipe at the next retry (#473).

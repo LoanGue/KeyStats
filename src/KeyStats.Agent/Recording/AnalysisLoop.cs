@@ -19,6 +19,9 @@ internal sealed class AnalysisLoop(RingPump pump, EventClock clock, EventWaitHan
 
     public PumpCounters Counters => pump.Counters;
 
+    /// <summary>Cumul des enregistrements, réouvertures de la base comprises.</summary>
+    public RecorderCounters RecorderCounters => pump.RecorderCounters;
+
     /// <summary>Exceptions levées hors des événements (lecture de la file, avance du temps, fermeture).</summary>
     public long TickErrors => Volatile.Read(ref _tickErrors);
 
