@@ -1,4 +1,6 @@
 using KeyStats.Agent.Capture;
+using KeyStats.Core.Analysis;
+using KeyStats.Core.Focus;
 
 namespace KeyStats.Agent.Tests;
 
@@ -19,12 +21,28 @@ public class HostedAppTests
     public void Seul_un_enfant_d_un_autre_processus_est_l_appli_hebergee(uint frame, uint child, bool expected) =>
         Assert.Equal(expected, HostedApp.IsHosted(frame, child));
 
+    [Theory]
+    [InlineData("ApplicationFrameHost.exe", "")]
+    [InlineData("notepad.exe", "notepad.exe")]
+    public void Cadre_juge_inconnu_tant_que_l_appli_n_est_pas_trouvee(string exe, string expected) =>
+        Assert.Equal(expected, HostedApp.Judged(exe));
+
+    [Fact]
+    public void Cadre_sans_appli_trouvee_exclu_meme_sans_liste()
+    {
+        var tracker = new FocusTracker(new ExclusionList([]));
+        var change = tracker.Observe(new ForegroundWindow(0, 1, 10, HostedApp.Judged(HostedApp.FrameHost), "Titre", false));
+        Assert.NotNull(change);
+        Assert.True(change.Flags.HasFlag(FocusState.Excluded));
+        Assert.Null(change.Title);
+    }
+
     [Fact]
     [Trait("Category", "integration")]
-    public void Recherche_trouve_une_fenetre_d_un_autre_processus()
+    public void Enumeration_sans_parent_trouve_une_fenetre_d_un_autre_processus()
     {
-        // Sans parent, EnumChildWindows parcourt les fenêtres de premier niveau du bureau, dont celles
-        // d'autres processus (explorateur, barre des tâches) dans une session ouverte.
+        // Prouve seulement l'appel et le rappel natifs : sans parent, EnumChildWindows parcourt les fenêtres
+        // de premier niveau du bureau (explorateur, barre des tâches), pas les enfants d'un cadre du Store.
         uint self = (uint)Environment.ProcessId;
         uint found = HostedApp.Find(0, self);
         Assert.NotEqual(0u, found);
