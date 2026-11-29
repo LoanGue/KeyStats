@@ -7,12 +7,6 @@ using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Core.Recording;
 
-/// <summary>Compteurs de diagnostic de l'enregistreur : aucun contenu, seulement des nombres.</summary>
-/// <param name="Batches">Lots écrits avec des données ; un lot qui ne porte que le pouls n'est pas compté.</param>
-/// <param name="StatsDropped">Abandons des statistiques en attente, base en faute ou refus trop long.</param>
-public readonly record struct RecorderCounters(long Batches, long WriteErrors, long RawDropped, long PausedEvents,
-    long StatsDropped);
-
 /// <summary>
 /// Thread d'analyse de l'agent : fait passer les événements et les changements de fenêtre dans
 /// l'<see cref="Analyzer"/>, garde le brut en mémoire et écrit le tout par lots, en une seule
@@ -231,7 +225,7 @@ public sealed class Recorder
                 _writer.Write(Analyzer.Stats);
                 if (_archive is not null && _rawCount > 0) _archive.WriteBlock(_raw.AsSpan(0, _rawCount), _rawFocusId, nowMs);
                 _pauses.Write(_db);
-                if (_pulsing) _db.SetMeta(AgentPulse.MetaKey, Pulse(nowMs).Encode());
+                if (_pulsing) _db.SetMeta(AgentPulse.MetaKey, AgentPulse.Of(nowMs, _closing, _pauses).Encode());
                 inTransaction?.Invoke();
                 tx.Commit();
             }
@@ -258,12 +252,6 @@ public sealed class Recorder
         ClearRaw();
         return true;
     }
-
-    // Arrêt propre : marqué comme une pause Stopped déjà commencée, que le tableau de bord voit tout de suite.
-    private AgentPulse Pulse(long nowMs) =>
-        _closing ? new(nowMs, nowMs, PauseReason.Stopped)
-        : _pauses.External ? new(nowMs, _pauses.ExternalStart, _pauses.ExternalReason)
-        : new(nowMs);
 
     /// <summary>
     /// Base en faute (aucune écriture possible) ou refus depuis <see cref="MaxFailingMs"/> : ce qui
