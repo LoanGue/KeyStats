@@ -465,6 +465,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Agent`: `WM_TIMECHANGE` decides whether the time zone changed
+  through `LocalDayClock.IsZoneChange`, the rule shared with Core (#456).
 - `KeyStats.Core`: CSV exports write times as ISO 8601 local time with the
   UTC offset in force at that instant (`2026-11-29T14:03:12.481+01:00`), so
   the hour repeated when winter time starts is no longer ambiguous; session
