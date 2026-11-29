@@ -150,7 +150,7 @@ public static class KeystrokeExport
                 if (!e.IsKeyboard) continue;
                 string kind = Kind(e, down);
                 if (e.Ms < fromMs || e.Ms >= toMs) continue;
-                csv.Text(Local(clock, e.Ms)).Number(e.Ms).Text(devices.GetValueOrDefault(e.Device)).Text(app).Text(kind)
+                csv.Text(CsvExport.Local(clock, e.Ms)).Number(e.Ms).Text(devices.GetValueOrDefault(e.Device)).Text(app).Text(kind)
                     .Text(KeyCode.Name(e.Key)).Text("0x" + e.Key.ToString("X3", CultureInfo.InvariantCulture));
                 totals.Rows++;
             }
@@ -169,10 +169,6 @@ public static class KeystrokeExport
         down.Remove((e.Device, e.Key));
         return e.Kind == EventKind.KeyUp ? "relâchement" : "relâchement forcé";
     }
-
-    private static string Local(LocalDayClock clock, long ms) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime, clock.Zone)
-            .ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
 
     /// <summary>Application de chaque fenêtre active des blocs de la période.</summary>
     private static Dictionary<long, int> FocusApps(KeyStatsDb db, long fromMs, long toMs)

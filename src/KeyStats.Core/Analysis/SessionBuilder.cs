@@ -50,7 +50,8 @@ public sealed class SessionRecord
 /// <c>LatencyMs</c> est borné pour les bigrammes, <c>GapMs</c> au temps actif ; -1 au-delà, sans précédent
 /// ou pour une lettre composée avec une touche morte.
 /// </remarks>
-internal readonly record struct CharObservation(char C, char Prev, short LatencyMs, short GapMs);
+/// <param name="Day">Jour local de la frappe du caractère, qui peut suivre celui du début de la session.</param>
+internal readonly record struct CharObservation(char C, char Prev, short LatencyMs, short GapMs, int Day);
 
 /// <summary>
 /// Accumule une session de frappe, décide à la fin si c'est de l'écriture et verse alors ses
@@ -168,7 +169,7 @@ public sealed class SessionBuilder : ICorrectionSink
         long latency = ms - _prevMs;
         short lat = prev != '\0' ? Bounded(latency, _s.BigramMaxLatencyMs) : (short)-1;
         short gap = prev != '\0' && !composed ? Bounded(latency, _s.ActiveGapMs) : (short)-1;
-        _chars.Add(new CharObservation(c, prev, lat, gap));
+        _chars.Add(new CharObservation(c, prev, lat, gap, _stats.DayKey(ms)));
         _prev = isolated ? '\0' : c;
         _prevMs = ms;
 
@@ -252,7 +253,7 @@ public sealed class SessionBuilder : ICorrectionSink
 
         if (!Qualifies(net, duration))
         {
-            foreach (var o in _chars) _stats.AddChar(day, SessionKind.None, o.C);
+            foreach (var o in _chars) _stats.AddChar(o.Day, SessionKind.None, o.C);
             Clear();
             return null;
         }
@@ -316,10 +317,11 @@ public sealed class SessionBuilder : ICorrectionSink
         _stats.AddSessionToHour(LocalDayClock.HourOf(r.StartMs), r.AppId);
         foreach (var (minute, ms) in _writing) _stats.AddWritingMs(minute, r.AppId, ms);
 
+        // La session compte dans le jour de son début ; chaque caractère, dans celui de sa frappe.
         foreach (var o in _chars)
         {
-            _stats.AddChar(day, r.Kind, o.C);
-            if (o.Prev != '\0') _stats.AddBigram(day, o.Prev, o.C, o.LatencyMs);
+            _stats.AddChar(o.Day, r.Kind, o.C);
+            if (o.Prev != '\0') _stats.AddBigram(o.Day, o.Prev, o.C, o.LatencyMs);
         }
         // Le rythme du code (auto-complétion, symboles au milieu des identifiants) n'est pas celui de la prose.
         if (r.Kind == SessionKind.Prose) _rhythm.Commit(_stats, day, _chars);
