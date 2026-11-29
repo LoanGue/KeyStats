@@ -5,7 +5,7 @@ KeyStats mesure la frappe réelle au clavier sous Windows (disposition AZERTY) :
 ## Vie privée
 
 - Les données restent sur la machine locale. Aucun envoi réseau, aucun port ouvert : le tableau de bord sert sa page depuis la mémoire, sans serveur, et aucune bibliothèque n'est chargée depuis Internet.
-- Le texte tapé et les titres de fenêtres ne sont jamais écrits en clair, ni dans la base, ni dans un journal ou un fichier temporaire. Ils sont chiffrés (AES-256-GCM, clé dérivée par ECDH). L'agent ne détient que la clé publique : il peut chiffrer, jamais relire. La clé privée n'existe en clair que dans la mémoire du tableau de bord, après Windows Hello ou la phrase de secours, et elle est effacée au verrouillage et à la fermeture.
+- Le texte tapé et les titres de fenêtres ne sont jamais écrits en clair, ni dans la base, ni dans un journal ou un fichier temporaire, sauf export touche par touche demandé explicitement (voir plus bas). Ils sont chiffrés (AES-256-GCM, clé dérivée par ECDH). L'agent ne détient que la clé publique : il peut chiffrer, jamais relire. La clé privée n'existe en clair que dans la mémoire du tableau de bord, après Windows Hello ou la phrase de secours, et elle est effacée au verrouillage et à la fermeture.
 - Les statistiques agrégées (vitesses, compteurs par touche, fautes par paire de lettres) sont stockées en clair : ce sont des compteurs et des durées, pas le texte.
 - Les frappes injectées par un logiciel sont ignorées. Les gestionnaires de mots de passe (KeePass, KeePassXC, Bitwarden, 1Password), le bureau à distance et les invites d'identifiants de Windows sont exclus par défaut, et les champs de mot de passe détectés : seul le nombre de touches y est compté, sans contenu ni analyse.
 - Un vidage mémoire du moteur de la page peut contenir la phrase saisie ou du texte déchiffré. Ces rapports ne sont pas envoyés à Microsoft, le tableau de bord interdit leur écriture dans son profil WebView2 et supprime ce qui y serait quand même arrivé. Reste hors de portée un vidage du tableau de bord lui-même par le rapport d'erreurs de Windows.
@@ -63,7 +63,7 @@ La page Rythme mesure aussi la régularité de la frappe : un accroc est un arr�
 
 Le bouton « Déverrouiller » de l'en-tête ouvre les données chiffrées par Windows Hello ou par la phrase de secours. Une fois déverrouillées, la page Activité et origine affiche les titres de fenêtres ; le recalcul de l'historique et l'ajout de Windows Hello dans Réglages le demandent aussi. La clé reste en mémoire jusqu'au bouton « Verrouiller » ou à la fermeture de la fenêtre. La phrase de secours est la seule façon de relire les données si Windows Hello n'est plus disponible (nouvelle machine, réinstallation de Windows) : elle doit être conservée à part.
 
-La page Réglages modifie les applications exclues, les seuils d'analyse, le compteur en direct, le dossier de sauvegarde et la phrase de secours, propose l'export CSV et le recalcul de l'historique.
+La page Réglages modifie les applications exclues, les seuils d'analyse, le compteur en direct, le dossier de sauvegarde et la phrase de secours, propose l'export CSV et le recalcul de l'historique. L'export « Détail touche par touche » est la seule écriture en clair de ce qui a été tapé : il n'est proposé que tableau de bord déverrouillé, après un avertissement à accepter, et s'écrit directement dans le dossier choisi, sans fichier intermédiaire. Le fichier n'est pas chiffré ; celui qui l'exporte en a la responsabilité.
 
 ### Compteur en direct
 
