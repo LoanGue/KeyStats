@@ -467,7 +467,7 @@ All notable changes to this project are documented here. The format follows
 
 - `tools/install.ps1`, `tools/uninstall.ps1`: the WebView2 processes of the
   data folder's profile are no longer stopped while a dashboard started from
-  another folder (development build) still shows the same database; the
+  another folder (development build) still uses the same data folder; the
   script warns instead. `-InstallDir` refuses a drive or share root, which
   the trailing-backslash trim turned into the drive's current folder (#402).
 - `tools/install.ps1`: checks before building that a 10.x SDK is installed
