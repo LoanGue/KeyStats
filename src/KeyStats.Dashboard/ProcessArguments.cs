@@ -5,7 +5,8 @@ namespace KeyStats.Dashboard;
 
 /// <summary>
 /// Arguments de la ligne de commande d'un autre processus, sans le nom du programme, découpés comme
-/// <c>CommandLineToArgvW</c>. Null si le processus est terminé ou inaccessible.
+/// <c>CommandLineToArgvW</c>, qui ne diffère du découpage de .NET que sur des guillemets doublés,
+/// absents d'un chemin. Null si le processus est terminé ou inaccessible.
 /// </summary>
 internal static partial class ProcessArguments
 {

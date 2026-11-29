@@ -492,7 +492,8 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Dashboard`: a threshold change restarts the agent of this database
   with the executable of the agent process whose command line names this
   database, never with the binary of another agent (a development `--db` agent
-  next to the installed one); without such a process nothing is stopped (#331).
+  next to the installed one); without such a process nothing is stopped. The
+  Relancer button starts only the agent installed next to the dashboard (#331).
 - `KeyStats.Dashboard`: on a machine where Windows Hello is not set up, "Réactiver
   Windows Hello" no longer opens a prompt that fails with the generic refusal;
   `POST /api/key/hello` answers `unavailable` and the Chiffrement card says
