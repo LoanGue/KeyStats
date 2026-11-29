@@ -11,15 +11,24 @@ public sealed unsafe class HostedAppResolverTests
     public void Cadre_detruit_pendant_les_essais_arrete_la_minuterie_sans_relecture()
     {
         nint frame = CreateFrame();
-        using var resolver = NewResolver();
-        resolver.Reset(frameHost: true);
-        Assert.True(resolver.Schedule());
-        Assert.True(resolver.Retrying);
-        Assert.True(resolver.Tick(frame));
+        bool destroyed = false;
+        try
+        {
+            using var resolver = NewResolver();
+            resolver.Reset(frameHost: true);
+            Assert.True(resolver.Schedule());
+            Assert.True(resolver.Retrying);
+            Assert.True(resolver.Tick(frame));
 
-        Assert.NotEqual(0, User32.DestroyWindow(frame));
-        Assert.False(resolver.Tick(frame));
-        Assert.False(resolver.Retrying);
+            destroyed = User32.DestroyWindow(frame) != 0;
+            Assert.True(destroyed);
+            Assert.False(resolver.Tick(frame));
+            Assert.False(resolver.Retrying);
+        }
+        finally
+        {
+            if (!destroyed) _ = User32.DestroyWindow(frame);
+        }
     }
 
     [Fact]
