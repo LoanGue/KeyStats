@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using KeyStats.Core.Settings;
-using Microsoft.Data.Sqlite;
 using KeyStats.Core.Storage;
+using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Core.Web;
 
@@ -21,7 +21,9 @@ public sealed record BackupView(string Folder, bool Custom, long? LastMs);
 /// <param name="Outcome">
 /// Dossier : <c>saved</c>, <c>cancelled</c> (fenêtre fermée), <c>invalid</c> (dossier absent, ou celui de la base),
 /// <c>foreign</c> (le dossier tient déjà un <c>keystats.db</c> qui n'est pas un miroir de cette base),
-/// <c>unreadable</c> (<c>settings.json</c> refusé, laissé tel quel), <c>failed</c> (écriture impossible).
+/// <c>unchecked</c> (la base des données n'a pas pu être lue pour ce contrôle : verrou au-delà du délai, schéma plus
+/// récent ; rien n'est écrit), <c>unreadable</c> (<c>settings.json</c> refusé, laissé tel quel), <c>failed</c>
+/// (écriture impossible).
 /// Sauvegarde : <c>done</c>, <c>busy</c> (une sauvegarde est déjà en cours), <c>failed</c>.
 /// </param>
 /// <param name="AgentApplied">Après un changement de dossier : l'agent a relu ses réglages.</param>
