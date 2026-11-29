@@ -95,7 +95,7 @@ public sealed class SessionBuilder : ICorrectionSink
     private long _delaySum;
     private int _delayCount;
     private readonly int[] _delayHist = new int[LogScale.Buckets];
-    private readonly List<ErrorRecord> _errors = [];
+    private readonly List<(ErrorRecord Error, int Day)> _errors = [];
 
     public SessionBuilder(StatsAccumulator stats, AnalysisSettings? settings = null, LiveMeter? live = null)
     {
@@ -227,7 +227,9 @@ public sealed class SessionBuilder : ICorrectionSink
                         case ErrorType.Omission: _omissions++; break;
                         case ErrorType.Transposition: _transpositions++; break;
                     }
-                    _errors.Add(e);
+                    // Jour de la dernière frappe avant la correction, comme les caractères : les taux par lettre (fautes / caractères
+                    // du même jour) ne mélangent pas deux jours pour une session à cheval sur minuit.
+                    _errors.Add((e, _stats.DayKey(_prevMs != 0 ? _prevMs : _startMs)));
                 }
                 break;
             case CorrectionOutcome.Unanalyzed: _unanalyzed++; break;
@@ -353,10 +355,10 @@ public sealed class SessionBuilder : ICorrectionSink
         {
             if (_delayHist[b] > 0) _stats.AddHistogram(day, HistogramKind.DetectionDelayMs, 0, b, _delayHist[b]);
         }
-        foreach (var e in _errors)
+        foreach (var (e, errorDay) in _errors)
         {
-            _stats.AddErrorPair(day, e.Typed, e.Wanted, e.Type);
-            if (e.Prev != '\0' && e.Wanted != '\0') _stats.AddBigramError(day, e.Prev, e.Wanted);
+            _stats.AddErrorPair(errorDay, e.Typed, e.Wanted, e.Type);
+            if (e.Prev != '\0' && e.Wanted != '\0') _stats.AddBigramError(errorDay, e.Prev, e.Wanted);
         }
     }
 

@@ -503,6 +503,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: in a session that spans midnight, typo pairs and bigram
+  typos are counted on the day of the last keystroke before the correction,
+  like the characters they are divided by, instead of the session's start day
+  (#503). Per-letter typo rates and the accent table no longer mix two days.
+  Session typo counts (`day_metric`) stay on the session's start day, with the
+  other session metrics. Older days change only after a recompute from the raw
+  data.
 - `KeyStats.Dashboard`: the Vitesse page buckets sessions per hour with the
   `localHour` of `/api/speed`, the hour in the time zone in force when the
   session was typed, so a time-zone change no longer moves older sessions
