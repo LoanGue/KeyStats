@@ -33,6 +33,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Dashboard scripts: `node --test` suites for the pure helpers of
+  `wwwroot/js` (filters, route parsing, median, speed bins, histogram bins,
+  ISO weeks) under `tests/KeyStats.Dashboard.Js`, run locally with no package
+  to install (#154, #182). Route parsing moves to `route.js` and the speed
+  bins to `speedBins` so they can be tested.
+
 - `KeyStats.Dashboard`: Rythme page, "Régularité" card: hitch rate within
   words, word-start hesitation rate and usual spread around the median
   interval over the period, plus the hitch rate day by day. `/api/rhythm`
