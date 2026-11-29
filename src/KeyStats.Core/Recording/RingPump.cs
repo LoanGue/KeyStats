@@ -11,16 +11,28 @@ public readonly record struct PumpCounters(long Events, long Errors, long Unknow
 /// de fenêtre par le changement publié, passe le reste au <see cref="Recorder"/> et le fait avancer.
 /// Les <see cref="RecorderCommands"/> sont appliquées entre les frappes, dans l'ordre du temps.
 /// Une exception est comptée pour l'événement ou la commande fautifs seuls ; les suivants passent.
+/// Base en faute (<see cref="Recorder.IsFaulted"/>) : <paramref name="reopen"/> rouvre la base et
+/// donne un enregistrement neuf, qui reprend la fenêtre et la pause en cours.
 /// </summary>
-public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder recorder, RecorderCommands? commands = null)
+/// <param name="reopen">Ferme la base en faute et en ouvre une neuve ; nul pour ne jamais rouvrir.</param>
+public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder recorder, RecorderCommands? commands = null,
+    Func<long, Recorder>? reopen = null)
 {
     public const int BatchSize = 256;
+    /// <summary>Après une réouverture ratée, la suivante attend au moins ce délai.</summary>
+    public const long ReopenIntervalMs = Recorder.FlushIntervalMs;
     // L'heure donnée au Tick a un léger retard, pour qu'une frappe encore en route ne paraisse pas en avance.
     // Un thread de capture suspendu plus longtemps entre l'horodatage et l'écriture reste possible : rare.
     public const int TickLagMs = 250;
 
     private readonly InputEvent[] _batch = new InputEvent[BatchSize];
     private long _lastMs = long.MinValue, _events, _errors, _unknownMarkers;
+    private long _lastReopenMs = long.MinValue;
+    // Dernière fenêtre passée à l'enregistrement, reprise par celui d'une base rouverte.
+    private FocusChange? _lastFocus;
+
+    /// <summary>Enregistrement en cours, remplacé après une réouverture de la base.</summary>
+    public Recorder Recorder => recorder;
 
     /// <summary>Lu par un autre thread une fois la pompe arrêtée.</summary>
     public PumpCounters Counters =>
@@ -48,7 +60,9 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
     {
         // Une commande plus récente attend : une frappe encore en route pourrait la précéder.
         ApplyCommands(clockMs - TickLagMs);
-        recorder.Tick(Now(clockMs));
+        long now = Now(clockMs);
+        recorder.Tick(now);
+        if (reopen is not null && recorder.IsFaulted) Reopen(reopen, now);
     }
 
     /// <summary>Arrêt : toutes les commandes en attente passent, puis tout est écrit.</summary>
@@ -56,6 +70,29 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
     {
         ApplyCommands(long.MaxValue);
         return recorder.Close(Now(clockMs));
+    }
+
+    private void Reopen(Func<long, Recorder> open, long nowMs)
+    {
+        if (_lastReopenMs != long.MinValue && nowMs - _lastReopenMs < ReopenIntervalMs && nowMs >= _lastReopenMs) return;
+        _lastReopenMs = nowMs;
+        Recorder next;
+        try
+        {
+            next = open(nowMs);
+        }
+        catch (Exception)
+        {
+            // Base encore introuvable ou verrouillée : réessai au plus tôt dans ReopenIntervalMs.
+            Volatile.Write(ref _errors, _errors + 1);
+            return;
+        }
+        var pause = recorder.ExternalPause;
+        recorder = next;
+        // Le temps depuis le dernier pouls réussi devient une pause Stopped : ses statistiques sont perdues.
+        next.RecordStart(nowMs);
+        if (pause != 0) next.BeginPause(pause, nowMs);
+        if (_lastFocus is { } f) next.OnFocus(new FocusChange { Ms = nowMs, Exe = f.Exe, Title = f.Title, Flags = f.Flags });
     }
 
     private void ApplyCommands(long untilMs)
@@ -108,7 +145,10 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
             if (e.Kind != EventKind.Focus)
                 recorder.OnEvent(e);
             else if (focus.Take(e) is { } change)
+            {
+                _lastFocus = change;
                 recorder.OnFocus(change);
+            }
             else
                 Volatile.Write(ref _unknownMarkers, _unknownMarkers + 1);
         }

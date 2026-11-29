@@ -76,6 +76,9 @@ public sealed class Recorder
     /// </summary>
     public bool IsFaulted => _db.IsFaulted;
 
+    /// <summary>Pause extérieure en cours, 0 sans pause : reprise par l'enregistrement d'une base rouverte.</summary>
+    public PauseReason ExternalPause => _pauses.ExternalReason;
+
     public RecorderCounters Counters => new(_batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped);
 
     public void OnEvent(in InputEvent e)
