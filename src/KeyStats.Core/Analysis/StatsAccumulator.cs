@@ -84,16 +84,24 @@ public sealed class StatsAccumulator
         AddMetric(_clock.DayKey(ms), DayMetric.CharsTyped, n);
     }
 
-    /// <summary>
-    /// Un retour arrière. <paramref name="extra"/> : 1 pour une répétition de l'appui maintenu, ou les
-    /// caractères effacés par Ctrl+Retour arrière.
-    /// </summary>
-    public void AddBackspace(long ms, bool word, int extra)
+    /// <summary>Un retour arrière ; <paramref name="repeat"/> : répétition automatique de l'appui maintenu.</summary>
+    public void AddBackspace(long ms, bool repeat)
     {
         Minute(LocalDayClock.MinuteOf(ms)).Backspaces++;
         int day = _clock.DayKey(ms);
-        AddMetric(day, word ? DayMetric.WordBackspaces : DayMetric.Backspaces, 1);
-        if (extra > 0) AddMetric(day, word ? DayMetric.WordBackspaceChars : DayMetric.BackspaceRepeats, extra);
+        AddMetric(day, DayMetric.Backspaces, 1);
+        if (repeat) AddMetric(day, DayMetric.BackspaceRepeats, 1);
+    }
+
+    /// <summary>Ctrl+Retour arrière ; <paramref name="chars"/> : caractères connus effacés, 0 sur un tampon inconnu.</summary>
+    public void AddWordBackspace(long ms, int chars, bool repeat)
+    {
+        Minute(LocalDayClock.MinuteOf(ms)).Backspaces++;
+        int day = _clock.DayKey(ms);
+        AddMetric(day, DayMetric.WordBackspaces, 1);
+        if (repeat) AddMetric(day, DayMetric.WordBackspaceRepeats, 1);
+        if (chars > 0) AddMetric(day, DayMetric.WordBackspaceChars, chars);
+        else AddMetric(day, DayMetric.WordBackspaceUnknown, 1);
     }
 
     public void AddClick(long ms)

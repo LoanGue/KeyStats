@@ -31,9 +31,15 @@ public sealed record TyposTypes(long Substitutions, long Omissions, long Inserti
 /// <summary>Caractères effacés selon la méthode.</summary>
 /// <param name="Presses">Un retour arrière par caractère, premier appui d'une rafale compris.</param>
 /// <param name="Held">Répétitions automatiques d'un retour arrière maintenu.</param>
-/// <param name="Word">Caractères effacés par Ctrl+Retour arrière ; minorant, un appui sur un tampon inconnu compte pour un.</param>
-/// <param name="WordPresses">Appuis sur Ctrl+Retour arrière.</param>
-public sealed record TyposDeletion(long Presses, long Held, long Word, long WordPresses);
+/// <param name="Word">
+/// Caractères connus effacés par Ctrl+Retour arrière ; minorant. Les jours enregistrés avant le comptage à part des
+/// tampons inconnus y comptent un caractère par appui sur un tampon inconnu.
+/// </param>
+/// <param name="WordPresses">
+/// Ctrl+Retour arrière sur un texte connu, répétitions comprises : <c>Word / WordPresses</c> est la moyenne par appui.
+/// </param>
+/// <param name="WordUnknown">Ctrl+Retour arrière sur un tampon inconnu, dont on ignore ce qu'ils effacent.</param>
+public sealed record TyposDeletion(long Presses, long Held, long Word, long WordPresses, long WordUnknown);
 
 /// <param name="DayTablesUnfiltered">
 /// Vrai avec un filtre d'appli, de nature ou de clavier, que les tables par jour ignorent : <c>Pairs</c>, <c>Accents</c>,

@@ -32,6 +32,7 @@ public sealed class ShortcutsApiTests : IDisposable
         AddMetric(20261125, DayMetric.ShiftSameSideCapitals, 3);
         AddMetric(20261126, DayMetric.CapsLockCapitals, 50);
         AddMetric(20261124, DayMetric.WordBackspaces, 5);
+        AddMetric(20261124, DayMetric.WordBackspaceRepeats, 2);
         AddMetric(20261120, DayMetric.WordBackspaces, 9);
 
         int[] chord = new int[StatsAccumulator.ChordBuckets];
@@ -81,8 +82,8 @@ public sealed class ShortcutsApiTests : IDisposable
     {
         var s = Read("period=week");
         Assert.Equal([(1, 900L), (2, 80L), (3, 15L), (4, 0L), (5, 1L)], s.Chords.Select(c => (c.Keys, c.Presses)));
-        // Raccourcis : tous sauf Win seul (5), plus Ctrl+Retour arrière de la semaine (5). Verr. Maj ne compte pas.
-        Assert.Equal(new OverlapSplit(60, 10, 126 + 5), s.Overlap);
+        // Raccourcis : tous sauf Win seul (5), plus Ctrl+Retour arrière de la semaine (5 appuis, dont 2 répétitions). Verr. Maj ne compte pas.
+        Assert.Equal(new OverlapSplit(60, 10, 126 + 3), s.Overlap);
     }
 
     [Fact]
@@ -108,7 +109,7 @@ public sealed class ShortcutsApiTests : IDisposable
         Assert.Equal(new ComboCell(95, "2026-11-26"), Cell("Ctrl", "Lettres"));
         Assert.Equal(new ComboCell(8, "2026-11-26"), Cell("Ctrl", "Flèches"));
         Assert.Equal(new ComboCell(6, "2026-11-24"), Cell("Ctrl", "Tab"));
-        Assert.Equal(new ComboCell(5, "2026-11-24"), Cell("Ctrl", "Retour arr."));
+        Assert.Equal(new ComboCell(3, "2026-11-24"), Cell("Ctrl", "Retour arr."));
         Assert.Equal(new ComboCell(12, "2026-11-26"), Cell("Alt", "Tab"));
         Assert.Equal(new ComboCell(1, "2026-11-25"), Cell("Ctrl + Alt", "Suppr"));
         Assert.Equal(new ComboCell(0, null), Cell("Ctrl", "Suppr"));

@@ -110,8 +110,18 @@ public enum DayMetric
     DetectionDelayCount = 43,
     /// <summary>Retours arrière répétés par l'appui maintenu (un caractère chacun).</summary>
     BackspaceRepeats = 44,
-    /// <summary>Caractères effacés par Ctrl+Retour arrière ; minorant, un appui sur un tampon inconnu compte pour un.</summary>
+    /// <summary>
+    /// Caractères connus effacés par Ctrl+Retour arrière ; minorant (le mot commençait peut-être avant ce qu'on connaît).
+    /// Avant <see cref="WordBackspaceUnknown"/>, un appui sur un tampon inconnu y comptait pour un.
+    /// </summary>
     WordBackspaceChars = 45,
+    /// <summary>Répétitions automatiques d'un Ctrl+Retour arrière maintenu, comprises dans <see cref="WordBackspaces"/>.</summary>
+    WordBackspaceRepeats = 46,
+    /// <summary>
+    /// Ctrl+Retour arrière sur un tampon inconnu (après un clic, une flèche, un changement de fenêtre), compris dans
+    /// <see cref="WordBackspaces"/> : on ne sait pas combien de caractères ils effacent.
+    /// </summary>
+    WordBackspaceUnknown = 47,
 
     /// <summary>Chiffre 0 tapé sur la rangée du haut ; les chiffres 1 à 9 suivent (51 à 59).</summary>
     TopRowDigit0 = 50,

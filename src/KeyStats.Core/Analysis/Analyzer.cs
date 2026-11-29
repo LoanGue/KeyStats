@@ -373,7 +373,7 @@ public sealed class Analyzer
                     _dead = '\0';
                     break;
                 }
-                _stats.AddBackspace(ms, word: false, repeat ? 1 : 0);
+                _stats.AddBackspace(ms, repeat);
                 _corrections.OnBackspace(ms, repeat);
                 _session.Backspace(ms, 1);
                 _live?.OnDelete(ms, 1);
@@ -381,8 +381,9 @@ public sealed class Analyzer
 
             case TextAction.WordBackspace:
                 _dead = '\0';
-                int n = Math.Max(1, _corrections.OnWordBackspace(ms));
-                _stats.AddBackspace(ms, word: true, n);
+                int known = _corrections.OnWordBackspace(ms);
+                _stats.AddWordBackspace(ms, known, repeat);
+                int n = Math.Max(1, known);
                 _session.Backspace(ms, n);
                 _live?.OnDelete(ms, n);
                 break;
