@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using KeyStats.Core.Settings;
+using KeyStats.Core.Storage;
 using KeyStats.Core.Web;
 
 namespace KeyStats.Core.Tests;
@@ -174,5 +175,54 @@ public sealed class BackupApiTests : IDisposable
         Directory.CreateDirectory(settings + ".tmp");
         Assert.Equal("failed", BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere));
         Assert.False(File.Exists(settings));
+    }
+
+    [Fact]
+    public void Dossier_qui_tient_deja_le_miroir_de_cette_base_est_accepte()
+    {
+        _tmp.Db.SetMeta(MetaKeys.MasterPublicKey, [1, 2, 3]);
+        BackupMirror.Run(_tmp.DbPath, Path.Combine(_elsewhere, "keystats.db"), 42_000);
+        Assert.Equal("saved", BackupApi.SaveFolder(_tmp.DbPath, SettingsStore.PathFor(_tmp.DbPath), _elsewhere));
+    }
+
+    [Theory]
+    [InlineData("live")]
+    [InlineData("otherMirror")]
+    [InlineData("notSqlite")]
+    public void Dossier_qui_tient_une_autre_base_est_refuse_sans_rien_ecrire(string kind)
+    {
+        _tmp.Db.SetMeta(MetaKeys.MasterPublicKey, [1, 2, 3]);
+        string target = Path.Combine(_elsewhere, "keystats.db");
+        if (kind == "notSqlite") File.WriteAllText(target, "pas une base");
+        else if (kind == "live")
+        {
+            // La base d'un autre profil, avec sa propre clé publique.
+            using var live = KeyStatsDb.Open(target);
+            live.SetMeta(MetaKeys.MasterPublicKey, [9, 9, 9]);
+        }
+        else
+        {
+            using var other = new TempDb();
+            other.Db.SetMeta(MetaKeys.MasterPublicKey, [9, 9, 9]);
+            BackupMirror.Run(other.DbPath, target, 42_000);
+        }
+        byte[] before = File.ReadAllBytes(target);
+        string settings = SettingsStore.PathFor(_tmp.DbPath);
+        Assert.Equal("foreign", BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere));
+        Assert.False(File.Exists(settings));
+        Assert.Equal(before, File.ReadAllBytes(target));
+        // Lue en lecture seule : ni journal ni mémoire partagée créés à côté d'une base en WAL.
+        Assert.Equal([target], Directory.GetFiles(_elsewhere));
+    }
+
+    [Fact]
+    public void Base_sans_cle_accepte_seulement_un_miroir_sans_cle()
+    {
+        string target = Path.Combine(_elsewhere, "keystats.db");
+        Assert.True(BackupMirror.IsMirrorOf(_tmp.DbPath, target));
+        BackupMirror.Run(_tmp.DbPath, target, 42_000);
+        Assert.True(BackupMirror.IsMirrorOf(_tmp.DbPath, target));
+        using (var keyed = KeyStatsDb.Open(target, wal: false)) keyed.SetMeta(MetaKeys.MasterPublicKey, [7]);
+        Assert.False(BackupMirror.IsMirrorOf(_tmp.DbPath, target));
     }
 }

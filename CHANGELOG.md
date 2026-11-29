@@ -480,6 +480,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Dashboard`: a backup folder that already holds
+  another `keystats.db` (another profile's data, a database that is not a
+  mirror) is refused with a message in the backup card, instead of having its
+  tables emptied by the next backup. A mirror of the same data is still
+  accepted (#359).
 - `KeyStats.Core`: recomputing yesterday is refused (`Current`) while a
   session that started before midnight may still be open in the agent (its
   last keystroke covered by no recorded session, and the raw data written so

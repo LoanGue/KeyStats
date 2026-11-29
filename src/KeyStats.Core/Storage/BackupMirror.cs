@@ -115,8 +115,49 @@ public static class BackupMirror
     {
         if (!File.Exists(backupPath)) return null;
         using var db = KeyStatsDb.Open(backupPath, readOnly: true);
+        return LastRunMs(db);
+    }
+
+    private static long? LastRunMs(KeyStatsDb db)
+    {
         if (db.Scalar("SELECT count(*) FROM sqlite_master WHERE name = 'meta'") is not 1L) return null;
         return db.GetMeta(MetaKeys.BackupMs) is { Length: 8 } v ? BitConverter.ToInt64(v) : null;
+    }
+
+    /// <summary>
+    /// Vrai si <paramref name="backupPath"/> est absent, vide, ou déjà un miroir de <paramref name="sourcePath"/> :
+    /// il porte une date de sauvegarde et la même clé publique que la source (aucune si la source n'en a pas).
+    /// Une autre base, ou un fichier illisible, compte comme étranger : la sauvegarde viderait ses tables.
+    /// </summary>
+    public static bool IsMirrorOf(string sourcePath, string backupPath)
+    {
+        var file = new FileInfo(backupPath);
+        if (!file.Exists || file.Length == 0) return true;
+        try
+        {
+            // Un miroir est toujours en journal DELETE : une base en WAL n'en est pas un, et l'ouvrir
+            // créerait ses fichiers -shm et -wal à côté d'elle.
+            if (!IsDeleteJournalSqlite(backupPath)) return false;
+            using var source = KeyStatsDb.Open(sourcePath, readOnly: true);
+            using var backup = KeyStatsDb.Open(backupPath, readOnly: true);
+            if (LastRunMs(backup) is null) return false;
+            byte[]? key = source.GetMeta(MetaKeys.MasterPublicKey), other = backup.GetMeta(MetaKeys.MasterPublicKey);
+            return key is null ? other is null : other is not null && key.AsSpan().SequenceEqual(other);
+        }
+        catch (Exception)
+        {
+            // Pas une base SQLite, schéma plus récent ou fichier verrouillé : rien n'y est écrit.
+            return false;
+        }
+    }
+
+    /// <summary>En-tête SQLite (« SQLite format 3 ») avec la version d'écriture 1, celle du journal DELETE.</summary>
+    private static bool IsDeleteJournalSqlite(string path)
+    {
+        Span<byte> header = stackalloc byte[19];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length
+            && header[..16].SequenceEqual("SQLite format 3\0"u8) && header[18] == 1;
     }
 
     /// <summary>

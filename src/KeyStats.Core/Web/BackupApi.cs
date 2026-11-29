@@ -19,6 +19,7 @@ public sealed record BackupView(string Folder, bool Custom, long? LastMs);
 
 /// <param name="Outcome">
 /// Dossier : <c>saved</c>, <c>cancelled</c> (fenêtre fermée), <c>invalid</c> (dossier absent, ou celui de la base),
+/// <c>foreign</c> (le dossier tient déjà un <c>keystats.db</c> qui n'est pas un miroir de cette base),
 /// <c>unreadable</c> (<c>settings.json</c> refusé, laissé tel quel), <c>failed</c> (écriture impossible).
 /// Sauvegarde : <c>done</c>, <c>busy</c> (une sauvegarde est déjà en cours), <c>failed</c>.
 /// </param>
@@ -63,14 +64,17 @@ public static class BackupApi
     }
 
     /// <summary>
-    /// Écrit <paramref name="folder"/> dans <c>settings.json</c>, s'il existe et n'est pas le dossier de la base :
-    /// le miroir y prendrait le nom de la base elle-même.
+    /// Écrit <paramref name="folder"/> dans <c>settings.json</c>, s'il existe et n'est pas le dossier de la base
+    /// (le miroir y prendrait le nom de la base elle-même), ni un dossier qui tient une autre base du même nom,
+    /// dont la sauvegarde viderait les tables.
     /// </summary>
     public static string SaveFolder(string dbPath, string settingsPath, string folder)
     {
         if (!System.IO.Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) return "invalid";
         string full = System.IO.Path.GetFullPath(folder);
-        if (BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, full))) return "invalid";
+        string mirror = BackupMirror.PathFor(dbPath, full);
+        if (BackupMirror.IsSource(dbPath, mirror)) return "invalid";
+        if (!BackupMirror.IsMirrorOf(dbPath, mirror)) return "foreign";
         var load = SettingsStore.Load(settingsPath);
         if (load.Status == SettingsStatus.Invalid) return "unreadable";
         load.Settings.BackupFolder = full;

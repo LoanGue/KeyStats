@@ -23,6 +23,8 @@ const texts = {
     "Dossier enregistré. L'agent le prendra en compte à son prochain démarrage.",
   invalid:
     "Ce dossier ne convient pas : choisissez un dossier existant, autre que celui des données.",
+  foreign:
+    "Ce dossier contient déjà un fichier keystats.db qui n'est pas une sauvegarde de ces données. Il est laissé intact : choisissez un autre dossier.",
   saveFailed: "Le fichier settings.json n'a pas pu être écrit. Réessayez.",
   running: "Sauvegarde en cours…",
   done: "Sauvegarde terminée.",
@@ -110,6 +112,7 @@ function folderText(result) {
   if (result.outcome === "saved")
     return [result.agentApplied ? texts.applied : texts.pending];
   if (result.outcome === "invalid") return [texts.invalid, true];
+  if (result.outcome === "foreign") return [texts.foreign, true];
   return [texts.saveFailed, true];
 }
 
