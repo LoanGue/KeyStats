@@ -467,6 +467,7 @@ All notable changes to this project are documented here. The format follows
 
 - `KeyStats.Agent`: the control pipe logs its outage through the shared
   `Outage` helper (`pipe-unavailable` once, `pipe-open <n>` on recovery) (#489).
+  A test covers the recreation of a lost pipe at the next retry (#473).
 - `KeyStats.Agent`: `WM_TIMECHANGE` decides whether the time zone changed
   through `LocalDayClock.IsZoneChange`, the rule shared with Core (#456).
 - `KeyStats.Core`: CSV exports write times as ISO 8601 local time with the
