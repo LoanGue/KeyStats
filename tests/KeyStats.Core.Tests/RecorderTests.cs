@@ -187,6 +187,25 @@ public sealed class RecorderTests
     }
 
     [Fact]
+    public void Sans_ligne_focus_le_brut_ecarte_est_compte()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        Fail(tmp, "focus");
+        rec.OnFocus(Focus(Typist.Start + 1, "notepad.exe"));
+        Heal(tmp, "focus");
+        var typist = new Typist(Typist.Start + 10).Type(Text);
+        foreach (var e in typist.Events) rec.OnEvent(e);
+
+        Assert.Equal(typist.Events.Count, rec.Counters.RawDropped);
+        Assert.True(rec.Close(typist.Ms));
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM raw_block"));
+        Assert.True(tmp.Count("SELECT SUM(keys) FROM minute_total") > 0);
+    }
+
+    [Fact]
     public void Tampon_plein_et_base_refusee_brut_perdu_et_compte()
     {
         using var tmp = new TempDb();
@@ -217,6 +236,27 @@ public sealed class RecorderTests
         Assert.False(rec.Encrypting);
         Assert.True(tmp.Count("SELECT SUM(keys) FROM minute_total") > 0);
         Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM raw_block") + tmp.Count("SELECT COUNT(*) FROM window_title"));
+    }
+
+    [Fact]
+    public void Cle_maitresse_illisible_brut_en_attente_perdu_et_compte()
+    {
+        using var tmp = new TempDb();
+        var rec = new Recorder(tmp.Db, new RawArchiveWriter(tmp.Db, new byte[65], new TitleHasher(TitleHasher.NewKey())),
+            new LocalDayClock(TimeZoneInfo.Utc), Typist.Start);
+        // Sans titre, la fenêtre s'écrit sans chiffrement : le brut s'accumule jusqu'au lot suivant.
+        rec.OnFocus(Focus(Typist.Start, "winword.exe", null));
+        var typist = new Typist(Typist.Start + 10).Type(Text);
+        foreach (var e in typist.Events) rec.OnEvent(e);
+        Assert.True(rec.Encrypting);
+
+        Assert.False(rec.Flush(typist.Ms));
+        Assert.False(rec.Encrypting);
+        Assert.Equal(typist.Events.Count, rec.Counters.RawDropped);
+        Assert.Equal(1, rec.Counters.WriteErrors);
+        Assert.True(rec.Close(Feed(rec, Text, typist.Ms + 100)));
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM raw_block") + tmp.Count("SELECT COUNT(*) FROM key_epoch"));
+        Assert.True(tmp.Count("SELECT SUM(keys) FROM minute_total") > 0);
     }
 
     [Fact]
@@ -258,6 +298,64 @@ public sealed class RecorderTests
         Assert.True(rec.Close(Feed(rec, Text, end + 100)));
 
         Assert.Equal(2, tmp.Count("SELECT COUNT(DISTINCT epoch_id) FROM raw_block"));
+    }
+
+    [Fact]
+    public void Oubli_de_l_epoque_base_refusee_le_brut_en_clair_est_efface()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        var typist = new Typist(Typist.Start + 10).Type(Text);
+        foreach (var e in typist.Events) rec.OnEvent(e);
+        Fail(tmp, "raw_block");
+        rec.DropEpoch(typist.Ms);
+        Heal(tmp, "raw_block");
+
+        Assert.Equal(typist.Events.Count, rec.Counters.RawDropped);
+        Assert.True(rec.Close(typist.Ms + 100));
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM raw_block"));
+        Assert.True(tmp.Count("SELECT SUM(keys) FROM minute_total") > 0);
+    }
+
+    [Fact]
+    public void Base_refusee_trop_longtemps_les_statistiques_en_attente_sont_abandonnees()
+    {
+        using var tmp = new TempDb();
+        var rec = Recorder(tmp, null);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        long end = Feed(rec, Text, Typist.Start + 10);
+        Fail(tmp, "minute_total");
+        Assert.False(rec.Flush(end));
+        Assert.False(rec.Flush(end + Recording.Recorder.MaxFailingMs - 1));
+        Assert.Equal(0, rec.Counters.StatsDropped);
+        Assert.False(rec.Flush(end + Recording.Recorder.MaxFailingMs));
+        Assert.Equal(1, rec.Counters.StatsDropped);
+        Heal(tmp, "minute_total");
+
+        Assert.True(rec.Close(end + Recording.Recorder.MaxFailingMs + 1));
+        Assert.Equal(0, tmp.Count("SELECT COALESCE(SUM(keys), 0) FROM minute_total"));
+        Assert.False(rec.IsFaulted);
+    }
+
+    [Fact]
+    public void Ecriture_reussie_le_delai_avant_abandon_repart_de_zero()
+    {
+        using var tmp = new TempDb();
+        var rec = Recorder(tmp, null);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        long end = Feed(rec, Text, Typist.Start + 10);
+        Fail(tmp, "minute_total");
+        Assert.False(rec.Flush(end));
+        Heal(tmp, "minute_total");
+        Assert.True(rec.Flush(end + 1));
+        end = Feed(rec, Text, end + 100);
+        Fail(tmp, "minute_total");
+        Assert.False(rec.Flush(end + Recording.Recorder.MaxFailingMs - 1));
+        Assert.False(rec.Flush(end + Recording.Recorder.MaxFailingMs));
+
+        Assert.Equal(0, rec.Counters.StatsDropped);
     }
 
     [Fact]
