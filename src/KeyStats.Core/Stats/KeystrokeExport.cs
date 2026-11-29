@@ -48,10 +48,15 @@ public static class KeystrokeExport
     /// <c>null</c> si la session se verrouille en cours de route : le fichier commencé est alors effacé, ou rendu
     /// avec <see cref="KeystrokeLeft"/> si l'effacement est refusé.
     /// </summary>
-    public static KeystrokeResult? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder)
+    public static KeystrokeResult? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder) =>
+        Write(db, session, clock, range, folder, erase: null);
+
+    /// <param name="erase">Effacement d'un fichier interrompu, faux s'il est refusé ; <see cref="TryErase"/> par défaut.</param>
+    internal static KeystrokeResult? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder,
+        Func<string, bool>? erase)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return Write(db, session.TryUse<Totals>, clock, range, folder);
+        return Write(db, session.TryUse<Totals>, clock, range, folder, erase);
     }
 
     /// <param name="withKey">Appelle la fonction reçue avec la clé, ou rend <c>null</c> si la clé n'est plus disponible.</param>
