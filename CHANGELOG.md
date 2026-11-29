@@ -434,6 +434,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: on a day that starts at 1 h because the clock change
+  falls at midnight (America/Santiago, Asia/Beirut), the minute-by-minute strip
+  of the Activité page has its "1 h" tick at the start of the axis.
+
 - `KeyStats.Dashboard`: on a daylight saving change day, the key detail of the
   Clavier page shows wall-clock time. The minute curve spans the 23 or 25 hours
   of the day, its axis labels sit on 0 h, 6 h, 12 h and 18 h, and the hidden
