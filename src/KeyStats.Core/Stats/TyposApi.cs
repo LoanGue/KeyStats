@@ -47,7 +47,10 @@ public sealed record TyposDeletion(long Presses, long Held, long Word, long Word
 /// </param>
 /// <param name="Accuracy">Précision de la période, sessions de prose ; null sans prose.</param>
 /// <param name="Days">Chaque jour de la période, du plus ancien au plus récent.</param>
-/// <param name="Pairs">Substitutions les plus fréquentes, au plus <see cref="TyposApi.MaxPairs"/>.</param>
+/// <param name="Pairs">
+/// Substitutions les plus fréquentes, au plus <see cref="TyposApi.MaxPairs"/> voisines et autant de non voisines, par
+/// fréquence décroissante. Les <see cref="TyposApi.MaxPairs"/> premières sont le classement toutes paires confondues.
+/// </param>
 /// <param name="Accents">Caractères accentués, dans l'ordre de <see cref="TyposApi.AccentedChars"/>.</param>
 /// <param name="Delay">Délai de détection, cases de 50 ms à 30 s ; médiane null sans faute corrigée.</param>
 public sealed record Typos(
