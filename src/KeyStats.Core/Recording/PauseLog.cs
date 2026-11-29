@@ -11,6 +11,8 @@ namespace KeyStats.Core.Recording;
 internal sealed class PauseLog
 {
     private readonly List<(long Start, long End, PauseReason Reason)> _done = [];
+    // Rattrapées au démarrage : jamais abandonnées, le pouls réécrit ensuite les effacerait pour de bon.
+    private readonly List<PendingPause> _recovered = [];
     private PauseReason _focus, _external;
     private long _focusStart, _externalStart;
 
@@ -21,7 +23,7 @@ internal sealed class PauseLog
 
     public long ExternalStart => _externalStart;
 
-    public bool HasDone => _done.Count > 0;
+    public bool HasDone => _done.Count > 0 || _recovered.Count > 0;
 
     /// <summary>Motif lié à la nouvelle fenêtre active, 0 si elle est observée normalement.</summary>
     public void SetFocusReason(long ms, PauseReason reason)
@@ -55,14 +57,26 @@ internal sealed class PauseLog
     }
 
     /// <summary>Période déjà terminée, venue d'ailleurs (exécution précédente de l'agent).</summary>
-    public void Add(PendingPause pause) => Close(pause.Reason, pause.StartMs, pause.EndMs);
+    public void Add(PendingPause pause)
+    {
+        if (pause.Reason != 0 && pause.EndMs > pause.StartMs) _recovered.Add(pause);
+    }
 
     public void Write(KeyStatsDb db)
     {
+        foreach (var p in _recovered) db.AddPause(p.StartMs, p.EndMs, p.Reason);
         foreach (var (start, end, reason) in _done) db.AddPause(start, end, reason);
     }
 
-    public void Clear() => _done.Clear();
+    /// <summary>Après une écriture réussie : tout est parti.</summary>
+    public void Clear()
+    {
+        _recovered.Clear();
+        _done.Clear();
+    }
+
+    /// <summary>Abandon après un refus trop long : les périodes rattrapées au démarrage restent.</summary>
+    public void DropObserved() => _done.Clear();
 
     private void Close(PauseReason reason, long start, long end)
     {

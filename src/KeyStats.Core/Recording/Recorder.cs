@@ -262,7 +262,8 @@ public sealed class Recorder
 
     /// <summary>
     /// Base en faute (aucune écriture possible) ou refus depuis <see cref="MaxFailingMs"/> : ce qui
-    /// attend est abandonné, pour que la mémoire ne grandisse pas sans fin.
+    /// attend est abandonné, pour que la mémoire ne grandisse pas sans fin. Les périodes rattrapées
+    /// au démarrage (deux au plus) restent : le premier lot réussi réécrit le pouls d'où elles viennent.
     /// </summary>
     private void OnRefused(long nowMs)
     {
@@ -272,7 +273,7 @@ public sealed class Recorder
         _statsDropped++;
         _failingSinceMs = long.MinValue;
         Analyzer.Stats.Clear();
-        _pauses.Clear();
+        _pauses.DropObserved();
         DropRaw();
     }
 
