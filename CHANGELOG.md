@@ -450,6 +450,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: an agent started in a locked session (restart after a
+  crash, launch over Remote Desktop) starts paused until the session is
+  unlocked, instead of recording until the next lock (#48).
 - `KeyStats.Dashboard`: the cells of the "Touches enfoncées ensemble" matrix
   can be reached from the keyboard (#327). Tab enters the matrix on one cell,
   the arrow keys, Home and End move between cells, and the line under the
