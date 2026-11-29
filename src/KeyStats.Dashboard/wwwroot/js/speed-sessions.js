@@ -230,15 +230,22 @@ const marker = (x, color, type, text, position) => ({
   },
 });
 
+/** Sessions par tranche de width mots/min, de la tranche de la plus lente (début lo) à celle de la plus rapide. */
+export function speedBins(speeds, width = BIN) {
+  const fastest = speeds.reduce((a, b) => Math.max(a, b));
+  const lo =
+    Math.floor(speeds.reduce((a, b) => Math.min(a, b)) / width) * width;
+  const counts = Array(Math.floor((fastest - lo) / width) + 1).fill(0);
+  for (const v of speeds) counts[Math.floor((v - lo) / width)]++;
+  return { lo, counts };
+}
+
 export function distributionCard(sessions) {
   const speeds = sessions.map((s) => s.realWpm);
   const peaks = sessions.map((s) => s.peakWpm).filter((v) => v != null);
   const peak = peaks.length ? peaks.reduce((a, b) => Math.max(a, b)) : null;
   const mid = median(speeds);
-  const fastest = speeds.reduce((a, b) => Math.max(a, b));
-  const lo = Math.floor(speeds.reduce((a, b) => Math.min(a, b)) / BIN) * BIN;
-  const bins = Array(Math.floor((fastest - lo) / BIN) + 1).fill(0);
-  for (const v of speeds) bins[Math.floor((v - lo) / BIN)]++;
+  const { lo, counts: bins } = speedBins(speeds);
   // Une tranche vide de plus : avec un seul point, ECharts donnerait à la barre toute la largeur de l'axe.
   const data = [...bins, 0].map((n, i) => [lo + i * BIN + BIN / 2, n]);
   const hi = Math.max(
