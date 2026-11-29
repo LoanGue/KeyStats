@@ -38,7 +38,7 @@ public sealed class BackupSchedulerTests : IDisposable
         using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, log);
 
         const long now = 1_800_000_000_000;
-        for (int i = 0; i < BackupScheduler.FailuresBeforeCheck - 1; i++)
+        for (int i = 0; i < BackupScheduler.FailuresBeforeReset - 1; i++)
         {
             scheduler.Check(now, i * BackupPlan.RetryMs);
             Assert.True(File.Exists(mirror));
@@ -65,7 +65,7 @@ public sealed class BackupSchedulerTests : IDisposable
         File.Delete(source);
         using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, null);
 
-        for (int i = 0; i < BackupScheduler.FailuresBeforeCheck + 1; i++)
+        for (int i = 0; i < BackupScheduler.FailuresBeforeReset + 1; i++)
             scheduler.Check(1_800_000_000_000, i * BackupPlan.RetryMs);
         Assert.Equal(before, File.ReadAllBytes(mirror));
         Assert.False(File.Exists(mirror + DamagedMirror.Suffix));

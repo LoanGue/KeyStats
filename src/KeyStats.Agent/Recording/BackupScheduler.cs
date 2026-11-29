@@ -8,14 +8,14 @@ namespace KeyStats.Agent.Recording;
 /// et met alors à jour le miroir sur un thread du pool, avec ses propres connexions. La capture et
 /// l'analyse continuent pendant ce temps (WAL). Un échec est réessayé une heure plus tard ; la panne est notée
 /// dans <c>agent.log</c> (type d'exception au premier échec, nombre d'échecs au retour). Après
-/// <see cref="FailuresBeforeCheck"/> échecs de suite, un miroir que SQLite déclare endommagé est mis de côté
+/// <see cref="FailuresBeforeReset"/> échecs de suite, un miroir que SQLite déclare endommagé est mis de côté
 /// (<see cref="DamagedMirror"/>) et la vérification suivante en refait un complet.
 /// </summary>
 internal sealed class BackupScheduler : IDisposable
 {
     private static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan Period = TimeSpan.FromMinutes(10);
-    internal const int FailuresBeforeCheck = 3;
+    internal const int FailuresBeforeReset = 3;
 
     private readonly string _source;
     private readonly Func<TimeZoneInfo> _zone;
@@ -85,7 +85,7 @@ internal sealed class BackupScheduler : IDisposable
             // Le message pourrait citer un chemin : seul le type est gardé. L'heure d'attente part de l'échec,
             // pas du début d'une copie qui a pu durer.
             (target.Plan ??= new BackupPlan(null)).Failed(tick);
-            if (++target.Failures >= FailuresBeforeCheck) SetAsideIfDamaged(target);
+            if (++target.Failures >= FailuresBeforeReset) SetAsideIfDamaged(target);
         }
         finally
         {
