@@ -443,6 +443,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: CSV exports write times as ISO 8601 local time with the
+  UTC offset in force at that instant (`2026-11-29T14:03:12.481+01:00`), so
+  the hour repeated when winter time starts is no longer ambiguous; session
+  start and end times now carry milliseconds like the keystroke export (#366).
 - `KeyStats.Dashboard`: the lock card of the Détail à la milliseconde page
   says the data also locks again when the dashboard closes.
 

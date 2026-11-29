@@ -95,8 +95,17 @@ public sealed class CsvExportTests : IDisposable
     {
         string[] lines = Lines(CsvExport.Sessions(_temp.Db, Paris, Filter()));
         Assert.Equal(4, lines.Length);
-        Assert.Equal("2026-11-25 23:30:00;2026-11-25 23:30:30;winword.exe;prose;\"Portable; intégré\";20;105;100;100;0;50;60;;0;0;100", lines[1]);
-        Assert.Equal("2026-11-26 12:00:00;2026-11-26 12:01:00;code.exe;code;'=Externe;60;165;150;160;10;50;60;;0;0;", lines[3]);
+        Assert.Equal("2026-11-25T23:30:00.000+01:00;2026-11-25T23:30:30.000+01:00;winword.exe;prose;\"Portable; intégré\";20;105;100;100;0;50;60;;0;0;100", lines[1]);
+        Assert.Equal("2026-11-26T12:00:00.000+01:00;2026-11-26T12:01:00.000+01:00;code.exe;code;'=Externe;60;165;150;160;10;50;60;;0;0;", lines[3]);
+    }
+
+    [Fact]
+    public void Heure_repetee_du_passage_a_l_heure_d_hiver_distinguee_par_son_decalage()
+    {
+        // 25 octobre 2026 : à Paris, 2 h 30 revient deux fois, d'abord en heure d'été puis en heure d'hiver.
+        long summer = new DateTimeOffset(2026, 10, 25, 0, 30, 0, 481, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        Assert.Equal("2026-10-25T02:30:00.481+02:00", CsvExport.Local(Paris, summer));
+        Assert.Equal("2026-10-25T02:30:00.481+01:00", CsvExport.Local(Paris, summer + 3_600_000));
     }
 
     [Fact]

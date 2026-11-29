@@ -63,11 +63,11 @@ public sealed class KeystrokeExportTests : IDisposable
         Assert.Equal(
         [
             Header,
-            $"2026-11-02 00:00:01.000;{Midnight + 1_000};Clavier interne;winword.exe;appui;E;0x012",
-            $"2026-11-02 00:00:01.080;{Midnight + 1_080};Clavier interne;winword.exe;relâchement;E;0x012",
-            $"2026-11-02 00:00:02.000;{Midnight + 2_000};Clavier interne;winword.exe;appui;A;0x010",
-            $"2026-11-02 00:00:02.500;{Midnight + 2_500};Clavier interne;winword.exe;répétition;A;0x010",
-            $"2026-11-02 00:00:02.600;{Midnight + 2_600};Clavier interne;winword.exe;relâchement forcé;A;0x010",
+            $"2026-11-02T00:00:01.000+00:00;{Midnight + 1_000};Clavier interne;winword.exe;appui;E;0x012",
+            $"2026-11-02T00:00:01.080+00:00;{Midnight + 1_080};Clavier interne;winword.exe;relâchement;E;0x012",
+            $"2026-11-02T00:00:02.000+00:00;{Midnight + 2_000};Clavier interne;winword.exe;appui;A;0x010",
+            $"2026-11-02T00:00:02.500+00:00;{Midnight + 2_500};Clavier interne;winword.exe;répétition;A;0x010",
+            $"2026-11-02T00:00:02.600+00:00;{Midnight + 2_600};Clavier interne;winword.exe;relâchement forcé;A;0x010",
         ], lines);
     }
 
