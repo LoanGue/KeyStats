@@ -115,8 +115,37 @@ public static class BackupMirror
     {
         if (!File.Exists(backupPath)) return null;
         using var db = KeyStatsDb.Open(backupPath, readOnly: true);
+        return LastRunMs(db);
+    }
+
+    private static long? LastRunMs(KeyStatsDb db)
+    {
         if (db.Scalar("SELECT count(*) FROM sqlite_master WHERE name = 'meta'") is not 1L) return null;
         return db.GetMeta(MetaKeys.BackupMs) is { Length: 8 } v ? BitConverter.ToInt64(v) : null;
+    }
+
+    /// <summary>
+    /// Vrai si <paramref name="backupPath"/> est absent, vide, ou déjà un miroir de <paramref name="sourcePath"/> :
+    /// il porte une date de sauvegarde et la même clé publique que la source (aucune si la source n'en a pas).
+    /// Une autre base, ou un fichier illisible, compte comme étranger : la sauvegarde viderait ses tables.
+    /// </summary>
+    public static bool IsMirrorOf(string sourcePath, string backupPath)
+    {
+        var file = new FileInfo(backupPath);
+        if (!file.Exists || file.Length == 0) return true;
+        try
+        {
+            using var source = KeyStatsDb.Open(sourcePath, readOnly: true);
+            using var backup = KeyStatsDb.Open(backupPath, readOnly: true);
+            if (LastRunMs(backup) is null) return false;
+            byte[]? key = source.GetMeta(MetaKeys.MasterPublicKey), other = backup.GetMeta(MetaKeys.MasterPublicKey);
+            return key is null ? other is null : other is not null && key.AsSpan().SequenceEqual(other);
+        }
+        catch (Exception)
+        {
+            // Pas une base SQLite, schéma plus récent ou fichier verrouillé : rien n'y est écrit.
+            return false;
+        }
     }
 
     /// <summary>

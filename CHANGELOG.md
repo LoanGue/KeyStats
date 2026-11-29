@@ -472,6 +472,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Dashboard`: a backup folder that already holds
+  another `keystats.db` (another profile's data, a database that is not a
+  mirror) is refused with a message in the backup card, instead of having its
+  tables emptied by the next backup. A mirror of the same data is still
+  accepted (#359).
 - `tools/install.ps1`, `tools/uninstall.ps1`: the WebView2 processes of the
   data folder's profile are no longer stopped while a dashboard started from
   another folder (development build) still uses the same data folder; the
