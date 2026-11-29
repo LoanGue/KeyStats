@@ -70,6 +70,9 @@ public sealed partial class KeyStatsDb
     /// </summary>
     public bool IsFaulted { get; private set; }
 
+    /// <summary>Tests : met la base dans l'état d'une annulation ratée, sans dépendre d'une panne de SQLite.</summary>
+    internal void MarkFaultedForTests() => IsFaulted = true;
+
     /// <summary>Code d'erreur SQLite du dernier <c>ROLLBACK</c> en échec (0 sinon), pour le journal de diagnostic.</summary>
     public int LastRollbackErrorCode { get; private set; }
 
