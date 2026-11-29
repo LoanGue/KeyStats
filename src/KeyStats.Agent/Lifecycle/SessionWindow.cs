@@ -23,6 +23,8 @@ internal interface ISessionEvents
     void OnIconMessage(nint wParam, nint lParam);
     void OnTimer(nuint id);
     void OnTaskbarCreated();
+    /// <summary>Écran, échelle ou réglage d'affichage changé : l'icône peut devoir changer de taille.</summary>
+    void OnDisplayChange();
     /// <summary>Commande reçue par le tube, passée ici par <see cref="ControlBridge"/>.</summary>
     AgentReply OnControl(AgentCommand command);
 }
@@ -72,6 +74,10 @@ internal sealed unsafe class SessionWindow
         }
     }
 
+    /// <summary>Messages après lesquels la taille de l'icône est remesurée.</summary>
+    internal static bool IsDisplayChange(uint msg) =>
+        msg is TrayApi.WM_DPICHANGED or TrayApi.WM_DISPLAYCHANGE or TrayApi.WM_SETTINGCHANGE;
+
     [UnmanagedCallersOnly]
     private static nint WndProc(nint hwnd, uint msg, nint wParam, nint lParam)
     {
@@ -108,6 +114,10 @@ internal sealed unsafe class SessionWindow
             case Timers.WM_TIMER:
                 w.Handle((nuint)wParam, static (e, id) => e.OnTimer(id));
                 return 0;
+            // Cette fenêtre n'est jamais affichée : la taille proposée par WM_DPICHANGED ne sert pas.
+            case var display when IsDisplayChange(display):
+                w.Handle(static e => e.OnDisplayChange());
+                return msg == TrayApi.WM_DPICHANGED ? 0 : User32.DefWindowProc(hwnd, msg, wParam, lParam);
             case Session.WM_QUERYENDSESSION:
                 return 1;
             case Session.WM_ENDSESSION when wParam != 0:

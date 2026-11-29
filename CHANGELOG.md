@@ -445,6 +445,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: the notification icon is drawn at the scale of the primary
+  screen, and redrawn when that scale or the display changes, instead of
+  keeping its start-up size and being stretched by Explorer (#53).
 - `KeyStats.Core`: the recorder no longer grows in memory while the database
   refuses every write. Once the database is faulted, or after an hour of
   continuous refusals, the pending statistics are dropped and counted
