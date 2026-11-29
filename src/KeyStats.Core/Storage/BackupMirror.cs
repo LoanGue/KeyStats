@@ -127,21 +127,27 @@ public static class BackupMirror
     /// <summary>
     /// Vrai si <paramref name="backupPath"/> est absent, vide, ou déjà un miroir de <paramref name="sourcePath"/> :
     /// il porte une date de sauvegarde et la même clé publique que la source (aucune si la source n'en a pas).
-    /// Une autre base, ou un fichier illisible, compte comme étranger : la sauvegarde viderait ses tables.
+    /// Une autre base, ou un fichier illisible, compte comme étranger : la sauvegarde viderait ses tables. Un miroir
+    /// sans clé reste refusé pour une source qui en a une : rien ne le relie à ces données, et la sauvegarde horaire
+    /// de l'agent, qui ne fait pas ce contrôle, le complète de toute façon.
     /// </summary>
+    /// <exception cref="Microsoft.Data.Sqlite.SqliteException">Source verrouillée au-delà du délai d'attente.</exception>
+    /// <exception cref="InvalidOperationException">Source d'un schéma plus récent.</exception>
     public static bool IsMirrorOf(string sourcePath, string backupPath)
     {
         var file = new FileInfo(backupPath);
         if (!file.Exists || file.Length == 0) return true;
+        // Lue hors du bloc gardé : une source illisible n'est pas un défaut du dossier choisi.
+        byte[]? key;
+        using (var source = KeyStatsDb.Open(sourcePath, readOnly: true)) key = source.GetMeta(MetaKeys.MasterPublicKey);
         try
         {
             // Un miroir est toujours en journal DELETE : une base en WAL n'en est pas un, et l'ouvrir
             // créerait ses fichiers -shm et -wal à côté d'elle.
             if (!IsDeleteJournalSqlite(backupPath)) return false;
-            using var source = KeyStatsDb.Open(sourcePath, readOnly: true);
             using var backup = KeyStatsDb.Open(backupPath, readOnly: true);
             if (LastRunMs(backup) is null) return false;
-            byte[]? key = source.GetMeta(MetaKeys.MasterPublicKey), other = backup.GetMeta(MetaKeys.MasterPublicKey);
+            byte[]? other = backup.GetMeta(MetaKeys.MasterPublicKey);
             return key is null ? other is null : other is not null && key.AsSpan().SequenceEqual(other);
         }
         catch (Exception)
