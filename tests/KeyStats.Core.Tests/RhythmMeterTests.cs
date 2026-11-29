@@ -48,6 +48,17 @@ public sealed class RhythmMeterTests
     }
 
     [Fact]
+    public void Mot_qui_commence_par_une_lettre_composee_hors_des_debuts_de_mot()
+    {
+        // L'écart entre l'espace et le ê d'« être » couvre la touche morte et le e : pas de début de mot mesuré.
+        const string Debut = "le chat va ", Fin = " sur la table de la cuisine ce soir avant le repas";
+        var compose = new Typist().Type(Debut + "être" + Fin).Analyze();
+        var simple = new Typist().Type(Debut + "etre" + Fin).Analyze();
+
+        Assert.Equal(Metric(simple, DayMetric.RhythmWordStarts) - 1, Metric(compose, DayMetric.RhythmWordStarts));
+    }
+
+    [Fact]
     public void Arret_au_milieu_d_un_mot_est_un_accroc()
     {
         var stats = new Typist().Type("le chat dort sur le ca").Wait(1200).Type("napé du salon depuis ce matin").Analyze();
