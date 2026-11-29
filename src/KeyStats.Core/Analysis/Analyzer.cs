@@ -56,6 +56,9 @@ public sealed class Analyzer
     public LayoutTable Layout => _layout;
 
     /// <summary>Changement de fenêtre active, de titre ou de disposition, dans l'ordre des événements.</summary>
+    /// <summary>Verrous tels que l'analyse les suit, appuis des fenêtres exclues compris.</summary>
+    public LockKeys Locks => _keys.Locks;
+
     public void SetFocus(in FocusInfo f)
     {
         // Un Ctrl en attente appartient à la fenêtre qu'on quitte : il est tranché sous l'ancien mode.
@@ -148,6 +151,7 @@ public sealed class Analyzer
                 ClearKeyState((LockKeys)e.Flags);
                 _live?.Reset();
                 break;
+            case EventKind.Locks: _keys.SetLocks((LockKeys)e.Flags); break;
         }
     }
 

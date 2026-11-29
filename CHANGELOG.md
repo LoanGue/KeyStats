@@ -450,6 +450,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: when focus leaves an excluded app or a password field, the
+  recorder writes the Caps Lock and Num Lock state into the raw stream, so a
+  recompute from the raw data reads capitals and numpad digits as the live
+  run did after a lock pressed in that window (#219). Raw recorded before
+  carries no such event and keeps the former reading.
 - `KeyStats.Dashboard`: the frieze of the Détail page answers the full slider
   keys (#411): ↑ and ↓ as aliases of → and ←, PageUp and PageDown to jump one
   window of time. Its accessible name is now short, with the key hint read as
