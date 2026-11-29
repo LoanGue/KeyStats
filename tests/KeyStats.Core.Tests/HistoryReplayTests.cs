@@ -226,17 +226,47 @@ public sealed class HistoryReplayTests
     }
 
     [Fact]
+    public void Session_ecrite_plusieurs_fois_apres_minuit_bloque_la_veille()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        long midnight = Clock.MidnightUtcMs(new DateTime(2026, 11, 3));
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(midnight - 60_000, "winword.exe"));
+        // Frappe continue de 23:59 à 00:02, écrite à 00:00:30 et à 00:01:30 : la session est toujours ouverte.
+        long ms = midnight - 55_000;
+        foreach (long flushAt in new[] { midnight + 30_000, midnight + 90_000, midnight + 150_000 })
+        {
+            while (ms < flushAt) ms = Feed(rec, Text, ms) + 300;
+            Assert.True(rec.Flush(ms));
+        }
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM session"));
+
+        var replay = new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default);
+        Assert.Equal(DayReplay.Current, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
+    }
+
+    [Fact]
     public void Caracteres_d_une_session_trop_courte_ranges_au_jour_de_leur_frappe()
     {
         using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
         long midnight = Clock.MidnightUtcMs(new DateTime(2026, 11, 3));
-        var rec = Recorder(tmp, null);
+        var rec = Recorder(tmp, master);
         rec.OnFocus(Focus(midnight - 5_000, "winword.exe"));
-        Assert.True(rec.Close(Feed(rec, "bonjour", midnight - 1_000) + 6_000));
+        long end = Feed(rec, "bonjour", midnight - 1_000);
+        rec.Tick(end + 6_000);
+        Assert.True(rec.Flush(end + 6_000));
 
         Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM session"));
         Assert.True(tmp.Count("SELECT SUM(n) FROM day_char WHERE day = 20261102") > 0);
         Assert.True(tmp.Count("SELECT SUM(n) FROM day_char WHERE day = 20261103") > 0);
+
+        // Rien d'écrit après le silence qui la clôt : la veille attend. Une frappe écrite plus tard le prouve.
+        var replay = new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default);
+        Assert.Equal(DayReplay.Current, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
+        Assert.True(rec.Close(Feed(rec, "salut", end + 600_000)));
+        Assert.Equal(DayReplay.Done, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
     }
 
     [Fact]

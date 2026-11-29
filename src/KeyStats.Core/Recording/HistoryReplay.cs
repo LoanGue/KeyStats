@@ -1,5 +1,6 @@
 using KeyStats.Core.Analysis;
 using KeyStats.Core.Crypto;
+using KeyStats.Core.Input;
 using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Recording;
@@ -97,6 +98,7 @@ public sealed class HistoryReplay
         var analyzer = new Analyzer(new StatsAccumulator(_clock), _settings);
         var focus = _db.GetFocus(fromMs - BlockMarginMs, toMs);
         int next = 0;
+        long lastDownMs = 0;
         using (var reader = new RawArchiveReader(_db, master))
         {
             foreach (var block in _db.GetRawBlocks(fromMs - BlockMarginMs, toMs))
@@ -107,18 +109,22 @@ public sealed class HistoryReplay
                     analyzer.SetFocus(Info(focus[next++]));
                 foreach (var e in reader.ReadBlock(block))
                 {
-                    if (e.Ms >= fromMs && e.Ms < toMs) analyzer.Process(e);
+                    if (e.Ms < fromMs || e.Ms >= toMs) continue;
+                    analyzer.Process(e);
+                    if (e.Kind == EventKind.KeyDown) lastDownMs = Math.Max(lastDownMs, e.Ms);
                 }
             }
+            // Une session compte dans le jour où elle a commencé. Si la dernière frappe de la veille n'est couverte par
+            // aucune session enregistrée, et que le brut écrit ne montre pas encore le silence de SessionGapMs qui
+            // clôt sa session (en la suivant après minuit), l'agent peut la tenir encore et l'écrira entière : la
+            // rejouer la compterait deux fois. Rejeu annulé, comme pour le jour en cours.
+            long lastTextMs = analyzer.LastTextMs;
+            if (toDay + 1 >= beforeDay && lastTextMs > 0 && (lastTextMs < lastStartMs || lastTextMs > lastEndMs)
+                && !SilenceWritten(reader, Math.Max(lastDownMs, lastTextMs), toMs))
+                return new(DayReplay.Current, fromDay, toDay);
         }
         while (next < focus.Count) analyzer.SetFocus(Info(focus[next++]));
         analyzer.Tick(toMs);
-        // Une session compte dans le jour où elle a commencé. Si la dernière frappe de la veille n'est couverte par
-        // aucune session enregistrée et qu'aucun brut n'a été écrit après la fin possible de sa session
-        // (SessionGapMs), l'agent peut la tenir encore et l'écrira entière : la rejouer la compterait deux fois.
-        // Rejeu annulé, comme pour le jour en cours ; la veille attend que l'agent ait écrit plus loin.
-        if (toDay + 1 >= beforeDay && MayBeOpenInAgent(analyzer.LastTextMs, lastStartMs, lastEndMs))
-            return new(DayReplay.Current, fromDay, toDay);
         analyzer.EndAll();
         writer.Write(analyzer.Stats);
         // Transaction abandonnée sans validation : tout revient comme avant.
@@ -155,11 +161,28 @@ public sealed class HistoryReplay
         return r.Read() ? (r.GetInt64(0), r.GetInt64(1)) : (long.MaxValue, long.MinValue);
     }
 
-    private bool MayBeOpenInAgent(long lastTextMs, long lastStartMs, long lastEndMs)
+    /// <summary>
+    /// Vrai si le brut déjà écrit montre, après <paramref name="lastDownMs"/>, un appui séparé du précédent par plus
+    /// de SessionGapMs : la session de la veille était close quand l'agent a écrit ce brut.
+    /// </summary>
+    private bool SilenceWritten(RawArchiveReader reader, long lastDownMs, long toMs)
     {
-        if (lastTextMs == 0 || (lastTextMs >= lastStartMs && lastTextMs <= lastEndMs)) return false;
-        using var cmd = _db.Command("SELECT 1 FROM raw_block WHERE start_ms > $m LIMIT 1", lastTextMs + _settings.SessionGapMs);
-        return cmd.ExecuteScalar() is null;
+        const long StepMs = 10 * 60_000;
+        if (_db.Scalar("SELECT max(start_ms) FROM raw_block") is not long lastBlockMs) return false;
+        long previous = lastDownMs;
+        for (long t = toMs - BlockMarginMs; t <= lastBlockMs; t += StepMs)
+        {
+            foreach (var block in _db.GetRawBlocks(t, t + StepMs))
+            {
+                foreach (var e in reader.ReadBlock(block))
+                {
+                    if (e.Kind != EventKind.KeyDown || e.Ms <= previous) continue;
+                    if (e.Ms - previous > _settings.SessionGapMs) return true;
+                    previous = e.Ms;
+                }
+            }
+        }
+        return false;
     }
 
     private long Keys(long fromMs, long toMs)

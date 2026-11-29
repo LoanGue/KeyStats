@@ -467,8 +467,8 @@ All notable changes to this project are documented here. The format follows
 
 - `KeyStats.Core`: recomputing yesterday is refused (`Current`) while a
   session that started before midnight may still be open in the agent (its
-  last keystroke covered by no recorded session, and no raw data written
-  after it), so its keystrokes are no longer counted twice once the agent
+  last keystroke covered by no recorded session, and the raw data written so
+  far not yet showing the silence that closes it), so its keystrokes are no longer counted twice once the agent
   writes it (#375). A
   session counts in the day it started; each character and bigram now counts
   in the day it was typed.
