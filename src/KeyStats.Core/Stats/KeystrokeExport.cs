@@ -19,7 +19,8 @@ public sealed record KeystrokeFile(string Name, long Rows, int Unreadable);
 /// demande explicite, après déverrouillage et avertissement (règle 1 de <c>CLAUDE.md</c>). Le fichier s'écrit au
 /// fil de l'eau à son emplacement final, sans fichier temporaire ; un échec efface ce qui a été écrit. Les frappes
 /// déchiffrées sont effacées de la mémoire bloc après bloc. Seule la période est prise en compte : le brut ne porte
-/// ni les applis exclues ni les champs de mot de passe.
+/// ni les applis exclues ni les champs de mot de passe. La clé est reprise jour après jour : verrouiller le tableau de
+/// bord pendant un long export n'attend que la fin du jour en cours.
 /// </summary>
 public static class KeystrokeExport
 {
@@ -29,19 +30,36 @@ public static class KeystrokeExport
     /// <summary>Écrit le fichier de la période dans <paramref name="folder"/> ; un export de la même période remplace le précédent.</summary>
     public static KeystrokeFile Write(KeyStatsDb db, MasterKey key, LocalDayClock clock, DayRange range, string folder)
     {
-        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(key);
+        return Write(db, use => use(key), clock, range, folder)!;
+    }
+
+    /// <summary>
+    /// Comme l'autre surcharge, la clé prise sous le verrou de <paramref name="session"/> un jour à la fois ;
+    /// <c>null</c> si la session se verrouille en cours de route : le fichier commencé est alors effacé.
+    /// </summary>
+    public static KeystrokeFile? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return Write(db, session.TryUse<Totals>, clock, range, folder);
+    }
+
+    /// <param name="withKey">Appelle la fonction reçue avec la clé, ou rend <c>null</c> si la clé n'est plus disponible.</param>
+    internal static KeystrokeFile? Write(KeyStatsDb db, Func<Func<MasterKey, Totals>, Totals?> withKey, LocalDayClock clock,
+        DayRange range, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
         string name = $"{Prefix}{StatsFilter.Iso(range.FromDay)}_{StatsFilter.Iso(range.ToDay)}.csv";
         string path = Path.Combine(folder, name);
         long fromMs = clock.MidnightUtcMs(LocalDayClock.DateOf(range.FromDay));
         long toMs = clock.MidnightUtcMs(LocalDayClock.DateOf(range.ToDay).AddDays(1));
+        Totals? totals;
         try
         {
             using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
             using var writer = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            var (rows, unreadable) = Rows(db, key, clock, fromMs, toMs, writer);
-            return new KeystrokeFile(name, rows, unreadable);
+            totals = Rows(db, withKey, clock, fromMs, toMs, writer);
         }
         catch
         {
@@ -49,55 +67,82 @@ public static class KeystrokeExport
             File.Delete(path);
             throw;
         }
+        if (totals is null)
+        {
+            // Verrouillé en cours de route : rien de la période ne reste en clair.
+            File.Delete(path);
+            return null;
+        }
+        return new KeystrokeFile(name, totals.Rows, totals.Unreadable);
     }
 
-    private static (long Rows, int Unreadable) Rows(KeyStatsDb db, MasterKey key, LocalDayClock clock, long fromMs, long toMs, TextWriter writer)
+    /// <summary>Lignes écrites et blocs illisibles, cumulés d'un jour à l'autre.</summary>
+    internal sealed class Totals
+    {
+        public long Rows;
+        public int Unreadable;
+    }
+
+    private static Totals? Rows(KeyStatsDb db, Func<Func<MasterKey, Totals>, Totals?> withKey, LocalDayClock clock, long fromMs,
+        long toMs, TextWriter writer)
     {
         var csv = new CsvTable(writer, "heure locale", "horodatage UTC (ms)", "clavier", "application", "événement", "touche", "code");
         var apps = db.GetApps();
         var devices = CsvExport.Devices(db);
         var focusApps = FocusApps(db, fromMs - HistoryReplay.BlockMarginMs, toMs);
         var down = new HashSet<(ushort Device, ushort Key)>();
-        long rows = 0;
-        int unreadable = 0;
-        using var reader = new RawArchiveReader(db, key);
-        // Un jour de brut à la fois : l'historique entier ne tient pas forcément en mémoire.
+        var totals = new Totals();
+        // Un jour de brut à la fois : l'historique entier ne tient pas forcément en mémoire, et la clé n'est tenue que
+        // le temps d'un jour.
         for (long t = fromMs - HistoryReplay.BlockMarginMs; t < toMs; t += DayMs)
         {
-            foreach (var block in db.GetRawBlocks(t, Math.Min(t + DayMs, toMs)))
+            long dayStart = t;
+            var done = withKey(key =>
             {
-                InputEvent[] events;
-                try
-                {
-                    events = reader.ReadBlock(block);
-                }
-                catch (Exception e) when (e is CryptographicException or InvalidDataException)
-                {
-                    unreadable++;
-                    continue;
-                }
-                try
+                using var reader = new RawArchiveReader(db, key);
+                foreach (var block in db.GetRawBlocks(dayStart, Math.Min(dayStart + DayMs, toMs)))
                 {
                     string? app = block.FocusId is { } f && focusApps.TryGetValue(f, out int appId) ? apps.GetValueOrDefault(appId) : null;
-                    foreach (ref readonly var e in events.AsSpan())
-                    {
-                        if (e.Kind == EventKind.Reset) down.Clear();
-                        if (!e.IsKeyboard) continue;
-                        string kind = Kind(e, down);
-                        if (e.Ms < fromMs || e.Ms >= toMs) continue;
-                        csv.Text(Local(clock, e.Ms)).Number(e.Ms).Text(devices.GetValueOrDefault(e.Device)).Text(app).Text(kind)
-                            .Text(KeyCode.Name(e.Key)).Text("0x" + e.Key.ToString("X3", CultureInfo.InvariantCulture));
-                        rows++;
-                    }
+                    Block(reader, block, app, csv, devices, clock, fromMs, toMs, down, totals);
                 }
-                finally
-                {
-                    // Les frappes déchiffrées ne restent pas en mémoire, d'où elles pourraient finir dans le fichier d'échange.
-                    Array.Clear(events);
-                }
+                return totals;
+            });
+            if (done is null) return null;
+        }
+        return totals;
+    }
+
+    private static void Block(RawArchiveReader reader, StoredRawBlock block, string? app, CsvTable csv, Dictionary<int, string> devices,
+        LocalDayClock clock, long fromMs, long toMs, HashSet<(ushort, ushort)> down, Totals totals)
+    {
+        InputEvent[] events;
+        try
+        {
+            events = reader.ReadBlock(block);
+        }
+        catch (Exception e) when (e is CryptographicException or InvalidDataException)
+        {
+            totals.Unreadable++;
+            return;
+        }
+        try
+        {
+            foreach (ref readonly var e in events.AsSpan())
+            {
+                if (e.Kind == EventKind.Reset) down.Clear();
+                if (!e.IsKeyboard) continue;
+                string kind = Kind(e, down);
+                if (e.Ms < fromMs || e.Ms >= toMs) continue;
+                csv.Text(Local(clock, e.Ms)).Number(e.Ms).Text(devices.GetValueOrDefault(e.Device)).Text(app).Text(kind)
+                    .Text(KeyCode.Name(e.Key)).Text("0x" + e.Key.ToString("X3", CultureInfo.InvariantCulture));
+                totals.Rows++;
             }
         }
-        return (rows, unreadable);
+        finally
+        {
+            // Les frappes déchiffrées ne restent pas en mémoire, d'où elles pourraient finir dans le fichier d'échange.
+            Array.Clear(events);
+        }
     }
 
     /// <summary>Appui, répétition (touche déjà enfoncée), relâchement, ou relâchement perdu constaté par le système.</summary>

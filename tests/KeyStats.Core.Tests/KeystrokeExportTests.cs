@@ -117,4 +117,31 @@ public sealed class KeystrokeExportTests : IDisposable
         Assert.ThrowsAny<Exception>(() => KeystrokeExport.Write(_tmp.Db, _key, _clock, new DayRange(Day, Day), _folder));
         Assert.Empty(Directory.GetFiles(_folder));
     }
+
+    [Fact]
+    public void Cle_reprise_jour_apres_jour_un_verrouillage_en_cours_efface_le_fichier()
+    {
+        Write(Key(1_000, EventKind.KeyDown, E));
+        Write(Key(86_400_000 + 1_000, EventKind.KeyDown, A));
+        int calls = 0;
+
+        var file = KeystrokeExport.Write(_tmp.Db, use => ++calls < 3 ? use(_key) : null, _clock, new DayRange(Day, Day + 1), _folder);
+
+        Assert.Null(file);
+        Assert.Equal(3, calls);
+        Assert.Empty(Directory.GetFiles(_folder));
+        var (whole, lines) = Export(Day, Day + 1);
+        Assert.Equal(2, whole.Rows);
+        Assert.Equal(3, lines.Length);
+    }
+
+    [Fact]
+    public void Session_verrouillee_rien_n_est_ecrit()
+    {
+        Write(Key(1_000, EventKind.KeyDown, E));
+        using var session = new KeySession();
+
+        Assert.Null(KeystrokeExport.Write(_tmp.Db, session, _clock, new DayRange(Day, Day), _folder));
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
 }

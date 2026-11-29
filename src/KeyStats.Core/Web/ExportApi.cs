@@ -15,7 +15,8 @@ public sealed record ExportRequest(string? Filters, string? From, string? To, bo
 
 /// <param name="Outcome">
 /// <c>done</c>, <c>cancelled</c> (fenêtre fermée), <c>invalid</c> (dossier inutilisable), <c>locked</c> (détail
-/// demandé, tableau de bord verrouillé : rien n'est écrit) ou <c>failed</c>.
+/// demandé, tableau de bord verrouillé avant ou pendant l'export : rien n'est écrit) ou <c>failed</c> (sans fichier,
+/// sauf un détail en clair qui n'a pas pu être effacé, nommé avec son dossier).
 /// </param>
 /// <param name="Folder">Dossier choisi, après <c>done</c>.</param>
 /// <param name="Files">Noms des fichiers écrits, après <c>done</c>.</param>
@@ -65,8 +66,9 @@ public static class ExportApi
 
     /// <summary>
     /// Lecture sur une connexion à part, hors du thread de l'interface ; une erreur n'est jamais citée. Le détail
-    /// s'écrit d'abord, sous le verrou de <paramref name="session"/> : verrouillée entre-temps, rien n'est écrit ;
-    /// un échec des statistiques efface ensuite le détail.
+    /// s'écrit d'abord, la clé prise sous le verrou de <paramref name="session"/> un jour à la fois : verrouillée
+    /// entre-temps, le détail commencé est effacé. Un échec des statistiques efface ensuite le détail ; s'il ne
+    /// peut pas l'être, la réponse <c>failed</c> nomme le dossier et le fichier laissés.
     /// </summary>
     private static async Task<ExportOutcome> WriteAsync(string dbPath, LocalDayClock clock,
         (StatsFilter Filter, CsvTables Tables, bool Detail) plan, KeySession? session, string folder)
@@ -79,7 +81,7 @@ public static class ExportApi
                 KeystrokeFile? detail = null;
                 if (session is not null)
                 {
-                    detail = session.TryUse(key => KeystrokeExport.Write(db, key, clock, plan.Filter.Range, folder));
+                    detail = KeystrokeExport.Write(db, session, clock, plan.Filter.Range, folder);
                     if (detail is null) return new ExportOutcome("locked", null, []);
                 }
                 IReadOnlyList<string> files;
@@ -87,16 +89,16 @@ public static class ExportApi
                 {
                     files = plan.Tables == CsvTables.None ? [] : CsvExport.Write(db, clock, plan.Filter, plan.Tables, folder);
                 }
-                catch when (detail is not null)
+                catch (Exception) when (detail is not null)
                 {
-                    // L'export rend failed sans nom de fichier : le détail en clair ne reste pas à l'insu de l'utilisateur.
+                    // Le détail en clair ne reste pas à l'insu de l'utilisateur : effacé, ou nommé dans la réponse.
                     try
                     {
                         File.Delete(System.IO.Path.Combine(folder, detail.Name));
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
-                        // Effacement impossible : l'erreur d'origine reste celle qui remonte, la réponse reste failed.
+                        return new ExportOutcome("failed", System.IO.Path.GetFullPath(folder), [detail.Name]);
                     }
                     throw;
                 }

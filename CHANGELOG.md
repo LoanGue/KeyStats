@@ -460,6 +460,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: the key-by-key export takes the key under the session lock
+  one day at a time, so locking the dashboard during a long export waits for
+  the current day only; the file already started is then deleted and the
+  export answers `locked`. When the detail file cannot be deleted after a
+  statistics failure, the `failed` answer names its folder and file (#433).
 - `KeyStats.Core`: when focus leaves an excluded app or a password field, the
   recorder writes the Caps Lock and Num Lock state into the raw stream, so a
   recompute from the raw data reads capitals and numpad digits as the live
