@@ -35,7 +35,12 @@ export const reducedMotion = () =>
 /** Réglages communs : animation, police, marges et infobulle sombre de la maquette. */
 export function baseOption() {
   return {
+    // Courte et en sortie douce, comme le reste du tableau de bord (motion.css) ; aucune sous reduced-motion.
     animation: !reducedMotion(),
+    animationDuration: 300,
+    animationEasing: "cubicOut",
+    animationDurationUpdate: 250,
+    animationEasingUpdate: "cubicOut",
     textStyle: { fontFamily: token("--font") },
     grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
     tooltip: {
