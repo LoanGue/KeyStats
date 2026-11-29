@@ -5,7 +5,7 @@ namespace KeyStats.Agent.Capture;
 /// <summary>
 /// Appli du Store dans le cadre au premier plan (<see cref="HostedApp"/>). Une appli en lancement n'a pas
 /// encore sa fenêtre enfant : la recherche est refaite par minuterie du thread de capture, 10 s au plus,
-/// puis le cadre reste jugé exclu. Sur le thread de capture.
+/// puis le cadre reste jugé exclu. Un cadre détruit entre-temps arrête les essais. Sur le thread de capture.
 /// </summary>
 /// <param name="retryCallback">Rappel de la minuterie, qui appelle <see cref="Tick"/>.</param>
 internal sealed unsafe class HostedAppResolver(nint retryCallback) : IDisposable
@@ -63,10 +63,22 @@ internal sealed unsafe class HostedAppResolver(nint retryCallback) : IDisposable
     public bool Tick(nint frame)
     {
         if (--_retriesLeft <= 0) Stop();
-        return Pending;
+        if (!Pending) return false;
+        if (IsAlive(frame)) return true;
+        // Cadre détruit : le relire publierait un marqueur exclu de plus, pour une fenêtre morte.
+        Stop();
+        return false;
     }
 
     public void Dispose() => Stop();
+
+    internal static bool IsAlive(nint hwnd)
+    {
+        if (hwnd == 0 || WinEvents.IsWindow(hwnd) == 0) return false;
+        uint pid;
+        _ = WinEvents.GetWindowThreadProcessId(hwnd, &pid);
+        return pid != 0;
+    }
 
     private void Stop()
     {
