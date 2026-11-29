@@ -439,6 +439,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: the recorder no longer grows in memory while the database
+  refuses every write. Once the database is faulted, or after an hour of
+  continuous refusals, the pending statistics are dropped and counted
+  (`StatsDropped`); `Recorder.IsFaulted` tells the agent to reopen it. A
+  failed write on lock or sleep erases the clear raw data instead of keeping it
+  until the next write, and keystrokes left without a window row are counted in
+  `RawDropped` (#23, #33).
+
 - `KeyStats.Core`, `KeyStats.Agent`: a control-pipe reply already computed
   when the server stops is always sent, even when the handler outlasts the
   stop wait; the server then releases the pipe itself (#88). The agent stops

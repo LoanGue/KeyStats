@@ -8,7 +8,9 @@ using Microsoft.Data.Sqlite;
 namespace KeyStats.Core.Recording;
 
 /// <summary>Compteurs de diagnostic de l'enregistreur : aucun contenu, seulement des nombres.</summary>
-public readonly record struct RecorderCounters(long Batches, long WriteErrors, long RawDropped, long PausedEvents);
+/// <param name="StatsDropped">Abandons des statistiques en attente, base en faute ou refus trop long.</param>
+public readonly record struct RecorderCounters(long Batches, long WriteErrors, long RawDropped, long PausedEvents,
+    long StatsDropped);
 
 /// <summary>
 /// Thread d'analyse de l'agent : fait passer les événements et les changements de fenêtre dans
@@ -22,6 +24,8 @@ public sealed class Recorder
 {
     public const long FlushIntervalMs = 60_000;
     public const int RawCapacity = 4096;
+    /// <summary>Au-delà de cette durée de refus continu, les statistiques en attente sont abandonnées.</summary>
+    public const long MaxFailingMs = 3_600_000;
 
     private readonly KeyStatsDb _db;
     private RawArchiveWriter? _archive;
@@ -36,7 +40,9 @@ public sealed class Recorder
     // Tant qu'aucune fenêtre n'est connue, on ne garde pas de brut : il pourrait venir d'une appli exclue.
     private bool _countersOnly = true;
     private long _lastWriteMs;
-    private long _batches, _writeErrors, _rawDropped, _pausedEvents;
+    private long _batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped;
+    // Début du refus continu de la base, long.MinValue tant que la dernière écriture a réussi.
+    private long _failingSinceMs = long.MinValue;
 
     /// <param name="archive">Écriture du brut et des titres ; nul tant que le chiffrement n'est pas configuré.</param>
     public Recorder(KeyStatsDb db, RawArchiveWriter? archive, LocalDayClock clock, long nowMs,
@@ -57,7 +63,13 @@ public sealed class Recorder
     /// <summary>Faux sans chiffrement configuré, ou après une clé publique maîtresse illisible.</summary>
     public bool Encrypting => _archive is not null;
 
-    public RecorderCounters Counters => new(_batches, _writeErrors, _rawDropped, _pausedEvents);
+    /// <summary>
+    /// Vrai si une annulation a échoué : la base refusera toute écriture. L'appelant ferme cet
+    /// enregistreur et en ouvre un neuf sur une base rouverte.
+    /// </summary>
+    public bool IsFaulted => _db.IsFaulted;
+
+    public RecorderCounters Counters => new(_batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped);
 
     public void OnEvent(in InputEvent e)
     {
@@ -68,8 +80,13 @@ public sealed class Recorder
             return;
         }
         Analyzer.Process(e);
-        // Sans ligne focus (écriture ratée), pas de brut : il ne pourrait être rattaché à aucune fenêtre.
-        if (_archive is null || _countersOnly || _focusId is not long focusId) return;
+        if (_archive is null || _countersOnly) return;
+        if (_focusId is not long focusId)
+        {
+            // Sans ligne focus (écriture ratée), pas de brut : il ne pourrait être rattaché à aucune fenêtre.
+            _rawDropped++;
+            return;
+        }
         if (_rawCount > 0 && (_rawCount == _raw.Length || _rawFocusId != focusId) && !Flush(e.Ms))
         {
             // La base refuse d'écrire : ce brut est perdu (tampon plein, ou fenêtre précédente sans place à part).
@@ -139,7 +156,8 @@ public sealed class Recorder
     /// <summary>Verrouillage, veille : le lot est écrit, puis la clé d'époque oubliée.</summary>
     public void DropEpoch(long nowMs)
     {
-        Flush(nowMs);
+        // Base refusée : le brut en clair ne reste pas en mémoire pendant le verrouillage.
+        if (!Flush(nowMs)) DropRaw();
         _archive?.DropEpoch();
     }
 
@@ -158,8 +176,7 @@ public sealed class Recorder
         Analyzer.EndAll();
         _pauses.CloseAll(nowMs);
         bool ok = Flush(nowMs);
-        if (!ok) _rawDropped += _rawCount;
-        ClearRaw();
+        DropRaw();
         return ok;
     }
 
@@ -186,18 +203,42 @@ public sealed class Recorder
                 // Clé publique maîtresse illisible : plus de brut ni de titre, les statistiques continuent.
                 _archive?.DropEpoch();
                 _archive = null;
-                _rawDropped += _rawCount;
-                ClearRaw();
+                DropRaw();
             }
             // Tout reste en mémoire pour le lot suivant ; le message d'erreur n'est pas gardé.
             _writeErrors++;
+            OnRefused(nowMs);
             return false;
         }
+        _failingSinceMs = long.MinValue;
         _batches++;
         Analyzer.Stats.Clear();
         _pauses.Clear();
         ClearRaw();
         return true;
+    }
+
+    /// <summary>
+    /// Base en faute (aucune écriture possible) ou refus depuis <see cref="MaxFailingMs"/> : ce qui
+    /// attend est abandonné, pour que la mémoire ne grandisse pas sans fin.
+    /// </summary>
+    private void OnRefused(long nowMs)
+    {
+        // Horloge revenue en arrière : le délai repart de l'heure actuelle.
+        if (_failingSinceMs == long.MinValue || nowMs < _failingSinceMs) _failingSinceMs = nowMs;
+        if (!_db.IsFaulted && nowMs - _failingSinceMs < MaxFailingMs) return;
+        _statsDropped++;
+        _failingSinceMs = long.MinValue;
+        Analyzer.Stats.Clear();
+        _pauses.Clear();
+        DropRaw();
+    }
+
+    /// <summary>Le brut en attente est effacé sans être écrit, et compté.</summary>
+    private void DropRaw()
+    {
+        _rawDropped += _rawCount;
+        ClearRaw();
     }
 
     private void ClearRaw()
