@@ -492,7 +492,8 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Core`: the `Stopped` periods the agent recovers at start from its
   last pulse are no longer dropped after an hour of refused writes; they leave
   with the first batch that succeeds, which also rewrites the pulse, so that
-  downtime stays unobserved in the day timeline (#512).
+  downtime stays unobserved in the day timeline (#512). A batch carrying only
+  the pulse no longer counts in `RecorderCounters.Batches`.
 - `KeyStats.Dashboard`: a passphrase change or a Windows Hello activation that
   succeeds after the Réglages page was left now shows its message in a notice
   under the header, closed with Fermer, instead of nowhere (#360).

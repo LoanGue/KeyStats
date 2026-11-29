@@ -8,6 +8,7 @@ using Microsoft.Data.Sqlite;
 namespace KeyStats.Core.Recording;
 
 /// <summary>Compteurs de diagnostic de l'enregistreur : aucun contenu, seulement des nombres.</summary>
+/// <param name="Batches">Lots écrits avec des données ; un lot qui ne porte que le pouls n'est pas compté.</param>
 /// <param name="StatsDropped">Abandons des statistiques en attente, base en faute ou refus trop long.</param>
 public readonly record struct RecorderCounters(long Batches, long WriteErrors, long RawDropped, long PausedEvents,
     long StatsDropped);
@@ -218,7 +219,8 @@ public sealed class Recorder
     private bool Write(long nowMs, Action? inTransaction)
     {
         _lastWriteMs = nowMs;
-        if (inTransaction is null && !_pulsing && Analyzer.Stats.IsEmpty && _rawCount == 0 && !_pauses.HasDone) return true;
+        bool carriesData = inTransaction is not null || !Analyzer.Stats.IsEmpty || _rawCount > 0 || _pauses.HasDone;
+        if (!carriesData && !_pulsing) return true;
         try
         {
             using (var tx = _db.BeginTransaction())
@@ -247,7 +249,7 @@ public sealed class Recorder
             return false;
         }
         _failingSinceMs = long.MinValue;
-        _batches++;
+        if (carriesData) _batches++;
         Analyzer.Stats.Clear();
         _pauses.Clear();
         ClearRaw();

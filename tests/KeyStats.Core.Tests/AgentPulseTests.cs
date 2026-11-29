@@ -115,6 +115,19 @@ public sealed class AgentPulseTests
     }
 
     [Fact]
+    public void Lot_sans_rien_que_le_pouls_n_est_pas_compte()
+    {
+        using var tmp = new TempDb();
+        var rec = new Recorder(tmp.Db, null, new LocalDayClock(TimeZoneInfo.Utc), T);
+        Assert.True(rec.RecordStart(T));
+        long batches = rec.Counters.Batches;
+        rec.Tick(T + Recorder.FlushIntervalMs);
+
+        Assert.Equal(new AgentPulse(T + Recorder.FlushIntervalMs), AgentPulse.Read(tmp.Db));
+        Assert.Equal(batches, rec.Counters.Batches);
+    }
+
+    [Fact]
     public void Premier_demarrage_sans_pouls_rien_d_arrete()
     {
         using var tmp = new TempDb();
