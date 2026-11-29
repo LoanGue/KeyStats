@@ -26,6 +26,17 @@ public sealed class RhythmMeterTests
     }
 
     [Fact]
+    public void Session_de_code_pas_de_mesure_du_rythme()
+    {
+        var stats = new Typist().Type("if (counter == maximum) { result = compute(value) + offset; } else { return previous; }").Analyze();
+
+        Assert.Equal(SessionKind.Code, Assert.Single(stats.PendingSessions).Kind);
+        Assert.Equal(0, Metric(stats, DayMetric.RhythmIntervals));
+        Assert.Equal(0, Metric(stats, DayMetric.RhythmWordStarts));
+        Assert.DoesNotContain(stats.Histograms, kv => kv.Key.Kind == HistogramKind.IntervalRatio);
+    }
+
+    [Fact]
     public void Lettre_composee_avec_une_touche_morte_hors_des_intervalles()
     {
         // 25 intervalles dans les mots, dont 3 qui finissent sur ê (touche morte puis e) : deux appuis pour une lettre.

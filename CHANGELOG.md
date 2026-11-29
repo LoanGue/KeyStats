@@ -452,6 +452,11 @@ All notable changes to this project are documented here. The format follows
   code), since the agent has no console. The detail keeps ASCII letters,
   digits, dots, dashes and underscores only, and the file stays under 64 KiB
   (#44).
+- `KeyStats.Core`: rhythm regularity is measured in prose sessions only (#420),
+  since code and mixed sessions break words with symbols and auto-completion,
+  and the interval leading to a letter composed with a dead key (ê = ^ then e)
+  is left out, since it spans two key presses (#421). Days recorded before
+  keep the former values until a recompute from the raw data.
 - `KeyStats.Agent`: the notification icon is drawn at the scale of the primary
   screen, and redrawn when that scale or the display changes, instead of
   keeping its start-up size and being stretched by Explorer (#53).

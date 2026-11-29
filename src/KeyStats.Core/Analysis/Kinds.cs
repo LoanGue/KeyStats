@@ -134,7 +134,11 @@ public enum DayMetric
     /// <summary>Majuscules tapées sous Verr. Maj, sans touche Maj.</summary>
     CapsLockCapitals = 72,
 
-    /// <summary>Intervalles entre deux lettres d'un même mot, dans les sessions dont le rythme est mesuré (<c>RhythmMeter</c>).</summary>
+    /// <summary>
+    /// Intervalles entre deux lettres d'un même mot, dans les sessions de prose dont le rythme est mesuré
+    /// (<c>RhythmMeter</c>), hors lettres composées avec une touche morte. Avant #420 et #421, code,
+    /// sessions mixtes et lettres composées comptaient aussi, jusqu'à un recalcul depuis le brut.
+    /// </summary>
     RhythmIntervals = 80,
     /// <summary>Accrocs : intervalles dans un mot au moins trois fois plus longs que la médiane de la session.</summary>
     RhythmHitches = 81,
