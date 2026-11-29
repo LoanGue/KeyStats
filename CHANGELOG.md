@@ -465,6 +465,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: the dashboard moves instead of swapping content
+  abruptly (#548). The cards of a page rise in one short staggered entrance
+  on arrival. A filter change dims the current content until the new data is
+  in, then fades it in. Filter segments, navigation links, buttons and heatmap
+  keys ease their hover and press states, and the unlock dialog fades in.
+  ECharts animations last 300 ms instead of a full second. Durations stay
+  between 150 and 300 ms, and nothing moves under `prefers-reduced-motion`.
+
 - `KeyStats.Agent`: a reopen of the faulted database is counted
   (`reopens=` in the diagnostic probe, a `db-reopened` line in `agent.log`
   with the loss counters so far), and the write, raw and statistics loss

@@ -6,6 +6,7 @@ import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
 import { parseRoute } from "./route.js";
 import { keyHeader } from "./key-state.js";
+import { markRefreshing, playEntrance } from "./motion.js";
 import { showNotice } from "./notice.js";
 import { el, showError, showLoadingLater, showPending } from "./states.js";
 import { openSetup } from "./setup.js";
@@ -16,6 +17,8 @@ const view = $("view");
 let status = { setup: false, agentRunning: false };
 let key = null;
 let renderId = 0;
+// Page affichée : un rendu de la même page (filtre, nouvel essai) estompe au lieu de rejouer l'entrée.
+let shownPage = null;
 // Après un déverrouillage ou un verrouillage, l'en-tête et la vue suivent la nouvelle clé.
 const openUnlock = initUnlock(
   () => key,
@@ -88,8 +91,11 @@ async function render() {
     // Un rendu précédent encore en cours ne retirera pas l'attribut : il n'est plus le plus récent.
     view.removeAttribute("aria-busy");
     showPending(view);
+    playEntrance(view, true);
+    shownPage = id;
     return;
   }
+  const fresh = id !== shownPage;
   const ctx = {
     filters,
     query: filterQuery(filters),
@@ -111,13 +117,18 @@ async function render() {
   // Une vue qui répond vite remplace directement la précédente, sans passer par le squelette.
   const cancelLoading = showLoadingLater(view, ctx.isCurrent);
   view.setAttribute("aria-busy", "true");
+  if (!fresh) markRefreshing(view);
   try {
     await page.render(view, ctx);
   } catch (error) {
     if (ctx.isCurrent()) showError(view, error, render);
   } finally {
     cancelLoading();
-    if (ctx.isCurrent()) view.removeAttribute("aria-busy");
+    if (ctx.isCurrent()) {
+      view.removeAttribute("aria-busy");
+      playEntrance(view, fresh);
+      shownPage = id;
+    }
   }
 }
 
