@@ -431,6 +431,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: on a daylight saving change day, the key detail of the
+  Clavier page shows wall-clock time. The minute curve spans the 23 or 25 hours
+  of the day, its axis labels sit on 0 h, 6 h, 12 h and 18 h, and the hidden
+  table names each hour by its wall-clock time, marking the repeated one
+  (#268).
+
 - `KeyStats.Core`: "/" and "+" map to their main-block key instead of the
   numpad operator, so the Rythme page's same-finger and alternation counts and
   the neighbour test of the Fautes page use the right finger and key (#228).
