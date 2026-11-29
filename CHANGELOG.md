@@ -460,6 +460,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: the key-by-key export takes the key under the session lock
+  one day at a time, so locking the dashboard during a long export waits for
+  the current day only; the file already started is then deleted and the
+  export answers `locked`. When the detail file of an interrupted export
+  cannot be deleted, the `failed` answer names its folder and file (#433).
 - `KeyStats.Agent`: an exception while the capture thread applies new
   exclusions counts in the focus counters (`focus_callback_errors`) instead of
   the keyboard callback errors (#78).
