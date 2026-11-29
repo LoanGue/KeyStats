@@ -28,7 +28,7 @@ export function done({ hello, restarted }, finish) {
     4,
     "Tout est prêt",
     restarted === null
-      ? "La configuration a abouti malgré la réponse perdue. Si l'agent n'a pas encore été relancé, il enregistrera le détail chiffré à son prochain démarrage."
+      ? "Le chiffrement était déjà configuré à la nouvelle tentative. Si l'agent n'a pas encore été relancé, il enregistrera le détail chiffré à son prochain démarrage."
       : restarted
         ? "L'agent enregistre désormais aussi le détail touche par touche et les titres de fenêtre, chiffrés."
         : "L'agent n'a pas pu être relancé : il enregistrera le détail chiffré à son prochain démarrage.",
