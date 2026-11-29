@@ -28,16 +28,7 @@ public sealed class Analyzer
     private LayoutTable _layout = LayoutTable.FrenchAzerty;
     private bool _excluded;
 
-    private readonly bool[] _down = new bool[KeyCode.Count];
-    private readonly long[] _downMs = new long[KeyCode.Count];
-    private readonly bool[] _textDown = new bool[KeyCode.Count];
-    // Touches tenues au passage en mode compteurs seuls (ou à sa sortie) : leurs répétitions et leur
-    // relâchement appartiennent à l'autre mode et sont ignorés.
-    private readonly bool[] _stale = new bool[KeyCode.Count];
-    private int _downCount, _textDownCount;
-    private ushort _lastTextKey;
-    private long _lastTextUpMs = long.MinValue;
-    private bool _capsLock, _numLock;
+    private readonly KeyState _keys = new();
     private bool _altAlone, _winAlone;
     private char _dead;
     private int _altValue, _altDigits;
@@ -108,7 +99,7 @@ public sealed class Analyzer
         if (e.Key == KeyCode.LeftCtrl && e.IsKeyboard)
         {
             if (_fakeCtrl || e.Ms <= _fakeCtrlUntil) return;
-            if (e.Kind == EventKind.KeyDown && !_down[KeyCode.LeftCtrl] && _layout.HasAltGr)
+            if (e.Kind == EventKind.KeyDown && !_keys.IsDown(KeyCode.LeftCtrl) && _layout.HasAltGr)
             {
                 // Peut-être le faux Ctrl d'AltGr : on attend l'événement suivant pour trancher.
                 _pendingCtrl = e;
@@ -154,10 +145,8 @@ public sealed class Analyzer
             case EventKind.MouseDown: MouseDown(e.Ms); break;
             case EventKind.Reset:
                 EndSession();
-                ClearKeyState();
+                ClearKeyState((LockKeys)e.Flags);
                 _live?.Reset();
-                _capsLock = ((LockKeys)e.Flags & LockKeys.CapsLock) != 0;
-                _numLock = ((LockKeys)e.Flags & LockKeys.NumLock) != 0;
                 break;
         }
     }
@@ -180,22 +169,16 @@ public sealed class Analyzer
     /// </summary>
     private void IsolateHeldKeys()
     {
-        for (int k = 0; k < _down.Length; k++)
-            if (_down[k]) _stale[k] = true;
-        _lastTextUpMs = long.MinValue;
+        _keys.IsolateHeld();
         _overlaps.Clear();
         _altAlone = _winAlone = false;
         _dead = '\0';
         ResetAltCode();
     }
 
-    private void ClearKeyState()
+    private void ClearKeyState(LockKeys locks)
     {
-        Array.Clear(_down);
-        Array.Clear(_stale);
-        Array.Clear(_textDown);
-        _downCount = _textDownCount = 0;
-        _lastTextUpMs = long.MinValue;
+        _keys.Clear(locks);
         _overlaps.Clear();
         _altAlone = _winAlone = false;
         _dead = '\0';
@@ -215,17 +198,8 @@ public sealed class Analyzer
         ushort k = e.Key;
         if (k == 0 || k >= KeyCode.Count) return;
         long ms = e.Ms;
-        if (_stale[k]) return; // répétition d'une touche tenue depuis l'autre mode
-        bool repeat = _down[k];
-        if (!repeat)
-        {
-            _down[k] = true;
-            _downMs[k] = ms;
-            _downCount++;
-            // Suivi même dans une appli exclue : l'état des verrous vaut pour toutes les fenêtres.
-            if (k == KeyCode.CapsLock) _capsLock = !_capsLock;
-            else if (k == KeyCode.NumLock) _numLock = !_numLock;
-        }
+        if (_keys.IsStale(k)) return; // répétition d'une touche tenue depuis l'autre mode
+        bool repeat = _keys.Press(k, ms);
         if (_excluded)
         {
             if (!repeat) _stats.AddExcludedKey(ms);
@@ -235,7 +209,7 @@ public sealed class Analyzer
         _stats.AddKeyPress(ms, k, e.Device, repeat, _appId);
         if (!repeat)
         {
-            _stats.AddHistogram(_stats.DayKey(ms), HistogramKind.Chord, 0, Math.Min(_downCount, StatsAccumulator.ChordBuckets - 1));
+            _stats.AddHistogram(_stats.DayKey(ms), HistogramKind.Chord, 0, Math.Min(_keys.DownCount, StatsAccumulator.ChordBuckets - 1));
             if (IsPlainAlt(k))
             {
                 _altAlone = true;
@@ -250,7 +224,7 @@ public sealed class Analyzer
             else _altAlone = _winAlone = false;
         }
 
-        TextAction action = KeyTranslator.Translate(_down, _layout, _capsLock, _numLock, k, out char c, out ShortcutModifiers mods);
+        TextAction action = KeyTranslator.Translate(_keys.Down, _layout, _keys.CapsLock, _keys.NumLock, k, out char c, out ShortcutModifiers mods);
         Dispatch(action, k, c, mods, ms, e.Device, repeat);
     }
 
@@ -264,17 +238,7 @@ public sealed class Analyzer
             _fakeCtrl = false;
             _fakeCtrlUntil = ms + _s.FakeCtrlMs;
         }
-        if (!_down[k]) return;
-        _down[k] = false;
-        _downCount--;
-        if (_textDown[k])
-        {
-            _textDown[k] = false;
-            _textDownCount--;
-            if (e.Kind != EventKind.ForcedUp) _lastTextUpMs = ms;
-        }
-        bool stale = _stale[k];
-        _stale[k] = false;
+        if (!_keys.Release(k, ms, e.Kind == EventKind.ForcedUp, out bool stale)) return;
         if (e.Kind == EventKind.ForcedUp || stale || _excluded) _overlaps.Cancel(k);
         else _overlaps.Release(k, ms);
         if (e.Kind == EventKind.ForcedUp || stale)
@@ -286,7 +250,7 @@ public sealed class Analyzer
         }
         if (_excluded) return;
 
-        long held = Math.Clamp(ms - _downMs[k], 0, _s.HoldCapMs);
+        long held = Math.Clamp(ms - _keys.DownMs(k), 0, _s.HoldCapMs);
         _stats.AddHistogram(_stats.DayKey(ms), HistogramKind.HoldMs, k, LogScale.Hold.Bucket(held));
 
         if (IsPlainAlt(k))
@@ -347,28 +311,23 @@ public sealed class Analyzer
         {
             int day = _stats.DayKey(ms);
             _stats.AddMetric(day, DayMetric.CharPresses, 1);
-            if (action == TextAction.Char && CapitalShift.Classify(_down, _capsLock, k, c) is { } capital)
+            if (action == TextAction.Char && CapitalShift.Classify(_keys.Down, _keys.CapsLock, k, c) is { } capital)
                 _stats.AddMetric(day, capital, 1);
-            if (_textDownCount > 0)
+            if (_keys.TextDownCount > 0)
             {
                 overlap = true;
                 _stats.AddMetric(day, DayMetric.Overlaps, 1);
                 // Durée mesurée seulement contre la dernière touche de caractère, si elle est encore tenue : la somme
                 // des histogrammes OverlapMs peut rester sous la métrique Overlaps, qui compte tous les appuis.
-                if (_textDown[_lastTextKey]) _overlaps.Start(_lastTextKey, k, ms);
+                if (_keys.IsTextDown(_keys.LastTextKey)) _overlaps.Start(_keys.LastTextKey, k, ms);
             }
-            else if (_lastTextUpMs != long.MinValue)
+            else if (_keys.LastTextUpMs != long.MinValue)
             {
-                long flight = ms - _lastTextUpMs;
+                long flight = ms - _keys.LastTextUpMs;
                 if (flight >= 0 && flight <= _s.HoldCapMs)
                     _stats.AddHistogram(day, HistogramKind.FlightMs, 0, LogScale.Flight.Bucket(flight));
             }
-            if (!_textDown[k])
-            {
-                _textDown[k] = true;
-                _textDownCount++;
-            }
-            _lastTextKey = k;
+            _keys.MarkText(k);
         }
         _session.TextKey(ms, repeat, overlap);
 
