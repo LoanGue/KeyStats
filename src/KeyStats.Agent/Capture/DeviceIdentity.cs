@@ -37,7 +37,7 @@ internal static unsafe class DeviceIdentity
             return kind == Keyboard ? "Clavier intégré" : "Pavé tactile ou souris intégrée";
         string? vid = Hex4(upper, "VID"), pid = Hex4(upper, "PID");
         if (vid is null || pid is null) return what;
-        string bus = upper.Contains("{00001124-", StringComparison.Ordinal) || upper.Contains("BTH", StringComparison.Ordinal) ? "Bluetooth" : "USB";
+        string bus = upper.Contains("{00001124-", StringComparison.Ordinal) || upper.Contains("BTHENUM", StringComparison.Ordinal) ? "Bluetooth" : "USB";
         return $"{what} {bus} {vid}:{pid}";
     }
 
