@@ -113,12 +113,11 @@ public sealed class HistoryReplay
         }
         while (next < focus.Count) analyzer.SetFocus(Info(focus[next++]));
         analyzer.Tick(toMs);
-        // Une session compte dans le jour où elle a commencé. Encore ouverte à minuit sans session enregistrée qui
-        // la couvre, elle est en cours dans l'agent, qui l'écrira entière en se fermant : la rejouer ici la
-        // compterait deux fois. Rejeu annulé, comme pour le jour en cours. Une session trop courte pour être enregistrée,
-        // finie dans les 5 s avant minuit, est refusée de même : la veille attend alors le lendemain.
-        if (toDay + 1 >= beforeDay && analyzer.InSession
-            && (analyzer.LastTextMs < lastStartMs || analyzer.LastTextMs > lastEndMs))
+        // Une session compte dans le jour où elle a commencé. Si la dernière frappe de la veille n'est couverte par
+        // aucune session enregistrée et qu'aucun brut n'a été écrit après la fin possible de sa session
+        // (SessionGapMs), l'agent peut la tenir encore et l'écrira entière : la rejouer la compterait deux fois.
+        // Rejeu annulé, comme pour le jour en cours ; la veille attend que l'agent ait écrit plus loin.
+        if (toDay + 1 >= beforeDay && MayBeOpenInAgent(analyzer.LastTextMs, lastStartMs, lastEndMs))
             return new(DayReplay.Current, fromDay, toDay);
         analyzer.EndAll();
         writer.Write(analyzer.Stats);
@@ -151,9 +150,16 @@ public sealed class HistoryReplay
     /// <summary>Début et fin de la dernière session enregistrée avant minuit, lue avant l'effacement du groupe.</summary>
     private (long StartMs, long EndMs) LastSession(long toMs)
     {
-        using var cmd = _db.Command("SELECT start_ms, end_ms FROM session WHERE start_ms < $m ORDER BY end_ms DESC LIMIT 1", toMs);
+        using var cmd = _db.Command("SELECT start_ms, end_ms FROM session WHERE start_ms < $m ORDER BY start_ms DESC LIMIT 1", toMs);
         using var r = cmd.ExecuteReader();
         return r.Read() ? (r.GetInt64(0), r.GetInt64(1)) : (long.MaxValue, long.MinValue);
+    }
+
+    private bool MayBeOpenInAgent(long lastTextMs, long lastStartMs, long lastEndMs)
+    {
+        if (lastTextMs == 0 || (lastTextMs >= lastStartMs && lastTextMs <= lastEndMs)) return false;
+        using var cmd = _db.Command("SELECT 1 FROM raw_block WHERE start_ms > $m LIMIT 1", lastTextMs + _settings.SessionGapMs);
+        return cmd.ExecuteScalar() is null;
     }
 
     private long Keys(long fromMs, long toMs)

@@ -466,8 +466,10 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - `KeyStats.Core`: recomputing yesterday is refused (`Current`) while a
-  session that started before midnight is still open in the agent, so its
-  keystrokes are no longer counted twice once the agent writes it (#375). A
+  session that started before midnight may still be open in the agent (its
+  last keystroke covered by no recorded session, and no raw data written
+  after it), so its keystrokes are no longer counted twice once the agent
+  writes it (#375). A
   session counts in the day it started; each character and bigram now counts
   in the day it was typed.
 - `KeyStats.Core`: each session stores the UTC offset of the time zone in

@@ -97,7 +97,7 @@ public sealed class HistoryReplayTests
         $"{tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261102")} {tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261103")}"
         + $" {tmp.Count("SELECT coalesce(SUM(chars), 0) FROM session WHERE day = 20261102")} {tmp.Count("SELECT coalesce(SUM(chars), 0) FROM session WHERE day = 20261103")}"
         + $" {tmp.Count("SELECT coalesce(SUM(n), 0) FROM day_char WHERE day = 20261102")} {tmp.Count("SELECT coalesce(SUM(n), 0) FROM day_char WHERE day = 20261103")}"
-        + $" {tmp.Count($"SELECT SUM(keys) FROM minute_total WHERE ts_min < {midnight / 60_000}")} {tmp.Count($"SELECT SUM(keys) FROM minute_total WHERE ts_min >= {midnight / 60_000}")}";
+        + $" {tmp.Count($"SELECT coalesce(SUM(keys), 0) FROM minute_total WHERE ts_min < {midnight / 60_000}")} {tmp.Count($"SELECT coalesce(SUM(keys), 0) FROM minute_total WHERE ts_min >= {midnight / 60_000}")}";
 
     [Fact]
     public void Session_a_cheval_sur_minuit_rejouee_avec_la_veille()
@@ -199,7 +199,44 @@ public sealed class HistoryReplayTests
         Assert.Equal(DayReplay.Current, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
         // La session est rangée au jour de son début, les caractères tapés après minuit au lendemain.
         Assert.True(tmp.Count("SELECT SUM(n) FROM day_char WHERE day = 20261103") > 0);
+        Assert.True(tmp.Count("SELECT COUNT(*) FROM day_bigram WHERE day = 20261103") > 0);
         Assert.Equal(tmp.Count("SELECT SUM(typed) FROM session"), tmp.Count("SELECT SUM(n) FROM day_char"));
+    }
+
+    [Fact]
+    public void Session_ouverte_sans_brut_ecrit_apres_minuit_bloque_la_veille()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        long midnight = Clock.MidnightUtcMs(new DateTime(2026, 11, 3));
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(midnight - 60_000, "winword.exe"));
+        // Dernière écriture de l'agent 30 s avant minuit ; la frappe continue, rien d'autre n'est encore écrit.
+        long last = Feed(rec, Text, midnight - 55_000);
+        Assert.True(rec.Flush(last));
+        Feed(rec, Text + Text, last + 300);
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM session"));
+        string before = Snapshot(tmp, midnight);
+
+        var replay = new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default);
+        Assert.Equal(DayReplay.Current, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
+        Assert.Equal(before, Snapshot(tmp, midnight));
+        // Les jours plus anciens ne sont pas concernés : l'agent ne tient que la session en cours.
+        Assert.Equal(DayReplay.Done, replay.Replay(20261102, master, beforeDay: 20261104).Outcome);
+    }
+
+    [Fact]
+    public void Caracteres_d_une_session_trop_courte_ranges_au_jour_de_leur_frappe()
+    {
+        using var tmp = new TempDb();
+        long midnight = Clock.MidnightUtcMs(new DateTime(2026, 11, 3));
+        var rec = Recorder(tmp, null);
+        rec.OnFocus(Focus(midnight - 5_000, "winword.exe"));
+        Assert.True(rec.Close(Feed(rec, "bonjour", midnight - 1_000) + 6_000));
+
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM session"));
+        Assert.True(tmp.Count("SELECT SUM(n) FROM day_char WHERE day = 20261102") > 0);
+        Assert.True(tmp.Count("SELECT SUM(n) FROM day_char WHERE day = 20261103") > 0);
     }
 
     [Fact]
