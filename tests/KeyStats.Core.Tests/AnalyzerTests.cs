@@ -131,6 +131,30 @@ public sealed class AnalyzerTests
     }
 
     [Fact]
+    public void Ctrl_retour_arriere_maintenu_compte_ses_repetitions_a_part()
+    {
+        var stats = new Typist().Type("le chat dort sur le canapé bleu vert").Down(KeyCode.LeftCtrl)
+            .HoldKey(KeyCode.Backspace, repeats: 2).Up(KeyCode.LeftCtrl).Type(" du salon depuis ce matin").Analyze();
+
+        // « vert », « bleu » et « canapé » avec l'espace qui les précède : 4 + 5 + 7 caractères.
+        Assert.Equal(3, Metric(stats, DayMetric.WordBackspaces));
+        Assert.Equal(2, Metric(stats, DayMetric.WordBackspaceRepeats));
+        Assert.Equal(16, Metric(stats, DayMetric.WordBackspaceChars));
+        Assert.Equal(0, Metric(stats, DayMetric.WordBackspaceUnknown));
+    }
+
+    [Fact]
+    public void Ctrl_retour_arriere_sur_un_tampon_inconnu_compte_a_part_sans_caractere()
+    {
+        var stats = new Typist().Type("le chat dort sur le canapé bleu").Click().Combo(KeyCode.LeftCtrl, KeyCode.Backspace)
+            .Type("du salon depuis ce matin").Analyze();
+
+        Assert.Equal(1, Metric(stats, DayMetric.WordBackspaces));
+        Assert.Equal(1, Metric(stats, DayMetric.WordBackspaceUnknown));
+        Assert.Equal(0, Metric(stats, DayMetric.WordBackspaceChars));
+    }
+
+    [Fact]
     public void AltGr_a_donne_arobase_et_pas_un_raccourci()
     {
         var stats = new Typist().Type("@").Analyze();
