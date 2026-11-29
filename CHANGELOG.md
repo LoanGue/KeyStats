@@ -505,6 +505,12 @@ All notable changes to this project are documented here. The format follows
   does not start, `POST /api/settings` answers `agentStopped: true` and the
   Réglages page says capture is stopped and points to the Relancer button,
   instead of saying the thresholds wait for the next start (#317).
+- `KeyStats.Dashboard`: after a restart that stopped the agent without
+  starting it again, the Relancer button starts the executable of the agent
+  that was stopped (a development `--db` agent, or one without installation),
+  and falls back to the agent installed next to the dashboard only if that
+  executable no longer starts (#523). `AgentControl` reaches the system through
+  `IAgentProcess`, so its outcomes are covered by `tests/KeyStats.Dashboard.Tests`.
 - `KeyStats.Dashboard`: a threshold change restarts the agent of this database
   with the executable of the agent process whose command line names this
   database, never with the binary of another agent (a development `--db` agent

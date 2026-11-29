@@ -21,6 +21,9 @@ internal sealed class AgentControl(IAgentProcess agent, AgentTimings timings) : 
     // Deux enregistrements rapprochés ne croisent pas deux arrêts et deux relances.
     private static readonly SemaphoreSlim Restart = new(1, 1);
 
+    // Exécutable de l'agent qu'un redémarrage a arrêté sans le relancer, repris par le bouton Relancer.
+    private string? _stopped;
+
     public AgentControl(string dbPath) : this(new AgentProcess(dbPath), AgentTimings.Default)
     {
     }
@@ -44,10 +47,10 @@ internal sealed class AgentControl(IAgentProcess agent, AgentTimings timings) : 
             if (await agent.SendAsync(AgentCommand.Quit).ConfigureAwait(true) != AgentReply.Ok)
                 return AgentRestart.NotStopped;
             // Quit accepté : l'agent s'arrête, même s'il rend son mutex après le délai, sans être relancé.
-            if (!await WaitAsync(running: false, timings.Quit).ConfigureAwait(true)) return AgentRestart.Stopped;
-            return agent.Start(exe) && await WaitAsync(running: true, timings.Start).ConfigureAwait(true)
-                ? AgentRestart.Restarted
-                : AgentRestart.Stopped;
+            bool restarted = await WaitAsync(running: false, timings.Quit).ConfigureAwait(true)
+                && agent.Start(exe) && await WaitAsync(running: true, timings.Start).ConfigureAwait(true);
+            _stopped = restarted ? null : exe;
+            return restarted ? AgentRestart.Restarted : AgentRestart.Stopped;
         }
         finally
         {
@@ -56,8 +59,8 @@ internal sealed class AgentControl(IAgentProcess agent, AgentTimings timings) : 
     }
 
     /// <summary>
-    /// Bouton Relancer : lance l'agent de cette base s'il ne tourne pas, avec l'exécutable installé à côté du
-    /// tableau de bord ; vrai si un agent tourne ensuite.
+    /// Bouton Relancer : lance l'agent de cette base s'il ne tourne pas, avec l'exécutable de l'agent qu'un
+    /// redémarrage a arrêté, ou à défaut celui installé à côté du tableau de bord ; vrai si un agent tourne ensuite.
     /// </summary>
     public async Task<bool> StartAsync()
     {
@@ -65,8 +68,11 @@ internal sealed class AgentControl(IAgentProcess agent, AgentTimings timings) : 
         try
         {
             if (agent.IsRunning) return true;
-            return agent.InstalledAgentPath() is { } exe && agent.Start(exe)
-                && await WaitAsync(running: true, timings.Start).ConfigureAwait(true);
+            bool launched = (_stopped is { } stopped && agent.Start(stopped))
+                || (agent.InstalledAgentPath() is { } installed && agent.Start(installed));
+            if (!launched || !await WaitAsync(running: true, timings.Start).ConfigureAwait(true)) return false;
+            _stopped = null;
+            return true;
         }
         finally
         {

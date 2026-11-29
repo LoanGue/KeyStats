@@ -20,6 +20,8 @@ public sealed class AgentControlTests
         public AgentReply? QuitReply { get; set; } = AgentReply.Ok;
         public bool StopsOnQuit { get; set; } = true;
         public bool StartWorks { get; set; } = true;
+        /// <summary>Exécutable que le système refuse de lancer (supprimé entre-temps).</summary>
+        public string? Rejects { get; set; }
         public List<string> Started { get; } = [];
 
         public Task<AgentReply?> SendAsync(AgentCommand command)
@@ -35,8 +37,9 @@ public sealed class AgentControlTests
         public bool Start(string exe)
         {
             Started.Add(exe);
-            if (StartWorks) IsRunning = true;
-            return StartWorks;
+            bool works = StartWorks && exe != Rejects;
+            if (works) IsRunning = true;
+            return works;
         }
     }
 
@@ -90,5 +93,30 @@ public sealed class AgentControlTests
         var fake = new FakeAgent { IsRunning = false };
         Assert.True(await new AgentControl(fake, Fast).StartAsync());
         Assert.Equal([Installed], fake.Started);
+    }
+
+    [Fact]
+    public async Task Relancer_apres_un_echec_reprend_l_executable_arrete()
+    {
+        var fake = new FakeAgent { StartWorks = false };
+        var control = new AgentControl(fake, Fast);
+        Assert.Equal(AgentRestart.Stopped, await control.RestartAsync());
+        fake.StartWorks = true;
+        fake.Installed = null;
+        Assert.True(await control.StartAsync());
+        Assert.Equal([Dev, Dev], fake.Started);
+    }
+
+    [Fact]
+    public async Task Executable_arrete_disparu_repli_sur_l_installe()
+    {
+        var fake = new FakeAgent { StartWorks = false };
+        var control = new AgentControl(fake, Fast);
+        Assert.Equal(AgentRestart.Stopped, await control.RestartAsync());
+        fake.Started.Clear();
+        fake.StartWorks = true;
+        fake.Rejects = Dev;
+        Assert.True(await control.StartAsync());
+        Assert.Equal([Dev, Installed], fake.Started);
     }
 }
