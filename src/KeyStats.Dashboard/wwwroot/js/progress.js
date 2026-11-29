@@ -155,10 +155,12 @@ export function renderProgress(weeks) {
           chart = mount(echarts, chartNode, chartOption(weeks, measure));
       } catch {
         // Sans ECharts, seule la courbe manque : les chiffres et le tableau restent.
-        chartFailed(
-          chartNode,
-          "La courbe n'a pas pu être affichée : le fichier vendor/echarts/echarts.min.js est introuvable.",
-        );
+        // Page quittée pendant le chargement : la courbe n'est plus affichée, rien à remplacer.
+        if (chartNode.isConnected)
+          chartFailed(
+            chartNode,
+            "La courbe n'a pas pu être affichée : le fichier vendor/echarts/echarts.min.js est introuvable.",
+          );
       }
     },
   };
