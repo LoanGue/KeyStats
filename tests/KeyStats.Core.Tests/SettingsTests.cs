@@ -211,6 +211,64 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Deux_ecrivains_gardent_chacun_leur_modification()
+    {
+        SettingsStore.Save(Path_, KeyStatsSettings.Default);
+        Task<SettingsLoad>? tray = null;
+        SettingsStore.Update(Path_, s =>
+        {
+            // L'agent enregistre son choix pendant que le tableau de bord tient le fichier lu.
+            tray = Task.Run(() => SettingsStore.Update(Path_, t =>
+            {
+                // Lu seulement après l'écriture du tableau de bord.
+                Assert.Equal(["Signal.exe"], t.ExcludedApps!);
+                t.LiveCounter.Enabled = false;
+                return true;
+            }), TestContext.Current.CancellationToken);
+            Thread.Sleep(150);
+            s.ExcludedApps = ["Signal.exe"];
+            return true;
+        });
+        Assert.Equal(SettingsStatus.Loaded, (await tray!).Status);
+        var load = SettingsStore.Load(Path_);
+        Assert.False(load.Settings.LiveCounter.Enabled);
+        Assert.Equal(["Signal.exe"], load.Settings.ExcludedApps!);
+        Assert.Equal([SettingsStore.FileName], Directory.GetFiles(_dir).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Modification_refusee_ou_fichier_refuse_rien_d_ecrit()
+    {
+        File.WriteAllText(Path_, "{ cassé");
+        bool called = false;
+        Assert.Equal(SettingsStatus.Invalid, SettingsStore.Update(Path_, _ => called = true).Status);
+        Assert.False(called);
+        Assert.Equal("{ cassé", File.ReadAllText(Path_));
+
+        File.WriteAllText(Path_, "{}");
+        Assert.Equal(SettingsStatus.Loaded, SettingsStore.Update(Path_, s =>
+        {
+            s.ExcludedApps = ["Signal.exe"];
+            return false;
+        }).Status);
+        Assert.Throws<ArgumentException>(() => SettingsStore.Update(Path_, s =>
+        {
+            s.Version = 0;
+            return true;
+        }));
+        Assert.Equal("{}", File.ReadAllText(Path_));
+    }
+
+    [Fact]
+    public void Verrou_tenu_trop_longtemps_echec_sans_ecriture()
+    {
+        File.WriteAllText(Path_, "{}");
+        using (new FileStream(Path_ + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => SettingsStore.Update(Path_, _ => true));
+        Assert.Equal("{}", File.ReadAllText(Path_));
+    }
+
+    [Fact]
     public void Reglages_hors_bornes_jamais_ecrits()
     {
         File.WriteAllText(Path_, "{}");

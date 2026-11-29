@@ -503,6 +503,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Agent`: `settings.json` has two writers, the
+  dashboard and the tray menu's « Compteur en direct » (#508). Each now reads,
+  changes and writes the file under `settings.json.lock`
+  (`SettingsStore.Update`), so the two never write the temporary file at the
+  same moment, and a change made by one between the other's read and write is
+  kept.
 - `KeyStats.Dashboard`: when an export fails and the key-by-key file could
   not be deleted, the Export CSV card names the file and its folder, says it
   holds part of the keystrokes in clear text and asks for it to be deleted,

@@ -82,14 +82,65 @@ public static class SettingsStore
         || new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
 
     /// <summary>
+    /// Écrit <paramref name="settings"/> en entier, sous le verrou des écrivains, sans relire le fichier : les
+    /// écrivains de l'application passent par <see cref="Update"/>, qui garde les modifications de l'autre.
     /// Écrit dans un fichier temporaire puis le met à la place : un lecteur, ou le disque après une coupure, voit l'ancien fichier ou le nouveau, jamais un fichier tronqué.
-    /// Un seul écrivain, le tableau de bord. En cas d'échec, le temporaire est supprimé.
+    /// En cas d'échec, le temporaire est supprimé.
     /// Le remplacement est refusé tant qu'un lecteur tient le fichier ouvert (l'agent sur <c>reload</c>) :
     /// il est retenté quelques fois, sur une demi-seconde au plus, avant de lever l'erreur.
     /// </summary>
     public static void Save(string path, KeyStatsSettings settings)
     {
         if (!IsValid(settings)) throw new ArgumentException("Réglages hors bornes.", nameof(settings));
+        using (Lock(path)) Write(path, settings);
+    }
+
+    /// <summary>
+    /// Relit le fichier, applique <paramref name="change"/> et réécrit, sans qu'un autre écrivain passe entre la
+    /// lecture et l'écriture. Deux écrivains : le tableau de bord (pages Réglages et Sauvegarde) et l'agent
+    /// (« Compteur en direct » du menu). Chacun relit le fichier sous le verrou : la modification de l'autre est gardée,
+    /// et le temporaire n'est jamais écrit par les deux à la fois.
+    /// </summary>
+    /// <param name="change">Modifie les réglages lus ; faux pour ne rien écrire. Pas appelé sur un fichier refusé.</param>
+    /// <returns>La lecture, avec les réglages modifiés : un fichier <see cref="SettingsStatus.Invalid"/> est laissé tel quel.</returns>
+    /// <exception cref="IOException">Verrou tenu trop longtemps par l'autre écrivain, ou écriture impossible.</exception>
+    /// <exception cref="ArgumentException">Réglages hors bornes après <paramref name="change"/> : rien d'écrit.</exception>
+    public static SettingsLoad Update(string path, Func<KeyStatsSettings, bool> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        using (Lock(path))
+        {
+            var load = Load(path);
+            if (load.Status == SettingsStatus.Invalid || !change(load.Settings)) return load;
+            if (!IsValid(load.Settings)) throw new ArgumentException("Réglages hors bornes.", nameof(change));
+            Write(path, load.Settings);
+            return new(load.Settings, SettingsStatus.Loaded);
+        }
+    }
+
+    /// <summary>
+    /// Verrou entre processus : <c>settings.json.lock</c>, vide, ouvert sans partage et supprimé à la fermeture.
+    /// Attendu au plus une seconde, deux fois le remplacement qu'il couvre.
+    /// </summary>
+    private static FileStream Lock(string path)
+    {
+        string name = path + ".lock";
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return new FileStream(name, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            // Ouvert par l'autre écrivain, ou en cours de suppression après sa fermeture.
+            catch (Exception e) when (IsHeldOpen(e) && attempt < 2 * MoveAttempts)
+            {
+                Thread.Sleep(MoveDelayMs);
+            }
+        }
+    }
+
+    private static void Write(string path, KeyStatsSettings settings)
+    {
         string tmp = path + ".tmp";
         try
         {

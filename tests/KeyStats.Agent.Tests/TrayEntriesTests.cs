@@ -49,6 +49,37 @@ public sealed class TrayEntriesFileTests : IDisposable
     }
 
     [Fact]
+    public async Task Choix_relu_apres_l_ecriture_du_tableau_de_bord()
+    {
+        string path = SettingsStore.PathFor(DbPath);
+        File.WriteAllText(path, "{}");
+        // Le tableau de bord tient le verrou, écrit sa liste puis le rend.
+        var held = new FileStream(path + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        var dashboard = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            File.WriteAllText(path, """{ "excludedApps": ["Signal.exe"] }""");
+            held.Dispose();
+        }, TestContext.Current.CancellationToken);
+        Assert.True(CounterSetting.Store(DbPath, enabled: false));
+        await dashboard;
+        var load = SettingsStore.Load(path);
+        Assert.False(load.Settings.LiveCounter.Enabled);
+        Assert.Equal(["Signal.exe"], load.Settings.ExcludedApps!);
+    }
+
+    [Fact]
+    public void Verrou_tenu_par_le_tableau_de_bord_choix_non_enregistre_et_note()
+    {
+        string path = SettingsStore.PathFor(DbPath);
+        File.WriteAllText(path, "{}");
+        using (new FileStream(path + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            Assert.False(CounterSetting.Store(DbPath, enabled: false));
+        Assert.Equal("{}", File.ReadAllText(path));
+        Assert.Contains(" settings-save-failed ", File.ReadAllText(LogPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Fichier_refuse_pas_ecrase()
     {
         string path = SettingsStore.PathFor(DbPath);
