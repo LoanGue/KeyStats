@@ -8,6 +8,7 @@
   --motion-fast: 150ms;
   --motion: 220ms;
   --motion-stagger: 35ms;
+  --motion-dim: 0.55;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -16,10 +17,15 @@
     transition: opacity var(--motion-fast) var(--ease-out);
   }
   .view.view-refreshing > * {
-    opacity: 0.55;
+    opacity: var(--motion-dim);
   }
+  /* Le squelette, affiché si les données tardent, n'est pas l'ancien contenu : il reste net. */
+  .view.view-refreshing > :is(.skeleton, .loading) {
+    opacity: 1;
+  }
+  /* Le nouveau contenu repart de l'estompage, sans repasser par une vue vide. */
   .view.view-enter-swap > * {
-    animation: motion-fade var(--motion) var(--ease-out) both;
+    animation: motion-undim var(--motion) var(--ease-out) both;
   }
 
   /* Arrivée sur une page : les cartes montent l'une après l'autre, décalage plafonné par motion.js. */
@@ -55,6 +61,11 @@
 @keyframes motion-fade {
   from {
     opacity: 0;
+  }
+}
+@keyframes motion-undim {
+  from {
+    opacity: var(--motion-dim);
   }
 }
 @keyframes motion-rise {
