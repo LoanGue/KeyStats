@@ -14,7 +14,7 @@ KeyStats mesure la frappe réelle au clavier sous Windows (disposition AZERTY) :
 
 - Windows 10 version 2004 (build 19041) ou plus récent, ou Windows 11, sur processeur x64 (les deux programmes sont compilés pour `win-x64`).
 - [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), déjà présent sur Windows 11 et sur les Windows 10 à jour.
-- Pour construire depuis les sources : [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils de compilation C++ de Visual Studio (charge de travail « Développement Desktop en C++ »), exigés par la compilation NativeAOT de l'agent. Le tableau de bord utilise le runtime .NET 10 fourni par le SDK.
+- Pour construire depuis les sources : [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils de compilation C++ de Visual Studio (charge de travail « Développement Desktop en C++ »), exigés par la compilation NativeAOT de l'agent. `install.ps1` vérifie les deux avant de compiler et nomme ce qui manque. Le tableau de bord utilise le runtime .NET 10 fourni par le SDK.
 - Windows Hello (visage, empreinte ou code PIN) est facultatif : la phrase de secours suffit.
 
 Aucun droit d'administrateur n'est nécessaire.
