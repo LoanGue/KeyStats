@@ -84,10 +84,7 @@ public sealed class StatsAccumulator
         AddMetric(_clock.DayKey(ms), DayMetric.CharsTyped, n);
     }
 
-    /// <summary>
-    /// Un retour arrière. <paramref name="extra"/> : 1 pour une répétition de l'appui maintenu, ou les
-    /// caractères effacés par Ctrl+Retour arrière.
-    /// </summary>
+    /// <summary>Un retour arrière ; <paramref name="repeat"/> : répétition automatique de l'appui maintenu.</summary>
     public void AddBackspace(long ms, bool repeat)
     {
         Minute(LocalDayClock.MinuteOf(ms)).Backspaces++;
