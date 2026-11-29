@@ -72,6 +72,8 @@ async function render() {
   if (page.filters)
     renderFilters($("filters"), filters, (next) => go(id, next));
   if (!page.render) {
+    // Un rendu précédent encore en cours ne retirera pas l'attribut : il n'est plus le plus récent.
+    view.removeAttribute("aria-busy");
     showPending(view);
     return;
   }
