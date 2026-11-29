@@ -20,3 +20,24 @@ test("a page whose cards have no chart does not load ECharts", async () => {
   }
   assert.equal(asked, false);
 });
+
+test("a card with a chart still loads ECharts and mounts its option", async () => {
+  const set = [];
+  globalThis.window = {
+    echarts: { init: () => ({ setOption: (o) => set.push(o) }) },
+  };
+  globalThis.ResizeObserver = class {
+    observe() {}
+  };
+  const option = { series: [] };
+  try {
+    await drawCharts(
+      [{ node: { isConnected: true }, option }, { node: null }],
+      () => true,
+    );
+  } finally {
+    delete globalThis.window;
+    delete globalThis.ResizeObserver;
+  }
+  assert.deepEqual(set, [option]);
+});
