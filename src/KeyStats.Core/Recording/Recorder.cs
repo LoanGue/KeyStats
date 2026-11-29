@@ -38,6 +38,8 @@ public sealed class Recorder
     private bool _inCountersOnlyWindow;
     // Verrous à l'entrée de cette fenêtre : seul un changement pendant son passage est reporté dans le brut.
     private LockKeys _locksAtCountersOnlyEntry;
+    // Changement de verrous pas encore écrit dans le brut : reporté jusqu'à une fenêtre qui l'accepte.
+    private bool _locksOwed;
     private long _lastWriteMs;
     private long _batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped;
     // Début du refus continu de la base, long.MinValue tant que la dernière écriture a réussi.
@@ -136,9 +138,14 @@ public sealed class Recorder
         // Commit raté : l'id désigne une ligne annulée, le brut ne doit pas s'y rattacher.
         _focusId = ok ? focusId : null;
         _countersOnly = change.Flags.CountersOnly();
-        // Verr. Maj ou Verr. Num appuyés dans la fenêtre exclue n'ont rien laissé dans le brut : le recalcul relit leur état ici.
-        if (leavingCountersOnly && Analyzer.Locks != _locksAtCountersOnlyEntry && _focusId is not null && !_pauses.External)
+        // Verr. Maj ou Verr. Num appuyés dans la fenêtre exclue n'ont rien laissé dans le brut : le recalcul relit leur état
+        // ici, ou à la prochaine fenêtre enregistrée si la ligne de focus a échoué ou si une pause est en cours.
+        if (leavingCountersOnly && Analyzer.Locks != _locksAtCountersOnlyEntry) _locksOwed = true;
+        if (_locksOwed && !_countersOnly && _focusId is not null && !_pauses.External)
+        {
+            _locksOwed = false;
             OnEvent(new InputEvent(change.Ms, EventKind.Locks, 0, 0, (byte)Analyzer.Locks));
+        }
     }
 
     /// <summary>Appelé quand la file est vide : conclut ce qui doit l'être et écrit toutes les 60 s.</summary>

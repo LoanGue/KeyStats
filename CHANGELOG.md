@@ -513,6 +513,10 @@ All notable changes to this project are documented here. The format follows
   before each manual backup, not only when the dashboard exits, so the old key
   envelope does not stay in `keystats.db-wal` while the window stays open
   (#516).
+- `KeyStats.Core`: a Caps Lock or Num Lock change made in an excluded app
+  reaches the raw stream even when the focus row of the next window fails to
+  write or a pause is active then (#482). The change is kept until the next
+  recorded window, so a recompute from the raw stream matches the live run.
 
 - `KeyStats.Dashboard`: the Vitesse page buckets sessions per hour with the
   `localHour` of `/api/speed`, the hour in the time zone in force when the
