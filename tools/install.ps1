@@ -69,7 +69,7 @@ if (-not (Get-Command vswhere.exe -ErrorAction SilentlyContinue)) {
     throw 'NativeAOT needs the Visual Studio C++ build tools ("Desktop development with C++"): https://visualstudio.microsoft.com/downloads/'
 }
 # vswhere alone only proves that the Visual Studio installer is there; the MSVC x64 tools come with the workload.
-$msvc = & vswhere.exe -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$msvc = & vswhere.exe -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (-not $msvc) {
     throw 'NativeAOT needs the MSVC x64 build tools: add the "Desktop development with C++" workload in the Visual Studio Installer.'
 }
