@@ -61,4 +61,15 @@ public class TitleDebounceTests
         // Revenir aux drapeaux d'avant est aussi un changement de drapeaux.
         Assert.NotNull(d.Offer(Change(300, "a2"), 300));
     }
+
+    [Fact]
+    public void Retour_au_titre_publie_ecarte()
+    {
+        var d = new TitleDebounce();
+        Assert.NotNull(d.Offer(Change(0, "A", FocusState.NewWindow), 0));
+        Assert.Null(d.Offer(Change(100, "B"), 100));
+        Assert.Null(d.Offer(Change(200, "A"), 200));
+        Assert.Null(d.Due(200 + TitleDebounce.StableMs));
+        Assert.False(d.Holding);
+    }
 }

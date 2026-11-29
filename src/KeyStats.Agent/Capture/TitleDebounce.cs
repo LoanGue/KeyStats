@@ -16,6 +16,7 @@ internal sealed class TitleDebounce
     private FocusChange? _held;
     private long _dueMs;
     private FocusState _flags;
+    private string _published = "";
     private bool _has;
 
     public bool Holding => _held is not null;
@@ -33,14 +34,20 @@ internal sealed class TitleDebounce
             return null;
         }
         _held = null;
+        _published = change.Title;
         return change;
     }
 
-    /// <summary>Le titre retenu s'il a tenu assez longtemps, daté de maintenant pour rester à sa place parmi les frappes.</summary>
+    /// <summary>
+    /// Le titre retenu s'il a tenu assez longtemps, daté de maintenant pour rester à sa place parmi les frappes.
+    /// Revenu au dernier titre publié, il est écarté : rien n'a changé.
+    /// </summary>
     public FocusChange? Due(long nowMs)
     {
         if (_held is not { } held || nowMs < _dueMs) return null;
         _held = null;
+        if (held.Title == _published) return null;
+        _published = held.Title;
         return new FocusChange { Ms = nowMs, Exe = held.Exe, Title = held.Title, Flags = held.Flags };
     }
 
