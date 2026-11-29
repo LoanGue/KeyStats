@@ -75,14 +75,15 @@ const failures = {
 /**
  * Envoie patch à /api/settings et affiche le résultat dans status. Renvoie la réponse, ou null si la
  * requête a échoué. applied et pending : messages quand l'agent a pris le réglage, ou pas ; restarted,
- * s'il est donné, quand l'agent a été relancé pour le prendre. Un fichier refusé entre l'ouverture
+ * s'il est donné, quand l'agent a été relancé pour le prendre ; stopped, en erreur, quand il a été
+ * arrêté pour le prendre mais ne s'est pas relancé. Un fichier refusé entre l'ouverture
  * de la page et l'enregistrement remplace les cartes par le bandeau et renvoie null. Les appelants ne
  * touchent ensuite qu'aux nœuds de leur carte, détachés si la page a changé : pas de ctx.isCurrent().
  */
 export async function saveSettings(
   patch,
   status,
-  { applied, pending, restarted = applied },
+  { applied, pending, restarted = applied, stopped = pending },
 ) {
   let result;
   try {
@@ -96,6 +97,7 @@ export async function saveSettings(
     return null;
   }
   if (result.outcome !== "saved") status.show(failures[result.outcome], true);
+  else if (result.agentStopped) status.show(stopped, true);
   else if (result.restarted) status.show(restarted);
   else status.show(result.agentApplied ? applied : pending);
   return result;

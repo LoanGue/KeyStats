@@ -18,6 +18,7 @@ public sealed class SettingsApiTests : IDisposable
     {
         public int Reloads;
         public int Restarts;
+        public AgentRestart Restart = AgentRestart.Restarted;
 
         public Task<bool> ReloadAsync()
         {
@@ -25,10 +26,10 @@ public sealed class SettingsApiTests : IDisposable
             return Task.FromResult(true);
         }
 
-        public Task<bool> RestartAsync()
+        public Task<AgentRestart> RestartAsync()
         {
             Restarts++;
-            return Task.FromResult(true);
+            return Task.FromResult(Restart);
         }
     }
 
@@ -189,7 +190,9 @@ public sealed class SettingsApiTests : IDisposable
         Assert.False(saved.GetProperty("restarted").GetBoolean());
         Assert.Equal((1, 0), (agent.Reloads, agent.Restarts));
 
-        Assert.True((await Post("""{ "activeGapMs": 1234 }""")).GetProperty("restarted").GetBoolean());
+        var restarted = await Post("""{ "activeGapMs": 1234 }""");
+        Assert.True(restarted.GetProperty("restarted").GetBoolean());
+        Assert.False(restarted.GetProperty("agentStopped").GetBoolean());
         Assert.Equal((1, 1), (agent.Reloads, agent.Restarts));
 
         var refused = await Post("""{ "excludedApps": ["C:\\x.exe"] }""");
@@ -202,5 +205,31 @@ public sealed class SettingsApiTests : IDisposable
         Assert.Equal(400, (await router.HandleAsync("POST", WebRouter.Origin + SettingsApi.Path, "null"u8.ToArray())).Status);
         var get = router.Handle("GET", WebRouter.Origin + SettingsApi.Path);
         Assert.False(JsonDocument.Parse(get.Body).RootElement.GetProperty("liveCounter").GetProperty("enabled").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Route_post_signale_un_agent_arrete_par_une_relance_manquee()
+    {
+        var router = new WebRouter(_dir);
+        var agent = new FakeAgent { Restart = AgentRestart.Stopped };
+        SettingsApi.Register(router, Path_, agent);
+        async Task<JsonElement> Post(string json) => JsonDocument.Parse(
+            (await router.HandleAsync("POST", WebRouter.Origin + SettingsApi.Path, Encoding.UTF8.GetBytes(json))).Body).RootElement;
+
+        // Arrêté sans être relancé : la capture est coupée, pas en attente du prochain démarrage.
+        var stopped = await Post("""{ "activeGapMs": 1234 }""");
+        Assert.Equal("saved", stopped.GetProperty("outcome").GetString());
+        Assert.False(stopped.GetProperty("agentApplied").GetBoolean());
+        Assert.False(stopped.GetProperty("restarted").GetBoolean());
+        Assert.True(stopped.GetProperty("agentStopped").GetBoolean());
+
+        // Rien d'arrêté (agent absent ou introuvable) : les seuils attendent le prochain démarrage.
+        agent.Restart = AgentRestart.NotStopped;
+        var waiting = await Post("""{ "activeGapMs": 4321 }""");
+        Assert.False(waiting.GetProperty("agentApplied").GetBoolean());
+        Assert.False(waiting.GetProperty("agentStopped").GetBoolean());
+
+        // Une relecture ne peut pas arrêter l'agent.
+        Assert.False((await Post("""{ "liveCounter": { "enabled": false } }""")).GetProperty("agentStopped").GetBoolean());
     }
 }

@@ -10,8 +10,21 @@ public interface IAgentControl
     /// <summary>Commande <c>reload</c> ; vrai si l'agent a répondu <c>ok</c>.</summary>
     Task<bool> ReloadAsync();
 
-    /// <summary>Arrête l'agent qui tourne et le relance ; vrai si un agent tourne ensuite.</summary>
-    Task<bool> RestartAsync();
+    /// <summary>Arrête l'agent qui tourne et le relance.</summary>
+    Task<AgentRestart> RestartAsync();
+}
+
+/// <summary>Issue d'un redémarrage de l'agent.</summary>
+public enum AgentRestart
+{
+    /// <summary>Rien n'a été arrêté : agent absent, introuvable, ou <c>quit</c> refusé ou sans réponse.</summary>
+    NotStopped,
+
+    /// <summary>Arrêté puis relancé : un agent tourne de nouveau.</summary>
+    Restarted,
+
+    /// <summary>Arrêté mais pas relancé à temps : la capture est coupée.</summary>
+    Stopped,
 }
 
 /// <summary>Seuils de la page Réglages, en millisecondes.</summary>
@@ -38,7 +51,9 @@ public sealed record LiveCounterPatch(bool? Enabled, string? Position, int? Opac
 /// </param>
 /// <param name="AgentApplied">Un agent a pris les nouveaux réglages (relecture, ou redémarrage pour les seuils).</param>
 /// <param name="Restarted">L'agent a été arrêté et relancé, parce qu'un seuil a changé.</param>
-public sealed record SettingsSaved(string Outcome, bool AgentApplied, bool Restarted, SettingsView Settings);
+/// <param name="AgentStopped">L'agent a été arrêté pour un seuil mais ne s'est pas relancé.</param>
+public sealed record SettingsSaved(string Outcome, bool AgentApplied, bool Restarted, bool AgentStopped,
+    SettingsView Settings);
 
 /// <summary>Valeurs de <see cref="SettingsSaved.Outcome"/>, lues telles quelles par la page Réglages.</summary>
 public static class SettingsOutcome
@@ -73,10 +88,15 @@ public static class SettingsApi
         {
             if (Parse(body) is not { } patch) return WebResponse.BadRequest();
             var (outcome, restart, view) = Save(settingsPath, patch);
+            // Reprise sur le thread de l'interface, qui pose la réponse.
+            var restarted = outcome == SettingsOutcome.Saved && restart
+                ? await agent.RestartAsync().ConfigureAwait(true)
+                : AgentRestart.NotStopped;
             bool applied = outcome == SettingsOutcome.Saved
-                // Reprise sur le thread de l'interface, qui pose la réponse.
-                && await (restart ? agent.RestartAsync() : agent.ReloadAsync()).ConfigureAwait(true);
-            return WebResponse.Json(new SettingsSaved(outcome, applied, applied && restart, view), WebJson.Default.SettingsSaved);
+                && (restart ? restarted == AgentRestart.Restarted : await agent.ReloadAsync().ConfigureAwait(true));
+            return WebResponse.Json(
+                new SettingsSaved(outcome, applied, applied && restart, restarted == AgentRestart.Stopped, view),
+                WebJson.Default.SettingsSaved);
         });
     }
 

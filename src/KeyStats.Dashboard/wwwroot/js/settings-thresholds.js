@@ -45,7 +45,8 @@ function check(active, session) {
   return "";
 }
 
-export function thresholdsCard(settings) {
+/** onStopped : appelé quand l'agent, arrêté pour prendre les seuils, ne s'est pas relancé. */
+export function thresholdsCard(settings, onStopped) {
   const { section } = settingsCard(
     "Seuils de détection",
     "S'appliquent aux nouvelles frappes. Pour l'historique, lancez un recalcul.",
@@ -95,9 +96,12 @@ export function thresholdsCard(settings) {
       applied: "Enregistré. Les seuils n'ont pas changé.",
       pending:
         "Enregistré. L'agent appliquera les seuils à son prochain démarrage.",
+      stopped:
+        "Enregistré, mais l'agent ne s'est pas relancé : la capture est arrêtée. Relancez-le avec le bouton Relancer en haut de la fenêtre.",
     });
     save.disabled = false;
     if (result) fill(result.settings.thresholds);
+    if (result?.agentStopped) onStopped();
   });
   const actions = el("div", "settings-actions");
   actions.append(reset, save);
