@@ -14,7 +14,7 @@ KeyStats mesure la frappe réelle au clavier sous Windows (disposition AZERTY) :
 
 - Windows 10 version 2004 (build 19041) ou plus récent, ou Windows 11, sur processeur x64 (les deux programmes sont compilés pour `win-x64`).
 - [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), déjà présent sur Windows 11 et sur les Windows 10 à jour.
-- Pour construire depuis les sources : [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils de compilation C++ de Visual Studio (charge de travail « Développement Desktop en C++ »), exigés par la compilation NativeAOT de l'agent. Le tableau de bord utilise le runtime .NET 10 fourni par le SDK.
+- Pour construire depuis les sources : [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils de compilation C++ de Visual Studio (charge de travail « Développement Desktop en C++ »), exigés par la compilation NativeAOT de l'agent. `install.ps1` vérifie les deux avant de compiler et nomme ce qui manque. Le tableau de bord utilise le runtime .NET 10 fourni par le SDK.
 - Windows Hello (visage, empreinte ou code PIN) est facultatif : la phrase de secours suffit.
 
 Aucun droit d'administrateur n'est nécessaire.
@@ -52,7 +52,7 @@ Cette suppression est définitive. Un dossier de sauvegarde choisi hors du dossi
 Windows 11 range les nouvelles icônes dans le menu déroulant de la zone de notification. Pour garder KeyStats visible : Paramètres › Personnalisation › Barre des tâches › Autres icônes de la barre d'état système, puis activer KeyStats. Il est aussi possible de faire glisser l'icône du menu déroulant vers la barre des tâches.
 
 - Clic gauche : pause de 5 minutes, et 5 minutes de plus à chaque clic. L'icône passe en gris avec un badge pause ; l'infobulle donne l'heure de reprise. Le compteur en direct confirme chaque clic pendant 1,5 seconde (« ⏸ 15 min »).
-- Clic droit : 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
+- Clic droit : ouvrir les statistiques (le tableau de bord déjà ouvert revient au premier plan), afficher ou masquer le compteur en direct (choix gardé dans `settings.json`, comme dans Réglages), 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
 - Pendant une pause, rien n'est enregistré, ni compteurs ni texte. Le verrouillage de la session et la mise en veille suspendent aussi l'enregistrement, qui reprend au déverrouillage.
 
 ### Tableau de bord

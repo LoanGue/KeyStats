@@ -48,6 +48,13 @@ All notable changes to this project are documented here. The format follows
   the agent through the new internal route `POST /api/agent/start` (served by
   `WebResourceRequested`, no port); an agent already running is not started
   a second time, and a failed start offers to try again (#152).
+- `KeyStats.Agent`: the tray menu gains « Ouvrir les statistiques », which
+  brings the open dashboard forward or starts it from the agent's folder on
+  the same database, and « Compteur en direct », a check mark that shows or
+  hides the live counter at once and stores `liveCounter.enabled` in
+  `settings.json` (#52). A refused settings file is left as is; the choice
+  then holds until the agent stops. A missing dashboard or a failed start
+  leaves `dashboard-missing` or `dashboard-start-failed` in `agent.log`.
 - `tools/sample-site`: synthetic `/api/*` JSON for every page and a
   `serve.mjs` script (Node, `127.0.0.1` only) that serves `wwwroot` with it,
   so the dashboard pages can be checked in a browser without the WebView2
@@ -469,6 +476,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `tools/install.ps1`, `tools/uninstall.ps1`: the WebView2 processes of the
+  data folder's profile are no longer stopped while a dashboard started from
+  another folder (development build) still uses the same data folder; the
+  script warns instead. `-InstallDir` refuses a drive or share root, which
+  the trailing-backslash trim turned into the drive's current folder (#402).
+- `tools/install.ps1`: checks before building that a 10.x SDK is installed
+  (listing the SDKs found otherwise) and that the Visual Studio MSVC x64 tools
+  of the "Desktop development with C++" workload are present, instead of
+  failing inside the NativeAOT publish (#401).
 - `KeyStats.Agent`: the reset written after a ring loss carries the Caps Lock
   and Num Lock state followed from the Raw Input presses (#32). The capture
   thread receives no keyboard message, so `GetKeyState` there only gives the

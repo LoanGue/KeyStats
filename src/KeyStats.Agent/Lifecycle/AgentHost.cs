@@ -59,7 +59,8 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _overlay = new LiveOverlay(_live, Now, settings.LiveCounter);
         _live.Shown = _overlay.PostShown;
         _pauses = new PauseSources(_commands);
-        _tray = new TrayController(_pauses, Now, () => _zone, t => Apply(t), ms => _overlay.ShowNote(LiveDisplay.Snooze(ms)));
+        _tray = new TrayController(_pauses, Now, () => _zone, t => Apply(t), ms => _overlay.ShowNote(LiveDisplay.Snooze(ms)),
+            () => _overlay.Enabled, OnTrayCommand);
         _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands), _capture.Clock, _signal);
         _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone), DiagnosticLog.PathFor(dbPath));
     }
@@ -176,6 +177,19 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     public void Dispose() => Shutdown();
 
     private long Now() => _capture.Clock.PeekMs();
+
+    /// <summary>Statistiques et compteur, depuis le menu de l'icône. Le compteur change tout de suite, même si le fichier refuse le choix.</summary>
+    private void OnTrayCommand(TrayCommand command)
+    {
+        if (command == TrayCommand.OpenStats)
+        {
+            _ = DashboardLauncher.Open(DashboardLauncher.ExePath, _dbPath, DiagnosticLog.PathFor(_dbPath));
+            return;
+        }
+        bool on = !_overlay.Enabled;
+        _overlay.SetEnabled(on);
+        _ = CounterSetting.Store(_dbPath, on);
+    }
 
     /// <summary>
     /// Exclusions, dossier du miroir et compteur en direct appliqués tout de suite ; les seuils d'analyse, tenus par les

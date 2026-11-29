@@ -42,8 +42,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'install-common.ps1')
 
-# A trailing backslash before the closing quote would escape it in robocopy's command line.
-$InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+$InstallDir = Resolve-KeyStatsInstallDir $InstallDir
 
 $repo = Split-Path -Parent $PSScriptRoot
 $dbPath = Get-KeyStatsDbPath $DataDir
@@ -56,6 +55,11 @@ if ([Environment]::OSVersion.Version.Build -lt 19041) {
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw 'The .NET 10 SDK is needed to build KeyStats: https://dotnet.microsoft.com/download'
 }
+$sdks = @(& dotnet --list-sdks)
+if (-not (Test-KeyStatsSdk $sdks)) {
+    $found = if ($sdks.Count) { ($sdks | ForEach-Object { ($_ -split ' ')[0] }) -join ', ' } else { 'none' }
+    throw "The .NET 10 SDK is needed to build KeyStats (installed SDKs: $found): https://dotnet.microsoft.com/download"
+}
 # NativeAOT finds the MSVC linker through vswhere.exe, which the Visual Studio installer does not put on PATH.
 $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
 if (-not (Get-Command vswhere.exe -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $installer 'vswhere.exe'))) {
@@ -63,6 +67,11 @@ if (-not (Get-Command vswhere.exe -ErrorAction SilentlyContinue) -and (Test-Path
 }
 if (-not (Get-Command vswhere.exe -ErrorAction SilentlyContinue)) {
     throw 'NativeAOT needs the Visual Studio C++ build tools ("Desktop development with C++"): https://visualstudio.microsoft.com/downloads/'
+}
+# vswhere alone only proves that the Visual Studio installer is there; the MSVC x64 tools come with the workload.
+$msvc = & vswhere.exe -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $msvc) {
+    throw 'NativeAOT needs the MSVC x64 build tools: add the "Desktop development with C++" workload in the Visual Studio Installer.'
 }
 # Evergreen WebView2 Runtime registration, per machine (32- or 64-bit view) or per user.
 $webView2 = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
