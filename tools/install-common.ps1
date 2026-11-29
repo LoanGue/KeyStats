@@ -91,15 +91,38 @@ function Wait-KeyStatsExit($Processes, [int] $Seconds) {
     return $true
 }
 
+# True when a dashboard command line works on DbPath: '--db <path>' as Program.cs reads it, or no
+# argument for the default database. A relative path depends on the process' folder and counts as a match.
+function Test-KeyStatsCommandLineOnDb([string] $CommandLine, [string] $DbPath) {
+    if ($CommandLine -match '\s--db\s+(?:"([^"]+)"|(\S+))') {
+        $given = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
+        if (-not [IO.Path]::IsPathRooted($given)) { return $true }
+        return [string]::Equals([IO.Path]::GetFullPath($given), [IO.Path]::GetFullPath($DbPath), [StringComparison]::OrdinalIgnoreCase)
+    }
+    return (Test-KeyStatsDefaultDb $DbPath)
+}
+
+# Dashboards of this Windows session still open on DbPath, wherever they were started from.
+function Get-KeyStatsDashboardOnDb([string] $DbPath) {
+    $session = (Get-Process -Id $PID).SessionId
+    @(Get-CimInstance Win32_Process -Filter "Name='$($script:DashboardExe)'" |
+        Where-Object { $_.SessionId -eq $session -and $_.CommandLine -and (Test-KeyStatsCommandLineOnDb $_.CommandLine $DbPath) })
+}
+
 # WebView2 processes of the dashboard's profile outlive a dashboard that was stopped and keep the
 # profile locked: they get 3 seconds to exit on their own, then are stopped. Matched by the profile
-# folder in their command line, so no other WebView2 host is touched.
-function Stop-KeyStatsWebView([string] $WebViewDir) {
+# folder in their command line, so no other WebView2 host is touched. While a dashboard started from
+# another folder still shows this database, they are left running, so that its view stays alive.
+function Stop-KeyStatsWebView([string] $WebViewDir, [string] $DbPath) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($clock.Elapsed.TotalSeconds -lt 10) {
         $engines = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
             Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($WebViewDir, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
         if ($engines.Count -eq 0) { return }
+        if (@(Get-KeyStatsDashboardOnDb $DbPath).Count -gt 0) {
+            Write-Warning 'A dashboard started from another folder still shows this database; close it to release its WebView2 profile.'
+            return
+        }
         if ($clock.Elapsed.TotalSeconds -ge 3) {
             $engines | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
         }
@@ -117,7 +140,7 @@ function Stop-KeyStats([string] $InstallDir, [string] $DbPath) {
         $dashboards | Where-Object { -not $_.HasExited } | Stop-Process -Force
         Write-Warning 'A dashboard window did not close and was stopped.'
     }
-    Stop-KeyStatsWebView (Join-Path (Split-Path -Parent $DbPath) 'webview')
+    Stop-KeyStatsWebView (Join-Path (Split-Path -Parent $DbPath) 'webview') $DbPath
 
     $agents = @(Get-KeyStatsProcess $InstallDir $script:AgentExe)
     $asked = Send-KeyStatsQuit $DbPath
@@ -136,6 +159,16 @@ function Stop-KeyStats([string] $InstallDir, [string] $DbPath) {
 
 # Refuses a folder that is not an install folder of KeyStats, so that a mistyped path never
 # mirrors over or deletes unrelated files, and refuses any overlap with the data folder.
+# Full path of the install folder, without a trailing backslash (it would escape robocopy's closing
+# quote). A drive or share root is refused: trimmed, 'C:\' would become 'C:', the drive's current folder.
+function Resolve-KeyStatsInstallDir([string] $InstallDir) {
+    $full = [IO.Path]::GetFullPath($InstallDir)
+    if ($full.TrimEnd('\') -eq ([IO.Path]::GetPathRoot($full)).TrimEnd('\')) {
+        throw "The install folder '$InstallDir' is a drive root; pick a folder such as '$($full.TrimEnd('\'))\KeyStats'."
+    }
+    return $full.TrimEnd('\')
+}
+
 # True when one of the lines of 'dotnet --list-sdks' is a 10.x SDK, the version global.json asks for.
 function Test-KeyStatsSdk([string[]] $SdkLines) {
     return [bool] (@($SdkLines) | Where-Object { $_ -match '^10\.' })

@@ -42,8 +42,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'install-common.ps1')
 
-# A trailing backslash before the closing quote would escape it in robocopy's command line.
-$InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+$InstallDir = Resolve-KeyStatsInstallDir $InstallDir
 
 $repo = Split-Path -Parent $PSScriptRoot
 $dbPath = Get-KeyStatsDbPath $DataDir

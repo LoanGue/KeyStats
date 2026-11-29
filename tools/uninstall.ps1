@@ -50,7 +50,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'install-common.ps1')
 
-$InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+$InstallDir = Resolve-KeyStatsInstallDir $InstallDir
 
 $dbPath = Get-KeyStatsDbPath $DataDir
 Assert-KeyStatsInstallDir $InstallDir $DataDir
