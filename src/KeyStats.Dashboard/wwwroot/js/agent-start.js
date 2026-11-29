@@ -40,3 +40,22 @@ export function initAgentStart(button, onDone) {
     await onDone();
   });
 }
+
+/**
+ * Attend que l'agent arrêté par une relance manquée ait rendu son mutex : il peut finir d'écrire après la
+ * réponse. readStatus lit /api/status ; vrai dès que l'agent est vu arrêté, faux après tries lectures.
+ */
+export async function waitAgentStopped(
+  readStatus,
+  { tries = 30, delayMs = 1000 } = {},
+) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      if ((await readStatus()).agentRunning === false) return true;
+    } catch {
+      // Lecture manquée : on réessaie au tour suivant.
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return false;
+}

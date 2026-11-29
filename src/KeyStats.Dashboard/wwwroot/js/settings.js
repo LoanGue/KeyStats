@@ -2,6 +2,7 @@
 // chiffrement (/api/key), recalcul de l'historique (/api/recompute), dossier de sauvegarde (/api/backup)
 // et export CSV (/api/export).
 
+import { waitAgentStopped } from "./agent-start.js";
 import { getJson } from "./api.js";
 import { appsCard } from "./settings-apps.js";
 import { backupCard } from "./settings-backup.js";
@@ -27,8 +28,13 @@ export async function renderSettings(view, ctx) {
   }
   const grid = el("div", "settings-grid");
   grid.append(
-    // Un agent resté arrêté par la relance apparaît dans l'en-tête, avec son bouton Relancer.
-    thresholdsCard(settings, ctx.refreshKey),
+    // Un agent resté arrêté par la relance apparaît dans l'en-tête, avec son bouton Relancer, une fois
+    // son mutex rendu.
+    thresholdsCard(settings, () =>
+      waitAgentStopped(() => getJson("/api/status")).then(() =>
+        ctx.refreshKey(),
+      ),
+    ),
     liveCard(settings),
     appsCard(settings),
     keyCard(ctx),

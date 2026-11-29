@@ -17,7 +17,7 @@ public interface IAgentControl
 /// <summary>Issue d'un redémarrage de l'agent.</summary>
 public enum AgentRestart
 {
-    /// <summary>Rien n'a été arrêté : agent absent, introuvable ou qui n'a pas répondu.</summary>
+    /// <summary>Rien n'a été arrêté : agent absent, introuvable, ou <c>quit</c> refusé ou sans réponse.</summary>
     NotStopped,
 
     /// <summary>Arrêté puis relancé : un agent tourne de nouveau.</summary>
