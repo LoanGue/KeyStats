@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Dashboard: a Relancer button next to the « Agent arrêté » header pill starts
+  the agent through the new internal route `POST /api/agent/start` (served by
+  `WebResourceRequested`, no port); an agent already running is not started
+  a second time, and a failed start offers to try again (#152).
 - `tools/sample-site`: synthetic `/api/*` JSON for every page and a
   `serve.mjs` script (Node, `127.0.0.1` only) that serves `wwwroot` with it,
   so the dashboard pages can be checked in a browser without the WebView2
