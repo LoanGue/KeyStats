@@ -17,16 +17,23 @@ public sealed class KeySetupTests : IDisposable
     private sealed class FakeHello(byte[]? signature) : IHelloEnroller, IHelloSigner
     {
         public List<(string Id, byte[] Challenge)> Created { get; } = [];
+        public List<string> Deleted { get; } = [];
+        public Action? DuringPrompt { get; set; }
 
         public Task<byte[]?> CreateAndSignAsync(string credentialId, byte[] challenge)
         {
             Created.Add((credentialId, challenge));
+            DuringPrompt?.Invoke();
             return Task.FromResult(signature?.ToArray());
         }
 
         public Task<byte[]?> SignAsync(string credentialId, byte[] challenge) => Task.FromResult(signature?.ToArray());
 
-        public Task DeleteAsync(string credentialId) => Task.CompletedTask;
+        public Task DeleteAsync(string credentialId)
+        {
+            Deleted.Add(credentialId);
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]
@@ -84,6 +91,8 @@ public sealed class KeySetupTests : IDisposable
         Assert.Equal("""{"outcome":"hello","agentRestarted":false}""",
             Body(await Post(router, url, """{"passphrase":"cheval agrafe batterie","hello":true}""")));
         Assert.StartsWith("KeyStats-", Assert.Single(hello.Created).Id);
+        // Refus après la création : la clé éventuellement créée est supprimée.
+        Assert.Equal([hello.Created[0].Id], hello.Deleted);
         Assert.False(KeySetup.IsSetUp(_temp.Db));
         Assert.Equal(0, restarts);
 
@@ -107,6 +116,7 @@ public sealed class KeySetupTests : IDisposable
         var response = await Post(router, WebRouter.Origin + SetupApi.Path, """{"passphrase":"cheval agrafe batterie","hello":true}""");
 
         Assert.Equal("""{"outcome":"done","agentRestarted":false}""", Body(response));
+        Assert.Empty(hello.Deleted);
         var entry = _temp.Db.GetKeyStore().Single(e => e.Kind == KeyStoreKind.WindowsHello);
         Assert.Equal(hello.Created[0].Id, entry.CredentialId);
         Assert.Equal(hello.Created[0].Challenge, entry.Salt);
@@ -119,12 +129,61 @@ public sealed class KeySetupTests : IDisposable
     {
         using var session = new KeySession();
         var router = new WebRouter(Path.GetTempPath());
-        SetupApi.Register(router, _temp.Db, session, new FakeHello(new byte[16]), () => Task.FromResult(false), () => 7, Iterations);
+        var hello = new FakeHello(new byte[16]);
+        SetupApi.Register(router, _temp.Db, session, hello, () => Task.FromResult(false), () => 7, Iterations);
         var response = await Post(router, WebRouter.Origin + SetupApi.Path, """{"passphrase":"cheval agrafe batterie","hello":true}""");
 
         Assert.Equal("""{"outcome":"hello","agentRestarted":false}""", Body(response));
         Assert.False(KeySetup.IsSetUp(_temp.Db));
         Assert.False(session.IsUnlocked);
+        Assert.Equal([hello.Created[0].Id], hello.Deleted);
+    }
+
+    [Fact]
+    public async Task Route_devancee_par_un_autre_tableau_de_bord_supprime_sa_cle_hello()
+    {
+        using var session = new KeySession();
+        var router = new WebRouter(Path.GetTempPath());
+        var hello = new FakeHello(Signature);
+        // Pendant l'invite, un autre tableau de bord termine l'assistant (sans Hello).
+        hello.DuringPrompt = () => KeySetup.TryWrite(_temp.Db, Phrase, null, 1, Iterations)!.Dispose();
+        SetupApi.Register(router, _temp.Db, session, hello, () => Task.FromResult(true), () => 7, Iterations);
+        var response = await Post(router, WebRouter.Origin + SetupApi.Path, """{"passphrase":"cheval agrafe batterie","hello":true}""");
+
+        Assert.Equal("""{"outcome":"already","agentRestarted":false}""", Body(response));
+        Assert.Equal([hello.Created[0].Id], hello.Deleted);
+        Assert.DoesNotContain(_temp.Db.GetKeyStore(), e => e.Kind == KeyStoreKind.WindowsHello);
+        Assert.False(session.IsUnlocked);
+    }
+
+    [Fact]
+    public async Task Route_agent_non_relance_apres_l_ecriture_repond_done()
+    {
+        using var session = new KeySession();
+        var router = new WebRouter(Path.GetTempPath());
+        SetupApi.Register(router, _temp.Db, session, new FakeHello(null),
+            () => throw new InvalidOperationException("relance"), () => 7, Iterations);
+        var response = await Post(router, WebRouter.Origin + SetupApi.Path, """{"passphrase":"cheval agrafe batterie"}""");
+
+        Assert.Equal(200, response.Status);
+        Assert.Equal("""{"outcome":"done","agentRestarted":false}""", Body(response));
+        Assert.True(KeySetup.IsSetUp(_temp.Db));
+        Assert.True(session.IsUnlocked);
+    }
+
+    [Fact]
+    public void Route_refuse_un_argument_nul()
+    {
+        using var session = new KeySession();
+        var router = new WebRouter(Path.GetTempPath());
+        var hello = new FakeHello(null);
+        Func<Task<bool>> restart = () => Task.FromResult(false);
+        Func<long> now = () => 7;
+        Assert.Throws<ArgumentNullException>(() => SetupApi.Register(router, null!, session, hello, restart, now));
+        Assert.Throws<ArgumentNullException>(() => SetupApi.Register(router, _temp.Db, null!, hello, restart, now));
+        Assert.Throws<ArgumentNullException>(() => SetupApi.Register(router, _temp.Db, session, null!, restart, now));
+        Assert.Throws<ArgumentNullException>(() => SetupApi.Register(router, _temp.Db, session, hello, null!, now));
+        Assert.Throws<ArgumentNullException>(() => SetupApi.Register(router, _temp.Db, session, hello, restart, null!));
     }
 
     private static Task<WebResponse> Post(WebRouter router, string url, string json) =>
