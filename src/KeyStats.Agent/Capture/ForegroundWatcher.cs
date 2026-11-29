@@ -220,7 +220,7 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         if (!_titles.Holding) StopTitleTimer();
     }
 
-    /// <summary>Minuterie du thread de capture, sans fenêtre : livrée par sa boucle de messages.</summary>
+    /// <summary>Rappel de la minuterie de <see cref="HostedAppResolver"/>, livré par la boucle de messages du thread de capture.</summary>
     [UnmanagedCallersOnly]
     private static void OnHostedRetry(nint hwnd, uint msg, nuint id, uint time)
     {
