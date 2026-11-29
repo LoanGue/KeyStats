@@ -66,7 +66,10 @@ public sealed class LayoutTable
         return _chars[i];
     }
 
-    /// <summary>Touche et case qui produisent ce caractère directement (sans touche morte).</summary>
+    /// <summary>
+    /// Touche et case qui produisent ce caractère directement (sans touche morte). Le bloc principal passe avant le
+    /// pavé numérique : « / » et « + » sont rendus par leur touche Maj, pas par l'opérateur du pavé.
+    /// </summary>
     public bool TryFindKey(char c, out ushort key, out int slot)
     {
         _reverse ??= BuildReverse();
@@ -89,16 +92,20 @@ public sealed class LayoutTable
     {
         var map = new Dictionary<char, (ushort, int)>();
         var shared = new HashSet<char>();
-        // On parcourt les cases dans l'ordre (sans modificateur d'abord) : la combinaison la plus simple gagne.
-        // Les cases avec Verr Maj sont ignorées : elles doublent les autres.
-        for (int slot = 0; slot < SlotCount; slot++)
+        // Bloc principal d'abord, pavé numérique ensuite. Dans chaque bloc, on parcourt les cases dans l'ordre
+        // (sans modificateur d'abord) : la combinaison la plus simple gagne. Les cases avec Verr Maj sont ignorées :
+        // elles doublent les autres.
+        foreach (bool numpad in (ReadOnlySpan<bool>)[false, true])
         {
-            if (slot != NumLockSlot && (slot & (int)ShiftState.Caps) != 0) continue;
-            for (ushort key = 1; key < KeyCode.ScanCodeLimit; key++)
+            for (int slot = 0; slot < SlotCount; slot++)
             {
-                int i = key * SlotCount + slot;
-                if (_chars[i] == '\0' || _dead[i]) continue;
-                if (!map.TryAdd(_chars[i], (key, slot)) && map[_chars[i]].Item1 != key) shared.Add(_chars[i]);
+                if (slot != NumLockSlot && (slot & (int)ShiftState.Caps) != 0) continue;
+                for (ushort key = 1; key < KeyCode.ScanCodeLimit; key++)
+                {
+                    int i = key * SlotCount + slot;
+                    if (KeyCode.IsNumpad(key) != numpad || _chars[i] == '\0' || _dead[i]) continue;
+                    if (!map.TryAdd(_chars[i], (key, slot)) && map[_chars[i]].Item1 != key) shared.Add(_chars[i]);
+                }
             }
         }
         _shared = shared;

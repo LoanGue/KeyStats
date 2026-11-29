@@ -425,6 +425,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: "/" and "+" map to their main-block key instead of the
+  numpad operator, so the Rythme page's same-finger and alternation counts and
+  the neighbour test of the Fautes page use the right finger and key (#228).
 - `KeyStats.Core`: a bigram latency setting above 32767 ms no longer lets a
   longer latency wrap around into a short, plausible one (#423).
 - `KeyStats.Core`: the live counter's end-of-burst summary shows the gross
