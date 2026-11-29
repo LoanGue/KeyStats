@@ -8,12 +8,12 @@ import { describe } from "../../src/KeyStats.Dashboard/wwwroot/js/settings-expor
 test("a failure that left the key-by-key file names it with its folder", () => {
   const [text, bad] = describe({
     outcome: "failed",
-    folder: "C:\Users\a\Documents",
+    folder: String.raw`C:\Users\a\Documents`,
     files: ["keystats-frappes-2026-11-01_2026-11-27.csv"],
   });
   assert.equal(bad, true);
   assert.match(text, /keystats-frappes-2026-11-01_2026-11-27\.csv/);
-  assert.match(text, /de C:\Users\a\Documents\./);
+  assert.match(text, /de C:\\Users\\a\\Documents\./);
   assert.match(text, /n'a pas pu être supprimé/);
   assert.match(text, /supprimez-le vous-même/);
 });
@@ -27,10 +27,13 @@ test("a failure without a left file keeps the generic text", () => {
 test("a completed export lists the files written", () => {
   const [text, bad] = describe({
     outcome: "done",
-    folder: "D:\Export",
+    folder: String.raw`D:\Export`,
     files: ["a.csv", "b.csv"],
     unreadable: 0,
   });
   assert.equal(bad, undefined);
-  assert.equal(text, "2 fichiers écrits dans D:\Export : a.csv, b.csv.");
+  assert.equal(
+    text,
+    String.raw`2 fichiers écrits dans D:\Export : a.csv, b.csv.`,
+  );
 });
