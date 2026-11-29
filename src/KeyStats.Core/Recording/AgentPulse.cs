@@ -23,6 +23,15 @@ public readonly record struct AgentPulse(long AliveMs, long PauseStartMs = 0, Pa
 
     private const int Size = 17;
 
+    /// <summary>
+    /// Pouls écrit à <paramref name="nowMs"/>. Arrêt propre : marqué comme une pause Stopped déjà commencée,
+    /// que le tableau de bord voit tout de suite.
+    /// </summary>
+    internal static AgentPulse Of(long nowMs, bool closing, PauseLog pauses) =>
+        closing ? new(nowMs, nowMs, PauseReason.Stopped)
+        : pauses.External ? new(nowMs, pauses.ExternalStart, pauses.ExternalReason)
+        : new(nowMs);
+
     public byte[] Encode()
     {
         var bytes = new byte[Size];
