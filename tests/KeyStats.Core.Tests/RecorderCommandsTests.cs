@@ -128,13 +128,14 @@ public sealed class RecorderCommandsTests
         r.Pump.Drain();
         r.Commands.Post(new RecorderCommand(end + 10, CommandKind.Flush));
         r.Commands.Post(new RecorderCommand(end + 20, CommandKind.Pause, PauseReason.Snooze));
-        // Transaction ouverte : l'écriture du Flush lève, la pause passe quand même.
-        using (tmp.Db.BeginTransaction())
-            r.Pump.Tick(end + 20 + RingPump.TickLagMs);
+        // Base refusée : le Flush échoue (qu'il rende faux ou qu'il lève), la pause passe quand même.
+        tmp.Db.Exec("CREATE TEMP TRIGGER refus BEFORE INSERT ON minute_total BEGIN SELECT RAISE(ABORT, 'refus'); END");
+        r.Pump.Tick(end + 20 + RingPump.TickLagMs);
         Assert.True(r.Ring.TryWrite(new InputEvent(end + 30, EventKind.KeyDown, KeyCode.Space, 1)));
         r.Pump.Drain();
 
-        Assert.Equal(1, r.Pump.Counters.Errors);
+        Assert.Equal(2, r.Commands.Applied);
+        Assert.Equal(1, r.Commands.Failed);
         Assert.Equal(1, r.Recorder.Counters.PausedEvents);
     }
 
