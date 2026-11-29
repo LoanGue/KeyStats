@@ -111,4 +111,20 @@ public sealed class ControlProtocolTests
         string other = Path.Combine(Path.GetTempPath(), "dev", "keystats.db");
         Assert.Equal(["--db", other], ControlProtocol.StartArguments(other, defaultDb));
     }
+
+    [Fact]
+    public void Ligne_de_commande_rapportee_a_sa_base()
+    {
+        string defaultDb = Path.Combine(Path.GetTempPath(), "KeyStats", "keystats.db");
+        string other = Path.Combine(Path.GetTempPath(), "dev", "keystats.db");
+        Assert.True(ControlProtocol.RunsOn([], defaultDb.ToUpperInvariant(), defaultDb));
+        Assert.False(ControlProtocol.RunsOn([], other, defaultDb));
+        Assert.True(ControlProtocol.RunsOn(["--db", other], other, defaultDb));
+        Assert.False(ControlProtocol.RunsOn(["--db", other], defaultDb, defaultDb));
+        // Sonde, arguments inconnus ou chemin vide : ce n'est pas l'agent de la base.
+        Assert.False(ControlProtocol.RunsOn(["--probe", "5", "--db", other], other, defaultDb));
+        Assert.False(ControlProtocol.RunsOn(["--db", " "], defaultDb, defaultDb));
+        Assert.False(ControlProtocol.RunsOn(["--db"], defaultDb, defaultDb));
+        Assert.False(ControlProtocol.RunsOn(["--db", "a\0b"], defaultDb, defaultDb));
+    }
 }

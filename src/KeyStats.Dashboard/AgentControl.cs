@@ -37,14 +37,15 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
 
     /// <summary>
     /// Un agent arrêté par l'utilisateur reste arrêté : seul un agent qui tourne est relancé. Son exécutable
-    /// est trouvé avant l'arrêt ; sans lui, rien n'est arrêté et les seuils attendent le prochain démarrage.
+    /// est celui du processus qui tient cette base, trouvé avant l'arrêt ; sans lui, rien n'est arrêté et
+    /// les seuils attendent le prochain démarrage.
     /// </summary>
     public async Task<bool> RestartAsync()
     {
         await Restart.WaitAsync().ConfigureAwait(true);
         try
         {
-            if (!IsRunning || AgentPath() is not { } exe) return false;
+            if (!IsRunning || RunningAgentPath() is not { } exe) return false;
             if (await ControlClient.SendAsync(PipeName, AgentCommand.Quit, PipeTimeout).ConfigureAwait(true) != AgentReply.Ok
                 || !await WaitAsync(running: false, QuitTimeout).ConfigureAwait(true))
                 return false;
@@ -66,7 +67,7 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
         try
         {
             if (IsRunning) return true;
-            return AgentPath() is { } exe && Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true);
+            return InstalledAgentPath() is { } exe && Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true);
         }
         finally
         {
@@ -75,11 +76,11 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
     }
 
     /// <summary>
-    /// Exécutable d'un agent qui tourne dans cette session, sinon celui posé à côté du tableau de bord une
-    /// fois installé ; null si aucun n'existe. Le processus n'est pas rapporté à sa base : avec un agent de
-    /// développement (<c>--db</c>) à côté de l'agent installé, le premier trouvé fournit l'exécutable.
+    /// Exécutable de l'agent de cette session dont la ligne de commande désigne cette base, null si aucun
+    /// ne la désigne : un agent de développement (<c>--db</c>) à côté de l'agent installé ne fournit pas
+    /// son exécutable à l'autre.
     /// </summary>
-    private static string? AgentPath()
+    private string? RunningAgentPath()
     {
         foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AgentExe)))
         {
@@ -87,7 +88,10 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
             {
                 try
                 {
-                    if (process.SessionId == Session && process.MainModule?.FileName is { } path && File.Exists(path))
+                    if (process.SessionId == Session
+                        && ProcessArguments.Of(process.Id) is { } arguments
+                        && ControlProtocol.RunsOn(arguments, dbPath, DashboardDb.DefaultPath)
+                        && process.MainModule?.FileName is { } path && File.Exists(path))
                         return path;
                 }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -96,6 +100,12 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
                 }
             }
         }
+        return null;
+    }
+
+    /// <summary>Exécutable posé à côté du tableau de bord une fois installé, null s'il n'existe pas.</summary>
+    private static string? InstalledAgentPath()
+    {
         string installed = Path.Combine(AppContext.BaseDirectory, AgentExe);
         return File.Exists(installed) ? installed : null;
     }
