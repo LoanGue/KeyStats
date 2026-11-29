@@ -16,7 +16,7 @@ internal sealed class TitleDebounce
     private FocusChange? _held;
     private long _dueMs;
     private FocusState _flags;
-    private string _published = "";
+    private string? _published;
     private bool _has;
 
     public bool Holding => _held is not null;
