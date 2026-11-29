@@ -465,6 +465,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `tools/install.ps1`: checks before building that a 10.x SDK is installed
+  (listing the SDKs found otherwise) and that the Visual Studio MSVC x64 tools
+  of the "Desktop development with C++" workload are present, instead of
+  failing inside the NativeAOT publish (#401).
 - `KeyStats.Core`, `KeyStats.Agent`: a backup folder that leads to the data
   folder by another path (junction, symbolic link, 8.3 short name) is
   recognised as the data folder: `BackupMirror` refuses to copy the database

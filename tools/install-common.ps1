@@ -136,6 +136,11 @@ function Stop-KeyStats([string] $InstallDir, [string] $DbPath) {
 
 # Refuses a folder that is not an install folder of KeyStats, so that a mistyped path never
 # mirrors over or deletes unrelated files, and refuses any overlap with the data folder.
+# True when one of the lines of 'dotnet --list-sdks' is a 10.x SDK, the version global.json asks for.
+function Test-KeyStatsSdk([string[]] $SdkLines) {
+    return [bool] (@($SdkLines) | Where-Object { $_ -match '^10\.' })
+}
+
 function Assert-KeyStatsInstallDir([string] $InstallDir, [string] $DataDir) {
     $install = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\') + '\'
     $data = [IO.Path]::GetFullPath($DataDir).TrimEnd('\') + '\'
