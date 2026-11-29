@@ -115,7 +115,8 @@ function unknownCard(ctx) {
   retry.addEventListener("click", async () => {
     retry.disabled = true;
     await ctx.refreshKey();
-    ctx.retry();
+    // Une autre page a pu être ouverte pendant la relecture : elle n'a pas à être redessinée.
+    if (ctx.isCurrent()) ctx.retry();
   });
   box.append(retry);
   return wrap;
