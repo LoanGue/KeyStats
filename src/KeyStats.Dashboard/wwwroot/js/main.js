@@ -6,6 +6,7 @@ import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
 import { parseRoute } from "./route.js";
 import { keyHeader } from "./key-state.js";
+import { showNotice } from "./notice.js";
 import { el, showError, showLoadingLater, showPending } from "./states.js";
 import { openSetup } from "./setup.js";
 import { initUnlock } from "./unlock.js";
@@ -102,6 +103,8 @@ async function render() {
     unlock: openUnlock,
     // Relit l'état de la clé pour l'en-tête, sans redessiner la vue.
     refreshKey: refreshStatus,
+    // Avis sous l'en-tête, pour une réponse arrivée après que sa carte a quitté la page.
+    notify: (text) => showNotice($("app-notice"), text),
     // Une vue plus récente a pu être demandée pendant le chargement.
     isCurrent: () => current === renderId,
   };

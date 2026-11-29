@@ -92,7 +92,13 @@ export function keyCard(ctx) {
       return status.show(failure(error), true);
     }
     enrolling = false;
-    if (!section.isConnected) return;
+    // Carte quittée pendant l'invite : l'état de la clé est relu pour la prochaine visite, et Hello
+    // activé ne passe pas sous silence.
+    if (!section.isConnected) {
+      ctx.refreshKey();
+      if (result.outcome === "done") ctx.notify(texts.done);
+      return;
+    }
     const outcome = result.outcome;
     if (outcome === "locked") ctx.unlock();
     const known = {
@@ -151,6 +157,8 @@ export function keyCard(ctx) {
           lock();
         },
         onLost: (text) => {
+          // Page quittée pendant la demande : l'avis passe sous l'en-tête.
+          if (!section.isConnected) return ctx.notify(text);
           status.show(text);
           if (!section.contains(document.activeElement)) status.node.focus();
         },

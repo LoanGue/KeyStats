@@ -489,6 +489,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: a passphrase change or a Windows Hello activation that
+  succeeds after the Réglages page was left now shows its message in a notice
+  under the header, closed with Fermer, instead of nowhere (#360).
 - `KeyStats.Dashboard`: when a threshold change stops the agent but the new one
   does not start, `POST /api/settings` answers `agentStopped: true` and the
   Réglages page says capture is stopped and points to the Relancer button,
