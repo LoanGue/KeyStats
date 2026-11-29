@@ -7,17 +7,21 @@ namespace KeyStats.Agent.Recording;
 /// Sauvegarde nocturne : vérifie toutes les 10 minutes si elle est due (<see cref="BackupPlan"/>),
 /// et met alors à jour le miroir sur un thread du pool, avec ses propres connexions. La capture et
 /// l'analyse continuent pendant ce temps (WAL). Un échec est réessayé une heure plus tard ; la panne est notée
-/// dans <c>agent.log</c> (type d'exception au premier échec, nombre d'échecs au retour).
+/// dans <c>agent.log</c> (type d'exception au premier échec, nombre d'échecs au retour). Après
+/// <see cref="FailuresBeforeReset"/> échecs de suite, un miroir que SQLite déclare endommagé est mis de côté
+/// (<see cref="DamagedMirror"/>) et la vérification suivante en refait un complet.
 /// </summary>
 internal sealed class BackupScheduler : IDisposable
 {
     private static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan Period = TimeSpan.FromMinutes(10);
+    internal const int FailuresBeforeReset = 3;
 
     private readonly string _source;
     private readonly Func<TimeZoneInfo> _zone;
     private readonly Timer _timer;
     private readonly Outage _outage;
+    private readonly string? _logPath;
     private Target _target;
     private int _running;
     private volatile bool _disposed;
@@ -27,6 +31,7 @@ internal sealed class BackupScheduler : IDisposable
     public BackupScheduler(string sourcePath, string? folder, Func<TimeZoneInfo> zone, string? logPath)
     {
         _outage = new Outage(logPath, "backup-failed", "backup-ok");
+        _logPath = logPath;
         _source = sourcePath;
         _zone = zone;
         _target = new Target(BackupMirror.PathFor(sourcePath, folder));
@@ -57,17 +62,21 @@ internal sealed class BackupScheduler : IDisposable
         _timer.Dispose();
     }
 
-    internal void Check()
+    internal void Check() => Check(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Environment.TickCount64);
+
+    /// <param name="now">Heure murale, ms UTC.</param>
+    /// <param name="tick">Horloge monotone, ms.</param>
+    internal void Check(long now, long tick)
     {
         if (_disposed || Interlocked.Exchange(ref _running, 1) != 0) return;
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var target = Volatile.Read(ref _target);
         try
         {
             target.Plan ??= new BackupPlan(BackupMirror.LastRunMs(target.Mirror));
-            if (_disposed || !target.Plan.ShouldRun(now, Environment.TickCount64, _zone())) return;
+            if (_disposed || !target.Plan.ShouldRun(now, tick, _zone())) return;
             BackupMirror.Run(_source, target.Mirror, now);
             target.Plan.Succeeded(now);
+            target.Failures = 0;
             _outage.Succeeded();
         }
         catch (Exception e)
@@ -75,11 +84,33 @@ internal sealed class BackupScheduler : IDisposable
             _outage.Failed(e.GetType().Name);
             // Le message pourrait citer un chemin : seul le type est gardé. L'heure d'attente part de l'échec,
             // pas du début d'une copie qui a pu durer.
-            (target.Plan ??= new BackupPlan(null)).Failed(Environment.TickCount64);
+            (target.Plan ??= new BackupPlan(null)).Failed(tick);
+            if (++target.Failures >= FailuresBeforeReset) SetAsideIfDamaged(target);
         }
         finally
         {
             Volatile.Write(ref _running, 0);
+        }
+    }
+
+    /// <summary>
+    /// Un miroir endommagé échouerait à chaque essai : il est écarté, et son calendrier repart de zéro pour
+    /// qu'un miroir neuf soit fait à la vérification suivante. Un échec d'une autre cause (dossier absent,
+    /// source illisible) laisse le miroir en place et le compte repart pour les trois essais suivants.
+    /// </summary>
+    private void SetAsideIfDamaged(Target target)
+    {
+        target.Failures = 0;
+        try
+        {
+            if (!DamagedMirror.IsDamaged(target.Mirror)) return;
+            DamagedMirror.SetAside(target.Mirror);
+            target.Plan = new BackupPlan(null);
+            DiagnosticLog.Append(_logPath, "backup-reset", "damaged");
+        }
+        catch (Exception e)
+        {
+            DiagnosticLog.Append(_logPath, "backup-reset-failed", e.GetType().Name);
         }
     }
 
@@ -88,5 +119,6 @@ internal sealed class BackupScheduler : IDisposable
     {
         public string Mirror { get; } = mirror;
         public BackupPlan? Plan { get; set; }
+        public int Failures { get; set; }
     }
 }

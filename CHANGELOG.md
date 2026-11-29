@@ -489,6 +489,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: a damaged backup mirror no longer fails every hour forever.
+  After three failures in a row, a mirror that SQLite reports as damaged
+  (`PRAGMA quick_check`, or an open refused as corrupt) is renamed to
+  `keystats.db.damaged` with its journal, and the next check builds a full
+  mirror; a failure from another cause leaves the mirror in place (#79).
 - `KeyStats.Core`: a WAL truncation refused after a passphrase or Windows Hello
   change (the agent reading at that moment) is retried when the dashboard
   closes its database, so the old key envelope no longer stays in
