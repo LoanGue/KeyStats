@@ -211,6 +211,8 @@ public sealed class BackupApiTests : IDisposable
         Assert.Equal("foreign", BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere));
         Assert.False(File.Exists(settings));
         Assert.Equal(before, File.ReadAllBytes(target));
+        // Lue en lecture seule : ni journal ni mémoire partagée créés à côté d'une base en WAL.
+        Assert.Equal([target], Directory.GetFiles(_elsewhere));
     }
 
     [Fact]

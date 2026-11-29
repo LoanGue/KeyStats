@@ -135,6 +135,9 @@ public static class BackupMirror
         if (!file.Exists || file.Length == 0) return true;
         try
         {
+            // Un miroir est toujours en journal DELETE : une base en WAL n'en est pas un, et l'ouvrir
+            // créerait ses fichiers -shm et -wal à côté d'elle.
+            if (!IsDeleteJournalSqlite(backupPath)) return false;
             using var source = KeyStatsDb.Open(sourcePath, readOnly: true);
             using var backup = KeyStatsDb.Open(backupPath, readOnly: true);
             if (LastRunMs(backup) is null) return false;
@@ -146,6 +149,15 @@ public static class BackupMirror
             // Pas une base SQLite, schéma plus récent ou fichier verrouillé : rien n'y est écrit.
             return false;
         }
+    }
+
+    /// <summary>En-tête SQLite (« SQLite format 3 ») avec la version d'écriture 1, celle du journal DELETE.</summary>
+    private static bool IsDeleteJournalSqlite(string path)
+    {
+        Span<byte> header = stackalloc byte[19];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length
+            && header[..16].SequenceEqual("SQLite format 3\0"u8) && header[18] == 1;
     }
 
     /// <summary>
