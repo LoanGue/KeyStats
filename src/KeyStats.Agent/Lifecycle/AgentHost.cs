@@ -11,6 +11,7 @@ using KeyStats.Core.Input;
 using KeyStats.Core.Recording;
 using KeyStats.Core.Settings;
 using KeyStats.Core.Storage;
+using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Agent.Lifecycle;
 
@@ -32,7 +33,10 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
 
     private readonly AutoResetEvent _signal = new(false);
     private readonly RawInputCapture _capture;
-    private readonly AgentStorage _storage;
+    // Remplacée par le thread d'analyse quand la base est en faute ; lue par Shutdown une fois ce thread arrêté.
+    private AgentStorage _storage;
+    private readonly LocalDayClock _dayClock;
+    private readonly AnalysisSettings _analysis;
     private readonly RecorderCommands _commands = new();
     private readonly PauseSources _pauses;
     private readonly AnalysisLoop _loop;
@@ -55,7 +59,9 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _capture = new RawInputCapture(ring, _signal, focus, settings.Exclusions());
         _storage = AgentStorage.Open(dbPath);
         _live = new LiveMeter(settings.Analysis);
-        var recorder = new Recorder(_storage.Db, _storage.Archive, new LocalDayClock(_zone), _capture.Clock.PeekMs(), settings.Analysis, _live);
+        _dayClock = new LocalDayClock(_zone);
+        _analysis = settings.Analysis;
+        var recorder = new Recorder(_storage.Db, _storage.Archive, _dayClock, _capture.Clock.PeekMs(), _analysis, _live);
         // Le temps où l'agent était arrêté devient une pause Stopped ; une écriture refusée repart au lot suivant.
         recorder.RecordStart(_capture.Clock.PeekMs());
         _overlay = new LiveOverlay(_live, Now, settings.LiveCounter);
@@ -63,7 +69,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _pauses = new PauseSources(_commands);
         _tray = new TrayController(_pauses, Now, () => _zone, t => Apply(t), ms => _overlay.ShowNote(LiveDisplay.Snooze(ms)),
             () => _overlay.Enabled, OnTrayCommand);
-        _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands), _capture.Clock, _signal);
+        _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands, ReopenRecorder), _capture.Clock, _signal);
         _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone), DiagnosticLog.PathFor(dbPath));
     }
 
@@ -179,6 +185,26 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     public void Dispose() => Shutdown();
 
     private long Now() => _capture.Clock.PeekMs();
+
+    /// <summary>
+    /// Thread d'analyse, base en faute : une base neuve est ouverte, puis l'ancienne fermée. Le compteur
+    /// en direct et le fuseau sont repris ; la clé publique et la clé des titres sont relues.
+    /// </summary>
+    private Recorder ReopenRecorder(long nowMs)
+    {
+        var next = AgentStorage.Open(_dbPath);
+        var old = _storage;
+        _storage = next;
+        try
+        {
+            old.Dispose();
+        }
+        catch (SqliteException)
+        {
+            // Connexion déjà en erreur : elle est abandonnée, la base neuve prend le relais.
+        }
+        return new Recorder(next.Db, next.Archive, _dayClock, nowMs, _analysis, _live);
+    }
 
     /// <summary>Statistiques et compteur, depuis le menu de l'icône. Le compteur change tout de suite, même si le fichier refuse le choix.</summary>
     private void OnTrayCommand(TrayCommand command)
