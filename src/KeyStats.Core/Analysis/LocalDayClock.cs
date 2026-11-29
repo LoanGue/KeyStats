@@ -28,6 +28,18 @@ public sealed class LocalDayClock
         _end = long.MinValue;
     }
 
+    /// <summary>
+    /// Vrai si passer de <paramref name="current"/> à <paramref name="next"/> change le fuseau : autre
+    /// identifiant, ou mêmes identifiant et règles d'heure d'été révisées. Faux pour une simple correction
+    /// d'heure (synchronisation réseau), qui ne doit pas couper la session en cours.
+    /// </summary>
+    public static bool IsZoneChange(TimeZoneInfo current, TimeZoneInfo next)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(next);
+        return next.Id != current.Id || !next.HasSameRules(current);
+    }
+
     public int DayKey(long ms)
     {
         if (ms >= _start && ms < _end) return _key;

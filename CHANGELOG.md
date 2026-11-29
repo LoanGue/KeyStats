@@ -33,6 +33,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Core`: `LocalDayClock.IsZoneChange` holds the rule that tells a
+  time-zone change (new id, or same id with revised daylight saving rules)
+  from a plain clock correction, with unit tests (#49).
 - `tests/KeyStats.Agent.Tests`: test project for the agent's pure rules. It
   covers the mapping from a control-pipe command to its tray action and the
   decoding of the `SendMessageTimeout` result into a reply (#70).

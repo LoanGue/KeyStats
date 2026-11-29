@@ -100,6 +100,24 @@ public sealed class LocalDayClockTests
         Assert.Equal(-1, LocalDayClock.HourOf(-1));
         Assert.Equal(new DateTime(2026, 11, 2), LocalDayClock.DateOf(20261102));
     }
+
+    [Fact]
+    public void Simple_correction_d_heure_meme_fuseau_pas_de_changement() =>
+        Assert.False(LocalDayClock.IsZoneChange(Paris(), Paris()));
+
+    [Fact]
+    public void Meme_identifiant_regles_revisees_changement_de_fuseau() =>
+        Assert.True(LocalDayClock.IsZoneChange(Paris(), Paris(startHour: 3)));
+
+    [Fact]
+    public void Autre_identifiant_memes_regles_changement_de_fuseau()
+    {
+        var paris = Paris();
+        var brussels = TimeZoneInfo.CreateCustomTimeZone("Test/Brussels", paris.BaseUtcOffset, "Bruxelles", "CET", "CEST",
+            paris.GetAdjustmentRules());
+        Assert.True(brussels.HasSameRules(paris));
+        Assert.True(LocalDayClock.IsZoneChange(paris, brussels));
+    }
 }
 
 public sealed class LetterFrequencyTests
