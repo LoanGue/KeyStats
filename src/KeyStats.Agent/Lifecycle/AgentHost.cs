@@ -1,4 +1,5 @@
 using KeyStats.Agent.Capture;
+using KeyStats.Agent.Diagnostics;
 using KeyStats.Agent.Interop;
 using KeyStats.Agent.Overlay;
 using KeyStats.Agent.Recording;
@@ -48,7 +49,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     {
         _dbPath = dbPath;
         // Un fichier refusé donne les valeurs par défaut : l'agent démarre quand même.
-        var settings = SettingsStore.Load(SettingsStore.PathFor(dbPath)).Settings;
+        var settings = AgentSettings.Load(dbPath, "start").Settings;
         var ring = new EventRing(4096);
         var focus = new FocusChannel();
         _capture = new RawInputCapture(ring, _signal, focus, settings.Exclusions());
@@ -60,7 +61,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _pauses = new PauseSources(_commands);
         _tray = new TrayController(_pauses, Now, () => _zone, t => Apply(t), ms => _overlay.ShowNote(LiveDisplay.Snooze(ms)));
         _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands), _capture.Clock, _signal);
-        _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone));
+        _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone), DiagnosticLog.PathFor(dbPath));
     }
 
     /// <summary>Tourne jusqu'à la fin de la session Windows.</summary>
@@ -183,7 +184,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     /// </summary>
     private bool Reload()
     {
-        var load = SettingsStore.Load(SettingsStore.PathFor(_dbPath));
+        var load = AgentSettings.Load(_dbPath, "reload");
         if (load.Status == SettingsStatus.Invalid) return false;
         if (!_capture.SetExclusions(load.Settings.Exclusions())) return false;
         _backup.SetFolder(load.Settings.BackupFolder);

@@ -15,6 +15,8 @@ internal static class DiagnosticLog
     /// <summary>Au-delà, la moitié la plus ancienne est retirée : le fichier reste petit sans rotation.</summary>
     internal const int MaxBytes = 64 * 1024;
     private const int MaxField = 80;
+    // Appelé du thread principal, du tube et de la sauvegarde : un ajout ne doit pas croiser un Trim.
+    private static readonly Lock s_gate = new();
 
     /// <returns>Nul si le chemin de la base ne donne pas de dossier (racine, chemin invalide) : pas de journal.</returns>
     public static string? PathFor(string dbPath)
@@ -36,8 +38,11 @@ internal static class DiagnosticLog
         try
         {
             string line = Line(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), eventName, detail);
-            Trim(logPath);
-            File.AppendAllText(logPath, line, Encoding.ASCII);
+            lock (s_gate)
+            {
+                Trim(logPath);
+                File.AppendAllText(logPath, line, Encoding.ASCII);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

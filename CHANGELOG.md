@@ -463,7 +463,20 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Core`: `SettingsStore.Save` retries the replacement of
   `settings.json` for up to half a second when the agent holds the file open,
   instead of failing the save at once (#89).
-
+- `KeyStats.Core`: the key-by-key export takes the key under the session lock
+  one day at a time, so locking the dashboard during a long export waits for
+  the current day only; the file already started is then deleted and the
+  export answers `locked`. When the detail file of an interrupted export
+  cannot be deleted, the `failed` answer names its folder and file (#433).
+- `KeyStats.Agent`: an exception while the capture thread applies new
+  exclusions counts in the focus counters (`focus_callback_errors`) instead of
+  the keyboard callback errors (#78).
+- `KeyStats.Agent`: a refused `settings.json` writes
+  `settings-refused start` or `settings-refused reload` to `agent.log` (#78).
+- `KeyStats.Agent`: a failed nightly backup leaves a trace in `agent.log`
+  (#78): `backup-failed <exception type>` at the first failure of an outage,
+  `backup-ok <failure count>` at the next success. Writes to `agent.log` are
+  serialized, since the backup thread now writes to it too.
 - `KeyStats.Dashboard`: a page none of whose cards carries a chart no longer
   loads ECharts (#261), for example a Rythme page with bigrams but no hold
   duration.

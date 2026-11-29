@@ -82,6 +82,8 @@ Quand une vraie frappe commence (au moins 12 caractères et 2 espaces en 6 secon
 
 La sauvegarde est une copie miroir de la base, mise à jour une fois par nuit à partir de 3 h, ou à la première occasion si la machine était éteinte. Le texte et les titres y restent chiffrés comme dans la base. Un dossier sur un autre disque ou synchronisé protège contre la perte du disque principal.
 
+Une sauvegarde échouée est retentée une heure plus tard. `agent.log` reçoit `backup-failed` et le type d'exception au premier échec, puis `backup-ok` et le nombre d'échecs à la sauvegarde suivante réussie ; la date de la dernière sauvegarde réussie s'affiche dans Réglages. Un `settings.json` refusé, au démarrage ou à la relecture, y laisse `settings-refused start` ou `settings-refused reload`.
+
 ## Développement
 
 ```powershell
