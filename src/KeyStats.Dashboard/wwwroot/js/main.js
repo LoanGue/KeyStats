@@ -1,13 +1,9 @@
 // Cadre du tableau de bord : routage par fragment (#/page?filtres), en-tête et état de l'agent.
 
 import { getJson } from "./api.js";
-import {
-  filterQuery,
-  loadOptions,
-  readFilters,
-  renderFilters,
-} from "./filters.js";
+import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
+import { parseRoute } from "./route.js";
 import { showError, showLoading, showPending } from "./states.js";
 import { openSetup } from "./setup.js";
 import { initUnlock } from "./unlock.js";
@@ -26,11 +22,8 @@ const openUnlock = initUnlock(
   },
 );
 
-function parseHash() {
-  const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
-  const id = Object.hasOwn(pages, path) ? path : defaultPage;
-  return { id, filters: readFilters(new URLSearchParams(query)) };
-}
+const parseHash = () =>
+  parseRoute(location.hash, (id) => Object.hasOwn(pages, id), defaultPage);
 
 function go(id, filters) {
   location.hash = `#/${id}${filterQuery(filters)}`;
