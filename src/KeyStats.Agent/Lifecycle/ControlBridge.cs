@@ -41,7 +41,11 @@ internal sealed class ControlBridge : IDisposable
 
     public bool Listening => _server is not null;
 
-    public void Dispose() => _server?.Dispose();
+    /// <summary>
+    /// Sans attente : un gestionnaire en cours attend la fenêtre de session, dont le thread fait justement
+    /// l'arrêt. Sa réponse (un échec, l'agent s'arrêtant) part quand même, et le serveur libère alors le tube.
+    /// </summary>
+    public void Dispose() => _server?.Close(TimeSpan.Zero);
 
     private AgentReply Forward(AgentCommand command)
     {
