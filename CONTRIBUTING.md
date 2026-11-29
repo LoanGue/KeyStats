@@ -14,13 +14,13 @@ dotnet build KeyStats.slnx -warnaserror
 dotnet test --project tests/KeyStats.Core.Tests --filter "FullyQualifiedName~KeyStats.Core.Tests.<Area>"
 ```
 
-The filter narrows the run to the test classes of the changed area. A change under `src/KeyStats.Agent` also runs `dotnet test --project tests/KeyStats.Agent.Tests`, which covers the agent's pure rules (control routing, Win32 result decoding) without a window or capture. A change under `src/KeyStats.Dashboard` (C# host) runs `dotnet test --project tests/KeyStats.Dashboard.Tests`, which reads the command line of a child process, without a window or WebView2. A change to build configuration, `Directory.*.props`, the storage schema or test tooling calls for the full `dotnet test --project tests/KeyStats.Core.Tests`.
+The filter narrows the run to the test classes of the changed area. A change under `src/KeyStats.Agent` also runs `dotnet test --project tests/KeyStats.Agent.Tests`, which covers the agent's pure rules (control routing, Win32 result decoding) without a window or capture. A change under `src/KeyStats.Dashboard` (C# host) runs `dotnet test --project tests/KeyStats.Dashboard.Tests`, which covers the agent control sequence against a fake agent and reads the command line of a child process, without a window or WebView2. A change to build configuration, `Directory.*.props`, the storage schema or test tooling calls for the full `dotnet test --project tests/KeyStats.Core.Tests`.
 
 The PR body carries a `## Tests` section listing the commands or categories run locally and their result.
 
 ### Dashboard scripts
 
-The pure helpers of `src/KeyStats.Dashboard/wwwroot/js` (no DOM: filters, route parsing, chart computations) have `node --test` suites under `tests/KeyStats.Dashboard.Js`, with no package to install (Node.js 22 or later):
+The pure helpers of `src/KeyStats.Dashboard/wwwroot/js` (no DOM: filters, route parsing, chart computations), and a few modules run against fake nodes or a fake `fetch`, have `node --test` suites under `tests/KeyStats.Dashboard.Js`, with no package to install (Node.js 22 or later):
 
 ```powershell
 node --test "tests/KeyStats.Dashboard.Js/*.test.mjs"
