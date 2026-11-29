@@ -95,7 +95,38 @@ public sealed class ControlServerTests
         server.Dispose();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
         Assert.Equal(AgentReply.Ok, await send);
-        Assert.False(server.Running);
+        Assert.True(await Stopped(server));
+    }
+
+    [Fact]
+    public async Task Gestionnaire_plus_long_que_l_attente_de_l_arret_repond_quand_meme()
+    {
+        string name = NewPipe();
+        using var entered = new ManualResetEventSlim();
+        var server = new ControlServer(name, _ => { entered.Set(); Thread.Sleep(800); return AgentReply.Ok; });
+        server.Start();
+        var send = ControlClient.SendAsync(name, AgentCommand.Flush, Timeout);
+        Assert.True(entered.Wait(Timeout, TestContext.Current.CancellationToken));
+        server.Dispose();
+        Assert.Equal(AgentReply.Ok, await send);
+    }
+
+    [Fact]
+    public async Task Fermeture_sans_attente_laisse_partir_la_reponse()
+    {
+        string name = NewPipe();
+        using var entered = new ManualResetEventSlim();
+        var server = new ControlServer(name, _ => { entered.Set(); Thread.Sleep(300); return AgentReply.Ok; });
+        server.Start();
+        var send = ControlClient.SendAsync(name, AgentCommand.Flush, Timeout);
+        Assert.True(entered.Wait(Timeout, TestContext.Current.CancellationToken));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        server.Close(TimeSpan.Zero);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.Equal(AgentReply.Ok, await send);
+        // Plus aucun client servi : la boucle libère le tube en sortant.
+        Assert.Null(await ControlClient.SendAsync(name, AgentCommand.Flush, TimeSpan.FromMilliseconds(300)));
+        Assert.True(await Stopped(server));
     }
 
     [Fact]
@@ -123,6 +154,17 @@ public sealed class ControlServerTests
         Assert.True(server.Stop(TimeSpan.FromSeconds(2)));
         server.Dispose();
         Assert.Null(await ControlClient.SendAsync(name, AgentCommand.Flush, TimeSpan.FromMilliseconds(300)));
+    }
+
+    /// <summary>
+    /// La boucle sort après le départ du client, sur un thread du pool qui peut tarder sous charge :
+    /// une échéance plutôt qu'une lecture immédiate.
+    /// </summary>
+    private static async Task<bool> Stopped(ControlServer server)
+    {
+        var deadline = DateTime.UtcNow + Timeout;
+        while (server.Running && DateTime.UtcNow < deadline) await Task.Delay(20, TestContext.Current.CancellationToken);
+        return !server.Running;
     }
 
     /// <summary>Envoie des octets bruts et rend la ligne de réponse, vide si le serveur a coupé.</summary>
