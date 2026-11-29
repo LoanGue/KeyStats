@@ -465,6 +465,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: the reset written after a ring loss carries the Caps Lock
+  and Num Lock state followed from the Raw Input presses (#32). The capture
+  thread receives no keyboard message, so `GetKeyState` there only gives the
+  state at start-up; a Caps Lock turned on later no longer comes back off
+  after a reset, which decoded letters in the wrong case.
 - `KeyStats.Agent`: a window that rewrites its title continuously (progress
   counter, timer) no longer leaves one focus change per rewrite (#17). A
   title-only change is kept until the title has held 2 s; a new window or a

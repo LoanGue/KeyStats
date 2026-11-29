@@ -26,7 +26,6 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private const int ERROR_GEN_FAILURE = 31; // repli si Windows ne donne pas de code
     private static RawInputCapture? s_current;
 
-    private const int VK_CAPITAL = 0x14, VK_NUMLOCK = 0x90;
     // Messages privés de la fenêtre de capture seule : la fenêtre de session a les siens (TrayIcon,
     // ControlBridge), les mêmes valeurs n'y entrent pas en conflit.
     // Recalage demandé par un autre thread (réveil, déverrouillage, changement d'heure).
@@ -47,6 +46,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private readonly ForegroundWatcher? _watcher;
     private readonly FocusChannel? _focus;
     private CaptureCounters _counters;
+    private LockTracker _locks;
     private nint _hwnd;
     private ExclusionList? _pendingExclusions;
     private int _startError;
@@ -56,7 +56,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
     public RawInputCapture(EventRing ring, EventWaitHandle signal, FocusChannel? focus = null, ExclusionList? exclusions = null)
     {
         _ring = ring;
-        _writer = new RingWriter(ring, ReadLocks);
+        _writer = new RingWriter(ring, () => _locks.Current);
         _signal = signal;
         _focus = focus;
         if (focus is not null) _watcher = new ForegroundWatcher(focus, exclusions ?? ExclusionList.Default, ring, _clock, signal);
@@ -131,6 +131,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
                 _ready.Set();
                 return;
             }
+            _locks = new LockTracker(ReadLocks());
             _ready.Set();
             // Sans minuterie, l'heure reste juste jusqu'au prochain recalage demandé : l'échec est ignoré.
             _ = Timers.SetTimer(_hwnd, ResyncTimer, ResyncPeriodMs, 0);
@@ -228,6 +229,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private void OnKeyboard(nint device, RAWKEYBOARD* kb)
     {
         _counters.KeyboardMessages++;
+        _locks.Observe(kb->VKey, (kb->Flags & RawInputDecoder.KeyBreak) != 0);
         if (!RawInputDecoder.Keyboard(kb->MakeCode, kb->Flags, kb->VKey, device != 0, out var kind, out var key))
         {
             if (device == 0) _counters.Injected++;
@@ -264,12 +266,12 @@ internal sealed unsafe class RawInputCapture : IDisposable
         _signal.Set();
     }
 
-    /// <summary>Verr Maj et Verr Num, lus sur le thread de capture pour la remise à zéro.</summary>
+    /// <summary>Verr Maj et Verr Num au démarrage de la capture, point de départ du <see cref="LockTracker"/>.</summary>
     private static LockKeys ReadLocks()
     {
         var locks = LockKeys.None;
-        if ((User32.GetKeyState(VK_CAPITAL) & 1) != 0) locks |= LockKeys.CapsLock;
-        if ((User32.GetKeyState(VK_NUMLOCK) & 1) != 0) locks |= LockKeys.NumLock;
+        if ((User32.GetKeyState(LockTracker.VK_CAPITAL) & 1) != 0) locks |= LockKeys.CapsLock;
+        if ((User32.GetKeyState(LockTracker.VK_NUMLOCK) & 1) != 0) locks |= LockKeys.NumLock;
         return locks;
     }
 
