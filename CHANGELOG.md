@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- `KeyStats.Agent`: exclusions apply to Store (UWP) apps, whose foreground
+  window belongs to `ApplicationFrameHost.exe`: the executable, elevation and
+  exclusion are taken from the hosted app's process, found among the frame's
+  child windows (#16). Until that process is found, the frame counts as an
+  unknown app (counters only), and the lookup is retried for 10 s.
 - `KeyStats.Agent`: the control pipe is created with `CreateNamedPipeW` and
   `PIPE_REJECT_REMOTE_CLIENTS`, which `NamedPipeServerStream` cannot set, so
   a client connecting over the network is refused even with the current
@@ -467,6 +472,9 @@ All notable changes to this project are documented here. The format follows
   still uses the browser's hour until it reads this field (#493). Sessions
   written before stay without an offset (`localHour` null) until recomputed
   from the raw data.
+- `KeyStats.Core`: `SettingsStore.Save` retries the replacement of
+  `settings.json` for up to half a second when the agent holds the file open,
+  instead of failing the save at once (#89).
 - `KeyStats.Core`: the key-by-key export takes the key under the session lock
   one day at a time, so locking the dashboard during a long export waits for
   the current day only; the file already started is then deleted and the

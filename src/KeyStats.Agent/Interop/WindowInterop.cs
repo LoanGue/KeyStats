@@ -20,6 +20,8 @@ internal static unsafe partial class WinEvents
     public static partial uint GetWindowThreadProcessId(nint hwnd, uint* processId);
     [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
     public static partial int GetWindowText(nint hwnd, char* text, int max);
+    [LibraryImport("user32.dll")]
+    public static partial int EnumChildWindows(nint parent, delegate* unmanaged<nint, nint, int> proc, nint state);
 }
 
 internal static unsafe partial class Process32

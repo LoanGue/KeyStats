@@ -186,6 +186,31 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task Fichier_tenu_ouvert_par_l_agent_ecrit_apres_reprise()
+    {
+        File.WriteAllText(Path_, "{}");
+        // L'agent lit settings.json (File.ReadAllBytes partage en lecture seulement) au moment du remplacement.
+        var reader = new FileStream(Path_, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Delay(150, TestContext.Current.CancellationToken).ContinueWith(_ => reader.Dispose(), TaskScheduler.Default);
+        // Sinon le test passerait sans exercer la reprise (machine très chargée).
+        Assert.False(release.IsCompleted);
+        SettingsStore.Save(Path_, new KeyStatsSettings { ExcludedApps = ["Signal.exe"] });
+        await release;
+        Assert.Equal(["Signal.exe"], SettingsStore.Load(Path_).Settings.ExcludedApps!);
+        Assert.False(File.Exists(Path_ + ".tmp"));
+    }
+
+    [Fact]
+    public void Fichier_tenu_ouvert_trop_longtemps_echec_sans_temporaire()
+    {
+        File.WriteAllText(Path_, "{}");
+        using (new FileStream(Path_, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<Exception>(() => SettingsStore.Save(Path_, KeyStatsSettings.Default));
+        Assert.Equal("{}", File.ReadAllText(Path_));
+        Assert.False(File.Exists(Path_ + ".tmp"));
+    }
+
+    [Fact]
     public void Reglages_hors_bornes_jamais_ecrits()
     {
         File.WriteAllText(Path_, "{}");
