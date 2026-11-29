@@ -86,7 +86,8 @@ public sealed class CorrectionAnalyzerTests
         var (r, errors) = Single();
         Assert.Equal(CorrectionOutcome.Typo, r.Outcome);
         Assert.Equal(1, r.Collateral);
-        Assert.Equal(new ErrorRecord(ErrorType.Omission, '\0', 'a', 'h', 0), Assert.Single(errors) with { Ms = 0 });
+        // Heure de la touche effacée à la place de la lettre oubliée : le t, sixième frappe.
+        Assert.Equal(new ErrorRecord(ErrorType.Omission, '\0', 'a', 'h', 1_001_000), Assert.Single(errors));
     }
 
     [Fact]
