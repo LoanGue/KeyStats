@@ -515,6 +515,9 @@ All notable changes to this project are documented here. The format follows
   Session typo counts (`day_metric`) stay on the session's start day, with the
   other session metrics. Older days change only after a recompute from the raw
   data.
+- `KeyStats.Dashboard`: the accuracy axis of « Vitesse en fonction de la
+  précision » on the Vitesse page stops at 100 % instead of rounding up to
+  102 % (#551).
 - `KeyStats.Core`, `KeyStats.Dashboard`: a WAL truncation refused after a key
   change (the agent was reading) is now retried when the dashboard locks and
   before each manual backup, not only when the dashboard exits, so the old key
