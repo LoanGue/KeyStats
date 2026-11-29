@@ -136,6 +136,27 @@ public sealed class RingPumpTests
     }
 
     [Fact]
+    public void Session_rangee_sous_la_ligne_device_du_clavier_et_non_sous_le_numero_de_la_capture()
+    {
+        using var tmp = new TempDb();
+        tmp.Db.GetOrAddDevice([9], "Clavier déjà connu", 1);
+        var ring = new EventRing(512);
+        var channel = new FocusChannel();
+        var rec = new Recorder(tmp.Db, null, new LocalDayClock(TimeZoneInfo.Utc), Typist.Start);
+        var devices = new DeviceRegistry(() => tmp.Db);
+        var pump = new RingPump(ring, channel, rec, devices: devices);
+        devices.Publish(1, new DeviceInfo([1, 2, 3], "Clavier intégré", 1));
+        Assert.True(channel.Publish(Focus(Typist.Start, "winword.exe"), ring));
+        long end = Write(ring, Text, Typist.Start + 10);
+        pump.Drain();
+        Assert.True(pump.Close(end + 1000));
+
+        long device = tmp.Count("SELECT id FROM device WHERE label = 'Clavier intégré'");
+        Assert.NotEqual(1, device);
+        Assert.Equal(device, tmp.Count("SELECT device_id FROM session"));
+    }
+
+    [Fact]
     public void Erreur_comptee_pour_l_evenement_fautif_seul()
     {
         using var tmp = new TempDb();
