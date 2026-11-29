@@ -91,18 +91,22 @@ function Wait-KeyStatsExit($Processes, [int] $Seconds) {
     return $true
 }
 
-# True when a dashboard command line works on DbPath: '--db <path>' as Program.cs reads it, or no
-# argument for the default database. A relative path depends on the process' folder and counts as a match.
+# True when a dashboard command line works in the data folder of DbPath, whose webview\ profile it
+# shares (Program.cs keeps the profile next to the database): '--db <path>' as Program.cs reads it, or
+# no argument for the default database. A relative path depends on the process' folder and counts as a match.
 function Test-KeyStatsCommandLineOnDb([string] $CommandLine, [string] $DbPath) {
     if ($CommandLine -match '\s--db\s+(?:"([^"]+)"|(\S+))') {
         $given = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
         if (-not [IO.Path]::IsPathRooted($given)) { return $true }
-        return [string]::Equals([IO.Path]::GetFullPath($given), [IO.Path]::GetFullPath($DbPath), [StringComparison]::OrdinalIgnoreCase)
+        $given = [IO.Path]::GetFullPath($given)
     }
-    return (Test-KeyStatsDefaultDb $DbPath)
+    else {
+        $given = Get-KeyStatsDbPath (Get-KeyStatsDefaultDataDir)
+    }
+    return [string]::Equals((Split-Path -Parent $given), (Split-Path -Parent ([IO.Path]::GetFullPath($DbPath))), [StringComparison]::OrdinalIgnoreCase)
 }
 
-# Dashboards of this Windows session still open on DbPath, wherever they were started from.
+# Dashboards of this Windows session still open in the data folder of DbPath, wherever they were started from.
 function Get-KeyStatsDashboardOnDb([string] $DbPath) {
     $session = (Get-Process -Id $PID).SessionId
     @(Get-CimInstance Win32_Process -Filter "Name='$($script:DashboardExe)'" |
@@ -112,7 +116,7 @@ function Get-KeyStatsDashboardOnDb([string] $DbPath) {
 # WebView2 processes of the dashboard's profile outlive a dashboard that was stopped and keep the
 # profile locked: they get 3 seconds to exit on their own, then are stopped. Matched by the profile
 # folder in their command line, so no other WebView2 host is touched. While a dashboard started from
-# another folder still shows this database, they are left running, so that its view stays alive.
+# another folder still uses this data folder, they are left running, so that its view stays alive.
 function Stop-KeyStatsWebView([string] $WebViewDir, [string] $DbPath) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($clock.Elapsed.TotalSeconds -lt 10) {
@@ -120,7 +124,7 @@ function Stop-KeyStatsWebView([string] $WebViewDir, [string] $DbPath) {
             Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($WebViewDir, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
         if ($engines.Count -eq 0) { return }
         if (@(Get-KeyStatsDashboardOnDb $DbPath).Count -gt 0) {
-            Write-Warning 'A dashboard started from another folder still shows this database; close it to release its WebView2 profile.'
+            Write-Warning 'A dashboard started from another folder still uses this data folder; close it to release its WebView2 profile.'
             return
         }
         if ($clock.Elapsed.TotalSeconds -ge 3) {
@@ -162,7 +166,7 @@ function Stop-KeyStats([string] $InstallDir, [string] $DbPath) {
 function Resolve-KeyStatsInstallDir([string] $InstallDir) {
     $full = [IO.Path]::GetFullPath($InstallDir)
     if ($full.TrimEnd('\') -eq ([IO.Path]::GetPathRoot($full)).TrimEnd('\')) {
-        throw "The install folder '$InstallDir' is a drive root; pick a folder such as '$($full.TrimEnd('\'))\KeyStats'."
+        throw "The install folder '$InstallDir' is a drive or share root; pick a folder such as '$($full.TrimEnd('\'))\KeyStats'."
     }
     return $full.TrimEnd('\')
 }
