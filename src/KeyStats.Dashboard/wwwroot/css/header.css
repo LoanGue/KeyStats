@@ -117,3 +117,22 @@ select {
   color: var(--text);
   font-size: 13px;
 }
+
+/* Avis : résultat d'une demande dont la page a été quittée avant la réponse. */
+.app-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 8px;
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-size: 13px;
+}
+.app-notice:empty {
+  display: none;
+}
+.app-notice p {
+  flex: 1;
+  margin: 0;
+}
