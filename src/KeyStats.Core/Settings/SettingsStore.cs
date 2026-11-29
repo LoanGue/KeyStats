@@ -22,6 +22,9 @@ public static class SettingsStore
     public const string FileName = "settings.json";
     internal const int MaxBytes = 1 << 20;
 
+    /// <summary>Remplacement retenté pendant au plus <c>MoveAttempts × MoveDelayMs</c>, soit une demi-seconde.</summary>
+    internal const int MoveAttempts = 10, MoveDelayMs = 50;
+
     /// <summary>À côté de la base.</summary>
     public static string PathFor(string dbPath) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dbPath))!, FileName);
 
@@ -45,6 +48,8 @@ public static class SettingsStore
     /// <summary>
     /// Écrit dans un fichier temporaire puis le met à la place : un lecteur, ou le disque après une coupure, voit l'ancien fichier ou le nouveau, jamais un fichier tronqué.
     /// Un seul écrivain, le tableau de bord. En cas d'échec, le temporaire est supprimé.
+    /// Le remplacement est refusé tant qu'un lecteur tient le fichier ouvert (l'agent sur <c>reload</c>) :
+    /// il est retenté quelques fois, sur une demi-seconde au plus, avant de lever l'erreur.
     /// </summary>
     public static void Save(string path, KeyStatsSettings settings)
     {
@@ -58,7 +63,7 @@ public static class SettingsStore
                 // Données sur le disque avant le renommage : après une coupure, l'ancien fichier ou le nouveau complet.
                 file.Flush(flushToDisk: true);
             }
-            File.Move(tmp, path, overwrite: true);
+            Replace(tmp, path);
         }
         catch
         {
@@ -67,6 +72,30 @@ public static class SettingsStore
             throw;
         }
     }
+
+    private static void Replace(string tmp, string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(tmp, path, overwrite: true);
+                return;
+            }
+            // Fichier ouvert sans partage en suppression : refus d'accès (MoveFileEx) ou violation de partage.
+            // Toute autre erreur (disque plein, temporaire absent) est levée tout de suite.
+            catch (Exception e) when (IsHeldOpen(e) && attempt < MoveAttempts)
+            {
+                Thread.Sleep(MoveDelayMs);
+            }
+        }
+    }
+
+    private const int ErrorSharingViolation = 32, ErrorLockViolation = 33;
+
+    private static bool IsHeldOpen(Exception e) =>
+        e is UnauthorizedAccessException
+        || (e is IOException && (e.HResult & 0xFFFF) is ErrorSharingViolation or ErrorLockViolation);
 
     private static SettingsLoad Invalid() => new(KeyStatsSettings.Default, SettingsStatus.Invalid);
 

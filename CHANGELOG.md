@@ -460,6 +460,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: `SettingsStore.Save` retries the replacement of
+  `settings.json` for up to half a second when the agent holds the file open,
+  instead of failing the save at once (#89).
 - `KeyStats.Core`: the key-by-key export takes the key under the session lock
   one day at a time, so locking the dashboard during a long export waits for
   the current day only; the file already started is then deleted and the
