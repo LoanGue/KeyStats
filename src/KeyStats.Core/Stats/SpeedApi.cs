@@ -9,7 +9,12 @@ namespace KeyStats.Core.Stats;
 /// <param name="TypingWpm">Mots par minute de temps actif, toutes les frappes de texte comptées, corrections comprises.</param>
 /// <param name="PeakWpm">Meilleure fenêtre de 30 s ; null pour une session plus courte.</param>
 /// <param name="Accuracy">1 − fautes / caractères tapés ; null hors des sessions de prose, seules analysées.</param>
-public sealed record SpeedSession(long StartMs, int AppId, double RealWpm, double TypingWpm, double? PeakWpm, double? Accuracy, long DurationMs);
+/// <param name="LocalHour">
+/// Heure locale du début (0 à 23) dans le fuseau en vigueur au moment de la frappe ; null pour une session écrite
+/// avant que le décalage soit noté, jusqu'au recalcul depuis le brut.
+/// </param>
+public sealed record SpeedSession(long StartMs, int AppId, double RealWpm, double TypingWpm, double? PeakWpm, double? Accuracy, long DurationMs,
+    int? LocalHour = null);
 
 /// <param name="Monday">Lundi de la semaine (aaaa-mm-jj).</param>
 /// <param name="Partial">Semaine en cours, pas encore finie.</param>
@@ -52,7 +57,7 @@ public static class SpeedApi
     {
         var (where, values) = filter.SessionWhere(filter.Range);
         using var cmd = db.Command(
-            "SELECT start_ms, app_id, real_cpm, gross_cpm, peak_cpm, kind, typed, typos, end_ms - start_ms FROM session WHERE "
+            "SELECT start_ms, app_id, real_cpm, gross_cpm, peak_cpm, kind, typed, typos, end_ms - start_ms, utc_offset_min FROM session WHERE "
             + where + $" ORDER BY start_ms DESC, id DESC LIMIT {MaxSessions + 1}", values);
         using var r = cmd.ExecuteReader();
         var list = new List<SpeedSession>();
@@ -61,9 +66,15 @@ public static class SpeedApi
             long typed = r.GetInt64(6);
             double? accuracy = r.GetInt32(5) == (int)SessionKind.Prose && typed > 0 ? 1 - (double)r.GetInt64(7) / typed : null;
             list.Add(new SpeedSession(r.GetInt64(0), r.GetInt32(1), r.GetDouble(2) / 5, r.GetDouble(3) / 5,
-                r.IsDBNull(4) ? null : r.GetDouble(4) / 5, accuracy, r.GetInt64(8)));
+                r.IsDBNull(4) ? null : r.GetDouble(4) / 5, accuracy, r.GetInt64(8), r.IsDBNull(9) ? null : LocalHour(r.GetInt64(0), r.GetInt32(9))));
         }
         return list;
+    }
+
+    internal static int LocalHour(long startMs, int offsetMin)
+    {
+        long minuteOfDay = (LocalDayClock.MinuteOf(startMs) + offsetMin) % 1440;
+        return (int)((minuteOfDay < 0 ? minuteOfDay + 1440 : minuteOfDay) / 60);
     }
 
     private static List<SpeedWeek> WeeksOf(KeyStatsDb db, StatsFilter filter)

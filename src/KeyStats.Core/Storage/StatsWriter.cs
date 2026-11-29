@@ -110,19 +110,20 @@ public sealed class StatsWriter
             """
             INSERT INTO session(day, start_ms, end_ms, app_id, title_id, device_id, kind, chars, typed, deleted, keys, text_keys,
                 repeats, active_ms, gross_cpm, net_cpm, real_cpm, peak_cpm, typos, collateral, corrections, unanalyzed, retyped,
-                reformulations, overlaps, kspc)
+                reformulations, overlaps, kspc, utc_offset_min)
             VALUES($day, $start, $end, $app, $title, $dev, $kind, $chars, $typed, $deleted, $keys, $tkeys, $rep, $active,
-                $gross, $net, $real, $peak, $typos, $coll, $corr, $unan, $retyped, $reform, $overlaps, $kspc)
+                $gross, $net, $real, $peak, $typos, $coll, $corr, $unan, $retyped, $reform, $overlaps, $kspc, $off)
             """,
             "$day", "$start", "$end", "$app", "$title", "$dev", "$kind", "$chars", "$typed", "$deleted", "$keys", "$tkeys", "$rep",
-            "$active", "$gross", "$net", "$real", "$peak", "$typos", "$coll", "$corr", "$unan", "$retyped", "$reform", "$overlaps", "$kspc");
+            "$active", "$gross", "$net", "$real", "$peak", "$typos", "$coll", "$corr", "$unan", "$retyped", "$reform", "$overlaps", "$kspc",
+            "$off");
         foreach (var r in s.Sessions)
         {
             Exec(cmd,
                 r.Day, r.StartMs, r.EndMs, r.AppId, r.TitleId == 0 ? null : r.TitleId, r.DeviceId, (int)r.Kind,
                 r.Chars, r.Typed, r.Deleted, r.Keys, r.TextKeys, r.Repeats, r.ActiveMs,
                 r.GrossCpm, r.NetCpm, r.RealCpm, r.PeakCpm, r.Typos, r.Collateral, r.Corrections, r.Unanalyzed, r.Retyped,
-                r.Reformulations, r.Overlaps, r.Kspc);
+                r.Reformulations, r.Overlaps, r.Kspc, r.UtcOffsetMin);
         }
     }
 

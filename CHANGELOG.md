@@ -470,6 +470,13 @@ All notable changes to this project are documented here. The format follows
   title-only change is kept until the title has held 2 s; a new window or a
   change of exclusion or elevation still goes through at once.
   `--probe` prints `titles_held`.
+- `KeyStats.Core`: each session stores the UTC offset of the time zone in
+  force when it started (schema version 3, `session.utc_offset_min`), and
+  `/api/speed` returns its `localHour`, the hour in the zone where it was
+  typed, which a later time-zone change no longer moves (#186). The speed page
+  still uses the browser's hour until it reads this field (#493). Sessions
+  written before stay without an offset (`localHour` null) until recomputed
+  from the raw data.
 - `KeyStats.Core`: `SettingsStore.Save` retries the replacement of
   `settings.json` for up to half a second when the agent holds the file open,
   instead of failing the save at once (#89).

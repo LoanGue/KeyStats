@@ -195,6 +195,29 @@ public sealed class StorageTests
     }
 
     [Fact]
+    public void Migration_3_garde_les_sessions_sans_decalage()
+    {
+        using var tmp = new TempDb();
+        string path = Path.Combine(Path.GetDirectoryName(tmp.DbPath)!, "v2.db");
+        using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = Schema.Migrations[0] + Schema.Migrations[1] + """
+                INSERT INTO session (day, start_ms, end_ms, app_id, device_id, kind, chars, typed, deleted, keys, text_keys, repeats,
+                    active_ms, gross_cpm, net_cpm, real_cpm, typos, collateral, corrections, unanalyzed, retyped, reformulations, overlaps, kspc)
+                VALUES (20261102, 1000, 61000, 1, 1, 1, 250, 260, 10, 270, 260, 0, 30000, 300, 250, 250, 5, 0, 5, 0, 0, 0, 0, 1);
+                PRAGMA user_version = 2;
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        using var db = KeyStatsDb.Open(path);
+        Assert.Equal(Schema.CurrentVersion, db.UserVersion);
+        Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM session WHERE start_ms = 1000 AND utc_offset_min IS NULL"));
+    }
+
+    [Fact]
     public void Histogrammes_fusionnes_et_non_ecrases()
     {
         using var tmp = new TempDb();

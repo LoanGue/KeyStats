@@ -46,6 +46,17 @@ public sealed class SpeedApiTests : IDisposable
     }
 
     [Fact]
+    public void Heure_locale_du_fuseau_de_la_frappe_null_pour_les_anciennes_lignes()
+    {
+        // Début à 00:00:02 UTC ; à UTC−5, la frappe a eu lieu à 19 h la veille.
+        _temp.Db.Exec("UPDATE session SET utc_offset_min = -300 WHERE start_ms = 2000");
+        var s = Read("period=week");
+        Assert.Equal([null, 19], s.Sessions.Select(x => x.LocalHour));
+        Assert.Equal(5, SpeedApi.LocalHour(30 * 60_000, 270));
+        Assert.Equal(23, SpeedApi.LocalHour(0, -1));
+    }
+
+    [Fact]
     public void Filtre_d_appli_sur_les_sessions_et_les_semaines()
     {
         var s = Read($"period=week&app={_code}");

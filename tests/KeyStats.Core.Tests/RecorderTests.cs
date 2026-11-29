@@ -47,6 +47,18 @@ public sealed class RecorderTests
     }
 
     [Fact]
+    public void Session_ecrite_avec_le_decalage_du_fuseau_de_la_frappe()
+    {
+        using var tmp = new TempDb();
+        var zone = TimeZoneInfo.CreateCustomTimeZone("Essai +5:30", TimeSpan.FromMinutes(330), "Essai", "Essai");
+        var rec = new Recorder(tmp.Db, null, new LocalDayClock(zone), Typist.Start);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        Assert.True(rec.Close(Feed(rec, Text, Typist.Start + 10)));
+
+        Assert.Equal(1, tmp.Count("SELECT COUNT(*) FROM session WHERE utc_offset_min = 330"));
+    }
+
+    [Fact]
     public void Brut_et_titre_chiffres_rattaches_a_la_fenetre()
     {
         using var tmp = new TempDb();

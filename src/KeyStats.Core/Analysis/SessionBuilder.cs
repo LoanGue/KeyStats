@@ -6,6 +6,8 @@ public sealed class SessionRecord
     /// <summary>Jour local du début (aaaammjj).</summary>
     public int Day { get; init; }
     public long StartMs { get; init; }
+    /// <summary>Décalage du fuseau en vigueur au début, en minutes : l'heure locale de la frappe, même après un changement de fuseau.</summary>
+    public int UtcOffsetMin { get; init; }
     /// <summary>Dernière touche de texte.</summary>
     public long EndMs { get; init; }
     public int AppId { get; init; }
@@ -264,6 +266,7 @@ public sealed class SessionBuilder : ICorrectionSink
         {
             Day = day,
             StartMs = _startMs,
+            UtcOffsetMin = _stats.UtcOffsetMinutes(_startMs),
             EndMs = LastTextMs,
             AppId = _appId,
             TitleId = _titleId,
