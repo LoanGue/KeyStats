@@ -23,11 +23,12 @@ internal sealed class ControlBridge : IDisposable
 
     private readonly nint _hwnd;
     private readonly string _pipeName;
-    private readonly string? _logPath;
     private readonly Lock _gate = new();
     private readonly Timer _retry;
+
+    // Sous _gate : Outage n'admet qu'un essai à la fois.
+    private readonly Outage _outage;
     private ControlServer? _server;
-    private int _failures;
     private bool _closed;
 
     /// <param name="logPath">Journal de diagnostic : code d'erreur au premier échec, nombre d'essais à l'ouverture.</param>
@@ -35,7 +36,7 @@ internal sealed class ControlBridge : IDisposable
     {
         _hwnd = hwnd;
         _pipeName = pipeName;
-        _logPath = logPath;
+        _outage = new Outage(logPath, "pipe-unavailable", "pipe-open");
         lock (_gate)
         {
             Open();
@@ -94,15 +95,13 @@ internal sealed class ControlBridge : IDisposable
             server = new ControlServer(_pipeName, Forward, PipeApi.Create);
             server.Start();
             _server = server;
-            if (_failures > 0) DiagnosticLog.Append(_logPath, "pipe-open", _failures.ToString(CultureInfo.InvariantCulture));
-            _failures = 0;
+            _outage.Succeeded();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             server?.Dispose();
             // Une seule ligne par panne : un essai toutes les 30 s ne doit pas remplir le journal.
-            if (_failures++ == 0)
-                DiagnosticLog.Append(_logPath, "pipe-unavailable", "0x" + e.HResult.ToString("X8", CultureInfo.InvariantCulture));
+            _outage.Failed("0x" + e.HResult.ToString("X8", CultureInfo.InvariantCulture));
         }
     }
 
