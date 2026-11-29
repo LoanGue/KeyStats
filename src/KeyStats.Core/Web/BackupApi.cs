@@ -75,18 +75,19 @@ public static class BackupApi
         string mirror = BackupMirror.PathFor(dbPath, full);
         if (BackupMirror.IsSource(dbPath, mirror)) return "invalid";
         if (!BackupMirror.IsMirrorOf(dbPath, mirror)) return "foreign";
-        var load = SettingsStore.Load(settingsPath);
-        if (load.Status == SettingsStatus.Invalid) return "unreadable";
-        load.Settings.BackupFolder = full;
         try
         {
-            SettingsStore.Save(settingsPath, load.Settings);
+            var load = SettingsStore.Update(settingsPath, s =>
+            {
+                s.BackupFolder = full;
+                return true;
+            });
+            return load.Status == SettingsStatus.Invalid ? "unreadable" : "saved";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return "failed";
         }
-        return "saved";
     }
 
     /// <summary>

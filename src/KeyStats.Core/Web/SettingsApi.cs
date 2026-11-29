@@ -113,18 +113,35 @@ public static class SettingsApi
     /// <summary>
     /// Applique <paramref name="patch"/> au fichier tel qu'il est sur le disque, puis le réécrit depuis le
     /// modèle : les clés connues gardent leur valeur, les clés inconnues et les commentaires disparaissent.
-    /// <c>Restart</c> : les seuils ont changé, l'agent ne les lit qu'au démarrage.
+    /// <c>Restart</c> : les seuils ont changé, l'agent ne les lit qu'au démarrage. Lecture et écriture se font
+    /// sous le verrou de <see cref="SettingsStore.Update"/> : un choix fait entre-temps dans le menu de l'agent est gardé.
     /// </summary>
     public static (string Outcome, bool Restart, SettingsView View) Save(string settingsPath, SettingsPatch patch)
     {
         ArgumentNullException.ThrowIfNull(patch);
-        var load = SettingsStore.Load(settingsPath);
+        bool valid = true, restart = false;
+        SettingsLoad load;
+        try
+        {
+            load = SettingsStore.Update(settingsPath, s => valid = Apply(s, patch, out restart));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (SettingsOutcome.Failed, false, View(SettingsStore.Load(settingsPath)));
+        }
         if (load.Status == SettingsStatus.Invalid) return (SettingsOutcome.Unreadable, false, View(load));
+        if (!valid) return (SettingsOutcome.Invalid, false, View(SettingsStore.Load(settingsPath)));
+        return (SettingsOutcome.Saved, restart, View(load));
+    }
+
+    /// <returns>Faux si un nom d'application est refusé ou si une valeur sort des bornes : rien n'est alors écrit.</returns>
+    private static bool Apply(KeyStatsSettings s, SettingsPatch patch, out bool restart)
+    {
         IReadOnlyList<string>? apps = null;
-        if (patch.ExcludedApps is not null && (apps = CleanApps(patch.ExcludedApps)) is null) return (SettingsOutcome.Invalid, false, View(load));
-        var s = load.Settings;
+        restart = false;
+        if (patch.ExcludedApps is not null && (apps = CleanApps(patch.ExcludedApps)) is null) return false;
         var a = s.Analysis;
-        bool restart = (patch.ActiveGapMs is { } active && active != a.ActiveGapMs)
+        restart = (patch.ActiveGapMs is { } active && active != a.ActiveGapMs)
             | (patch.SessionGapMs is { } session && session != a.SessionGapMs);
         a.ActiveGapMs = patch.ActiveGapMs ?? a.ActiveGapMs;
         a.SessionGapMs = patch.SessionGapMs ?? a.SessionGapMs;
@@ -135,16 +152,7 @@ public static class SettingsApi
             s.LiveCounter.Opacity = live.Opacity ?? s.LiveCounter.Opacity;
         }
         if (apps is not null) s.ExcludedApps = apps;
-        if (!SettingsStore.IsValid(s)) return (SettingsOutcome.Invalid, false, View(SettingsStore.Load(settingsPath)));
-        try
-        {
-            SettingsStore.Save(settingsPath, s);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return (SettingsOutcome.Failed, false, View(SettingsStore.Load(settingsPath)));
-        }
-        return (SettingsOutcome.Saved, restart, View(new SettingsLoad(s, SettingsStatus.Loaded)));
+        return SettingsStore.IsValid(s);
     }
 
     /// <summary>
