@@ -1,4 +1,4 @@
-/* Carte Export CSV de la page Réglages : période, dates d'une période personnalisée, fichiers. */
+/* Carte Export CSV de la page Réglages : période, dates d'une période personnalisée, fichiers, avertissement du détail. */
 
 .settings-select,
 .settings-date {
@@ -50,4 +50,23 @@
   height: 16px;
   margin: 0;
   accent-color: var(--primary);
+}
+.settings-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.settings-warning[hidden] {
+  display: none;
+}
+.settings-warning p {
+  margin: 0;
+  line-height: 1.45;
+}
+.settings-warning .settings-check {
+  font-weight: 600;
 }
