@@ -105,7 +105,7 @@ Sans `--db`, l'agent écrit dans `%LOCALAPPDATA%\KeyStats\keystats.db`. `--probe
 
 ### Commandes de l'agent
 
-Un seul agent tourne par base et par session Windows : un second lancement s'arrête aussitôt. L'agent écoute un tube nommé `\\.\pipe\KeyStats.Agent.<session>.<clé>`, réservé à l'utilisateur courant, où la clé dérive du chemin de la base. Chaque connexion porte une commande en ASCII suivie d'un saut de ligne, et reçoit une ligne en réponse (`ok`, `unknown` ou `failed`) :
+Un seul agent tourne par base et par session Windows : un second lancement s'arrête aussitôt. L'agent écoute un tube nommé `\\.\pipe\KeyStats.Agent.<session>.<clé>`, réservé à l'utilisateur courant et fermé aux connexions venues du réseau, où la clé dérive du chemin de la base. Chaque connexion porte une commande en ASCII suivie d'un saut de ligne, et reçoit une ligne en réponse (`ok`, `unknown` ou `failed`) :
 
 | Commande | Effet |
 | --- | --- |

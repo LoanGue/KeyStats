@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- `KeyStats.Agent`: the control pipe is created with `CreateNamedPipeW` and
+  `PIPE_REJECT_REMOTE_CLIENTS`, which `NamedPipeServerStream` cannot set, so
+  a client connecting over the network is refused even with the current
+  user's credentials (#67). The ACL and owner match `CurrentUserOnly`, and
+  `ControlServer` gains a constructor taking the pipe factory.
+
 - `KeyStats.Core`, `KeyStats.Dashboard`: the Export CSV card offers
   "Détail touche par touche", the one clear-text export of what was typed
   (#369). It needs the dashboard unlocked and a warning the user accepts;
