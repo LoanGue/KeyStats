@@ -161,8 +161,10 @@ public sealed class Recorder
     /// </summary>
     public bool RecordStart(long nowMs)
     {
-        if (AgentPulse.Read(_db) is { } last)
-            foreach (var pause in last.Recovered(nowMs)) _pauses.Add(pause);
+        AgentPulse? last = null;
+        // Base illisible : rien n'est rattrapé, l'agent démarre quand même.
+        try { last = AgentPulse.Read(_db); } catch (SqliteException) { }
+        foreach (var pause in last?.Recovered(nowMs) ?? []) _pauses.Add(pause);
         _pulsing = true;
         return Flush(nowMs);
     }

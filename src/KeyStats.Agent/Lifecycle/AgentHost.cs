@@ -56,7 +56,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _storage = AgentStorage.Open(dbPath);
         _live = new LiveMeter(settings.Analysis);
         var recorder = new Recorder(_storage.Db, _storage.Archive, new LocalDayClock(_zone), _capture.Clock.PeekMs(), settings.Analysis, _live);
-        // Le temps où l'agent était arrêté devient une pause Stopped ; une base refusée réessaie au lot suivant.
+        // Le temps où l'agent était arrêté devient une pause Stopped ; une écriture refusée repart au lot suivant.
         recorder.RecordStart(_capture.Clock.PeekMs());
         _overlay = new LiveOverlay(_live, Now, settings.LiveCounter);
         _live.Shown = _overlay.PostShown;

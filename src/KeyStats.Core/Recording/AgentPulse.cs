@@ -13,7 +13,7 @@ public readonly record struct PendingPause(long StartMs, long EndMs, PauseReason
 /// </summary>
 public readonly record struct AgentPulse(long AliveMs, long PauseStartMs = 0, PauseReason PauseReason = 0)
 {
-    public const string MetaKey = "agent_pulse";
+    public const string MetaKey = MetaKeys.AgentPulse;
 
     /// <summary>
     /// Au-delà, l'agent est tenu pour arrêté : il réécrit son pouls toutes les
