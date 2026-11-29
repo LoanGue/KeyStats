@@ -78,6 +78,7 @@ Quand une vraie frappe commence (au moins 12 caractères et 2 espaces en 6 secon
 | Réglages | `%LOCALAPPDATA%\KeyStats\settings.json` (voir [docs/settings.md](docs/settings.md)) |
 | Sauvegarde | `%LOCALAPPDATA%\KeyStats\backup\keystats.db`, ou le dossier choisi dans Réglages |
 | Profil WebView2 | `%LOCALAPPDATA%\KeyStats\webview\` |
+| Journal de diagnostic de l'agent | `%LOCALAPPDATA%\KeyStats\agent.log` : heure UTC, événement et code d'erreur ou nom de type, jamais de texte tapé ni de titre ; limité à 64 Kio |
 
 La sauvegarde est une copie miroir de la base, mise à jour une fois par nuit à partir de 3 h, ou à la première occasion si la machine était éteinte. Le texte et les titres y restent chiffrés comme dans la base. Un dossier sur un autre disque ou synchronisé protège contre la perte du disque principal.
 
