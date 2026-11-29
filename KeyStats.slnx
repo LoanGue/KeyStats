@@ -7,6 +7,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/KeyStats.Agent.Tests/KeyStats.Agent.Tests.csproj" />
     <Project Path="tests/KeyStats.Core.Tests/KeyStats.Core.Tests.csproj" />
+    <Project Path="tests/KeyStats.Dashboard.Tests/KeyStats.Dashboard.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/KeyStats.Tools/KeyStats.Tools.csproj" />
