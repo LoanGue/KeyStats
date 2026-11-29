@@ -33,7 +33,7 @@ internal static class Probe
             injected_dropped={c.Injected} ignored={c.Ignored} read_errors={c.ReadErrors} callback_errors={c.CallbackErrors}
             written={c.Written} lost={c.Lost} ring_dropped={ring.Dropped} devices={c.Devices}
             focus_events={f.Foreground} name_events={f.NameChanges} focus_changes={f.Changes} excluded={f.Excluded} elevated={f.Elevated}
-            markers_dropped={f.MarkersDropped} unreadable={f.Unreadable} hook_errors={f.HookErrors} focus_callback_errors={f.CallbackErrors}
+            markers_dropped={f.MarkersDropped} unreadable={f.Unreadable} hook_errors={f.HookErrors} focus_callback_errors={f.CallbackErrors} titles_held={f.TitlesHeld}
             {extra}
             private_mb={process.PrivateMemorySize64 / 1048576.0:F1} cpu_ms={(process.TotalProcessorTime - cpu).TotalMilliseconds:F0}
             """);

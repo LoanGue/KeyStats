@@ -9,7 +9,7 @@ namespace KeyStats.Agent.Capture;
 /// <summary>Compteurs du suivi de fenêtre, sans nom ni titre.</summary>
 internal struct FocusCounters
 {
-    public long Foreground, NameChanges, Changes, Excluded, Elevated, MarkersDropped, Unreadable, HookErrors, CallbackErrors;
+    public long Foreground, NameChanges, Changes, Excluded, Elevated, MarkersDropped, Unreadable, HookErrors, CallbackErrors, TitlesHeld;
 }
 
 /// <summary>
@@ -23,9 +23,12 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     private const int TitleMax = 512, PathMax = 1024, ERROR_ACCESS_DENIED = 5;
     private const uint HostedRetryMs = 250;
     private const int HostedRetries = 40; // 10 s : au-delà, le cadre reste jugé exclu
+    private const uint TitleCheckMs = 500;
     private static ForegroundWatcher? s_current;
 
     private readonly FocusTracker _tracker = new(exclusions);
+    private readonly TitleDebounce _titles = new();
+    private nuint _titleTimer;
     private FocusCounters _counters;
     private nint _foregroundHook, _nameHook, _window;
     private uint _pid = uint.MaxValue; // aucun processus lu
@@ -37,11 +40,13 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
 
     public FocusCounters Counters => _counters;
 
+    /// <summary>Un titre retenu attend sa minuterie.</summary>
+    internal bool TitleTimerRunning => _titleTimer != 0;
+
     /// <summary>Sur le thread de capture. Lit tout de suite la fenêtre active.</summary>
     public void Start()
     {
-        if (Interlocked.CompareExchange(ref s_current, this, null) is not null)
-            throw new InvalidOperationException("Un suivi de fenêtre tourne déjà.");
+        Attach();
         _foregroundHook = WinEvents.SetWinEventHook(WinEvents.EVENT_SYSTEM_FOREGROUND, WinEvents.EVENT_SYSTEM_FOREGROUND, 0,
             &OnEvent, 0, 0, WinEvents.WINEVENT_OUTOFCONTEXT | WinEvents.WINEVENT_SKIPOWNPROCESS);
         if (_foregroundHook == 0) _counters.HookErrors++;
@@ -53,6 +58,13 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         {
             _counters.CallbackErrors++;
         }
+    }
+
+    /// <summary>Rend ce suivi joignable par les rappels Win32, qui sont statiques.</summary>
+    internal void Attach()
+    {
+        if (Interlocked.CompareExchange(ref s_current, this, null) is not null)
+            throw new InvalidOperationException("Un suivi de fenêtre tourne déjà.");
     }
 
     /// <summary>
@@ -80,6 +92,7 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     public void Dispose()
     {
         StopHostedRetry();
+        StopTitleTimer();
         Unhook(ref _nameHook);
         Unhook(ref _foregroundHook);
         s_current = null;
@@ -121,8 +134,25 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         else StopHostedRetry();
         string title = _excluded ? "" : ReadTitle(hwnd);
         uint owner = _hostedPid != 0 ? _hostedPid : pid;
-        var change = _tracker.Observe(new ForegroundWindow(clock.NowMs(), hwnd, (int)owner, _exe, title, _elevated));
-        if (change is null) return;
+        long now = clock.NowMs();
+        if (_tracker.Observe(new ForegroundWindow(now, hwnd, (int)owner, _exe, title, _elevated)) is { } change) Route(change, now);
+    }
+
+    /// <summary>Publie le changement, ou le retient et arme la minuterie s'il ne touche que le titre.</summary>
+    internal void Route(FocusChange change, long now)
+    {
+        if (_titles.Offer(change, now) is not { } ready)
+        {
+            _counters.TitlesHeld++;
+            StartTitleTimer();
+            return;
+        }
+        StopTitleTimer();
+        Publish(ready);
+    }
+
+    private void Publish(FocusChange change)
+    {
         _counters.Changes++;
         if (change.Flags.HasFlag(FocusState.Excluded)) _counters.Excluded++;
         if (change.Flags.HasFlag(FocusState.Elevated)) _counters.Elevated++;
@@ -165,6 +195,40 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         ReadProcess(hosted);
         _excluded = _tracker.IsExcluded(_exe);
         if (!_excluded && _nameHook == 0) HookNames();
+    }
+
+    /// <summary>Titre retenu : relu par minuterie du thread de capture jusqu'à ce qu'il ait tenu.</summary>
+    private void StartTitleTimer()
+    {
+        if (_titleTimer != 0) return;
+        _titleTimer = Timers.SetTimer(0, 0, TitleCheckMs, (nint)(delegate* unmanaged<nint, uint, nuint, uint, void>)&OnTitleCheck);
+        if (_titleTimer == 0) _counters.HookErrors++;
+    }
+
+    private void StopTitleTimer()
+    {
+        if (_titleTimer != 0) _ = Timers.KillTimer(0, _titleTimer);
+        _titleTimer = 0;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void OnTitleCheck(nint hwnd, uint msg, nuint id, uint time)
+    {
+        if (s_current is not { } w) return;
+        try
+        {
+            w.CheckTitle();
+        }
+        catch (Exception)
+        {
+            w._counters.CallbackErrors++;
+        }
+    }
+
+    private void CheckTitle()
+    {
+        if (_titles.Due(clock.NowMs()) is { } stable) Publish(stable);
+        if (!_titles.Holding) StopTitleTimer();
     }
 
     /// <summary>Minuterie du thread de capture, sans fenêtre : livrée par sa boucle de messages.</summary>
