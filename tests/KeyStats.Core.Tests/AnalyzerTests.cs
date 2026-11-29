@@ -95,6 +95,18 @@ public sealed class AnalyzerTests
     }
 
     [Fact]
+    public void Latence_de_bigramme_au_dela_de_32767_ms_n_est_pas_tronquee()
+    {
+        // 70 s tronqués en short donneraient 4,5 s, une latence plausible mais fausse.
+        var settings = new AnalysisSettings { ActiveGapMs = 100_000, SessionGapMs = 120_000, BigramMaxLatencyMs = 100_000 };
+        var stats = new Typist().Type("le chat dort sur le ca").Wait(70_000).Type("napé du salon depuis ce matin").Analyze(settings);
+
+        var an = stats.Bigrams[(Day(Typist.Start), 'a', 'n')];
+        Assert.Equal(1, an.N);
+        Assert.Null(an.Latency);
+    }
+
+    [Fact]
     public void Retour_arriere_maintenu_est_compte()
     {
         var stats = new Typist().Type("le chat dort sur le canapé xxxxxxx").HoldKey(KeyCode.Backspace, repeats: 6)

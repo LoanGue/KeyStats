@@ -159,7 +159,7 @@ public sealed class SessionBuilder : ICorrectionSink
 
         char prev = isolated ? '\0' : _prev;
         long latency = ms - _prevMs;
-        short lat = prev != '\0' && latency >= 0 && latency <= _s.BigramMaxLatencyMs ? (short)latency : (short)-1;
+        short lat = prev != '\0' && latency >= 0 && latency <= Math.Min(_s.BigramMaxLatencyMs, short.MaxValue) ? (short)latency : (short)-1;
         short gap = prev != '\0' && latency >= 0 && latency <= Math.Min(_s.ActiveGapMs, short.MaxValue) ? (short)latency : (short)-1;
         _chars.Add(new CharObservation(c, prev, lat, gap));
         _prev = isolated ? '\0' : c;

@@ -425,6 +425,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: a bigram latency setting above 32767 ms no longer lets a
+  longer latency wrap around into a short, plausible one (#423).
 - `KeyStats.Core`: the live counter's end-of-burst summary shows the gross
   speed with the accuracy, and the net speed below it. Deleting text typed
   before the burst (held Backspace, Ctrl+Backspace) no longer lowers the net
