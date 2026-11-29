@@ -8,6 +8,9 @@ const texts = {
   failed: "Windows Hello n'a pas pu être activé.",
   failedHow:
     " La confirmation a été refusée ou la fenêtre fermée. Vous pouvez réessayer, ou continuer avec la seule phrase de secours et l'activer plus tard dans Réglages › Chiffrement.",
+  unavailable: "Windows Hello n'est pas configuré sur ce PC.",
+  unavailableHow:
+    " Ajoutez un code PIN, une empreinte ou la reconnaissance faciale dans Paramètres › Comptes › Options de connexion, puis réessayez. Vous pouvez aussi continuer avec la seule phrase de secours et l'activer plus tard dans Réglages › Chiffrement.",
 };
 
 /** Zone d'attente : l'invite est dessinée par Windows, la page n'en montre qu'une évocation. */
@@ -91,8 +94,11 @@ export function helloStep(back, submit) {
   const foot = el("div", "setup-foot");
   foot.append(retour, right);
 
-  /** choice : avant l'envoi ; prompt : invite de Windows ouverte ; failed : Hello refusé. */
-  function show(state, text) {
+  /** Message d'échec : le titre en gras, puis la marche à suivre. */
+  const message = (title, how) => [el("strong", null, title), how];
+
+  /** choice : avant l'envoi ; prompt : invite de Windows ouverte ; failed : échec, décrit par words. */
+  function show(state, words = []) {
     const busy = state === "prompt";
     box.disabled = busy;
     retour.disabled = busy;
@@ -100,10 +106,9 @@ export function helloStep(back, submit) {
     wait.hidden = !busy;
     alert.hidden = state !== "failed";
     if (state === "failed") {
-      const words = el("span");
-      if (text) words.append(text);
-      else words.append(el("strong", null, texts.failed), texts.failedHow);
-      alert.replaceChildren(icon("error"), words);
+      const line = el("span");
+      line.append(...words);
+      alert.replaceChildren(icon("error"), line);
     }
     right.replaceChildren(
       ...(busy
@@ -128,7 +133,12 @@ export function helloStep(back, submit) {
     },
     /** Hello refusé (text absent) ou envoi impossible (text). Le focus va au bouton principal. */
     failed(text) {
-      show("failed", text);
+      show("failed", text ? [text] : message(texts.failed, texts.failedHow));
+      retry.focus();
+    },
+    /** Hello pas configuré sur la machine : aucune invite ne s'est ouverte, le message dit quoi configurer. */
+    unavailable() {
+      show("failed", message(texts.unavailable, texts.unavailableHow));
       retry.focus();
     },
     reset: () => show("choice"),

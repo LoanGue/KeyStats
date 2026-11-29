@@ -19,8 +19,9 @@ public sealed class KeySetupTests : IDisposable
         public List<(string Id, byte[] Challenge)> Created { get; } = [];
         public List<string> Deleted { get; } = [];
         public Action? DuringPrompt { get; set; }
+        public bool Available { get; set; } = true;
 
-        public Task<bool> IsAvailableAsync() => Task.FromResult(true);
+        public Task<bool> IsAvailableAsync() => Task.FromResult(Available);
 
         public Task<byte[]?> CreateAndSignAsync(string credentialId, byte[] challenge)
         {
@@ -156,6 +157,27 @@ public sealed class KeySetupTests : IDisposable
         Assert.Equal([hello.Created[0].Id], hello.Deleted);
         Assert.DoesNotContain(_temp.Db.GetKeyStore(), e => e.Kind == KeyStoreKind.WindowsHello);
         Assert.False(session.IsUnlocked);
+    }
+
+    [Fact]
+    public async Task Route_hello_indisponible_repond_unavailable_sans_invite()
+    {
+        using var session = new KeySession();
+        var router = new WebRouter(Path.GetTempPath());
+        var hello = new FakeHello(Signature) { Available = false };
+        int restarts = 0;
+        SetupApi.Register(router, _temp.Db, session, hello, () => Task.FromResult(++restarts > 0), () => 7, Iterations);
+        var response = await Post(router, WebRouter.Origin + SetupApi.Path, """{"passphrase":"cheval agrafe batterie","hello":true}""");
+
+        Assert.Equal("""{"outcome":"unavailable","agentRestarted":false}""", Body(response));
+        Assert.Empty(hello.Created);
+        Assert.False(KeySetup.IsSetUp(_temp.Db));
+        Assert.False(session.IsUnlocked);
+        Assert.Equal(0, restarts);
+
+        // Sans Hello, l'indisponibilité ne compte pas.
+        Assert.Equal("""{"outcome":"done","agentRestarted":true}""",
+            Body(await Post(router, WebRouter.Origin + SetupApi.Path, """{"passphrase":"cheval agrafe batterie"}""")));
     }
 
     [Fact]

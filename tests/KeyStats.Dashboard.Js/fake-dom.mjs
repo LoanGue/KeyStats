@@ -23,7 +23,14 @@ class FakeNode {
 
   append(...nodes) {
     for (const node of nodes) {
-      if (typeof node !== "object") continue;
+      if (typeof node !== "object") {
+        // Texte : un nœud #text, pour que le texte composé reste lisible.
+        const text = new FakeNode("#text");
+        text.textContent = String(node);
+        text.parent = this;
+        this.children.push(text);
+        continue;
+      }
       node.parent = this;
       this.children.push(node);
     }
@@ -104,6 +111,7 @@ const fakeDocument = {
   body: null,
   activeElement: null,
   createElement: (tag) => new FakeNode(tag),
+  createElementNS: (_ns, tag) => new FakeNode(tag),
 };
 fakeDocument.body = new FakeNode("body");
 

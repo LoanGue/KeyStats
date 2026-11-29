@@ -8,7 +8,10 @@ namespace KeyStats.Core.Web;
 /// <param name="Hello">Activer aussi Windows Hello.</param>
 public sealed record SetupRequest(string? Passphrase, bool Hello);
 
-/// <param name="Outcome"><c>done</c>, <c>already</c> (déjà configuré), <c>phrase</c> (trop courte) ou <c>hello</c> (refusé).</param>
+/// <param name="Outcome">
+/// <c>done</c>, <c>already</c> (déjà configuré), <c>phrase</c> (trop courte), <c>hello</c> (refusé) ou <c>unavailable</c>
+/// (Windows Hello pas configuré sur la machine : aucune invite ouverte, rien d'écrit).
+/// </param>
 /// <param name="AgentRestarted">Un agent tourne avec la nouvelle clé publique.</param>
 public sealed record SetupResult(string Outcome, bool AgentRestarted);
 
@@ -35,6 +38,8 @@ public static class SetupApi
             if (Parse(body) is not { Passphrase: { } phrase } request) return WebResponse.BadRequest();
             if (KeySetup.IsSetUp(db)) return Result("already");
             if (!KeySetup.IsAcceptable(phrase)) return Result("phrase");
+            // Hello absent de la machine : l'invite échouerait sans rien dire de ce qu'il faut configurer.
+            if (request.Hello && !await enroller.IsAvailableAsync().ConfigureAwait(true)) return Result("unavailable");
             string? created = null;
             MasterKey? key = null;
             try

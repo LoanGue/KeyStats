@@ -7,7 +7,7 @@ import { afterEach, test } from "node:test";
 import { installDocument } from "./fake-dom.mjs";
 
 const doc = installDocument();
-const { keyCard } =
+const { helloMessage, keyCard } =
   await import("../../src/KeyStats.Dashboard/wwwroot/js/settings-key.js");
 
 const key = (hello) => ({
@@ -52,9 +52,7 @@ function mount(hello) {
   const section = keyCard(ctx);
   doc.body.append(section);
   // La ligne d'état de la carte, hors du formulaire.
-  const status = section.children.find(
-    (n) => n.attributes.role === "status",
-  );
+  const status = section.children.find((n) => n.attributes.role === "status");
   return { ctx, section, status };
 }
 
@@ -125,4 +123,19 @@ test("Windows Hello activated on a card still shown stays in the card", async ()
   assert.deepEqual(ctx.notices, []);
   assert.equal(status.textContent, "Windows Hello est activé.");
   assert.equal(doc.activeElement, status);
+});
+
+test("Hello missing on the machine gets its own message, other failures the refusal", () => {
+  const [unavailable, bad] = helloMessage("unavailable");
+  assert.equal(bad, true);
+  assert.match(unavailable, /^Windows Hello n'est pas configuré sur ce PC\./);
+  assert.match(
+    helloMessage("refused")[0],
+    /^Windows Hello n'a pas pu être activé\./,
+  );
+  assert.match(
+    helloMessage("hello")[0],
+    /^Windows Hello n'a pas pu être activé\./,
+  );
+  assert.deepEqual(helloMessage("done"), ["Windows Hello est activé.", false]);
 });

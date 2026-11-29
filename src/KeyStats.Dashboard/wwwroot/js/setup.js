@@ -83,6 +83,7 @@ export function openSetup(onDone) {
       return hello3.failed(failure(error));
     }
     if (result.outcome === "hello") return hello3.failed();
+    if (result.outcome === "unavailable") return hello3.unavailable();
     if (result.outcome === "phrase") {
       hello3.reset();
       show(2, phrase);

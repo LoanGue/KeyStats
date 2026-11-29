@@ -510,6 +510,11 @@ All notable changes to this project are documented here. The format follows
   browser's hour until a recompute from the raw data. Recorder tests prove
   that two sessions around a zone change or a daylight saving change keep
   their own `utc_offset_min` (#495).
+- `KeyStats.Core`, `KeyStats.Dashboard`: the first-run wizard no longer opens
+  a Windows Hello prompt on a machine where Hello is not set up.
+  `POST /api/setup` answers `unavailable` without writing anything, and the
+  Windows Hello step says to add a PIN, a fingerprint or face recognition in
+  the Windows sign-in options, or to go on with the passphrase alone (#519).
 - `KeyStats.Core`, `KeyStats.Agent`: `settings.json` has two writers, the
   dashboard and the tray menu's « Compteur en direct » (#508). Each now reads,
   changes and writes the file under `settings.json.lock`
