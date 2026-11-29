@@ -95,6 +95,22 @@ public sealed class TyposApiTests : IDisposable
     }
 
     [Fact]
+    public void Paires_voisines_gardees_quand_les_non_voisines_remplissent_le_classement()
+    {
+        // Plus de paires non voisines que le classement n'en tient, toutes plus fréquentes que z au lieu de e.
+        var far = "aqzs".SelectMany(wanted => "uiopjklmnhy,;:!".Select(typed => (typed, wanted)))
+            .Where(p => !TypoDayTables.AreNeighbors(p.typed, p.wanted)).Take(TyposApi.MaxPairs + 1).ToList();
+        Assert.Equal(TyposApi.MaxPairs + 1, far.Count);
+        foreach (var (typed, wanted) in far) AddPair(20261126, typed, wanted, ErrorType.Substitution, 20);
+
+        var pairs = Read("period=week").Pairs;
+
+        Assert.Equal(TyposApi.MaxPairs, pairs.Count(p => !p.Neighbors));
+        Assert.Equal(new TyposPair("z", "e", true, 9), Assert.Single(pairs, p => p.Neighbors));
+        Assert.Equal(pairs.OrderByDescending(p => p.Count), pairs);
+    }
+
+    [Fact]
     public void Caracteres_accentues_fautes_sur_leurs_occurrences_en_prose()
     {
         var accents = Read("period=week").Accents;

@@ -10,17 +10,25 @@ internal static class TypoDayTables
 {
     private const string InRange = "day >= $from AND day <= $to";
 
+    /// <summary>
+    /// Les <see cref="TyposApi.MaxPairs"/> substitutions les plus fréquentes de chaque genre, voisines et non voisines,
+    /// mêlées par fréquence décroissante : un genre qui domine ne vide pas le filtre de l'autre.
+    /// </summary>
     public static List<TyposPair> Pairs(KeyStatsDb db, DayRange range)
     {
+        // Le voisinage se calcule ici, pas en SQL : la lecture parcourt les paires jusqu'à remplir les deux genres.
         using var cmd = db.Command(
             $"SELECT typed, wanted, TOTAL(n) AS c FROM day_error_pair WHERE {InRange} AND type = {(int)ErrorType.Substitution} "
-            + $"GROUP BY typed, wanted ORDER BY c DESC, typed, wanted LIMIT {TyposApi.MaxPairs}", range.FromDay, range.ToDay);
+            + "GROUP BY typed, wanted ORDER BY c DESC, typed, wanted", range.FromDay, range.ToDay);
         using var r = cmd.ExecuteReader();
         var list = new List<TyposPair>();
-        while (r.Read())
+        int near = 0, far = 0;
+        while ((near < TyposApi.MaxPairs || far < TyposApi.MaxPairs) && r.Read())
         {
             char typed = (char)r.GetInt32(0), wanted = (char)r.GetInt32(1);
-            list.Add(new TyposPair(typed.ToString(), wanted.ToString(), AreNeighbors(typed, wanted), (long)r.GetDouble(2)));
+            bool neighbors = AreNeighbors(typed, wanted);
+            if ((neighbors ? near++ : far++) >= TyposApi.MaxPairs) continue;
+            list.Add(new TyposPair(typed.ToString(), wanted.ToString(), neighbors, (long)r.GetDouble(2)));
         }
         return list;
     }

@@ -450,6 +450,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: `/api/typos` returns the 50 most frequent substitutions of
+  each kind, neighbouring keys and the others, ordered by count, so the
+  Voisines and Non voisines filters of the Fautes page no longer run short when
+  one kind fills the overall top 50 (#193).
 - `KeyStats.Dashboard`: the cells of the "Touches enfoncées ensemble" matrix
   can be reached from the keyboard (#327). Tab enters the matrix on one cell,
   the arrow keys, Home and End move between cells, and the line under the
