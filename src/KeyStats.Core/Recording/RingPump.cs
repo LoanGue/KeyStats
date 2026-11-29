@@ -16,8 +16,9 @@ public readonly record struct PumpCounters(long Events, long Errors, long Unknow
 /// donne un enregistrement neuf, qui reprend la fenêtre et la pause en cours.
 /// </summary>
 /// <param name="reopen">Ferme la base en faute, la rouvre et y crée un enregistrement ; nul pour ne jamais rouvrir.</param>
+/// <param name="devices">Remplace le numéro d'appareil de la capture par la ligne <c>device</c> ; nul pour le garder tel quel.</param>
 public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder recorder, RecorderCommands? commands = null,
-    Func<long, Recorder>? reopen = null)
+    Func<long, Recorder>? reopen = null, DeviceRegistry? devices = null)
 {
     public const int BatchSize = 256;
     /// <summary>Après une réouverture ratée, la suivante attend au moins ce délai.</summary>
@@ -152,7 +153,7 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
         try
         {
             if (e.Kind != EventKind.Focus)
-                recorder.OnEvent(e);
+                recorder.OnEvent(devices is null || e.Device == 0 ? e : devices.Persist(e));
             else if (focus.Take(e) is { } change)
             {
                 _lastFocus = change;
