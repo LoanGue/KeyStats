@@ -14,7 +14,7 @@ public readonly record struct PumpCounters(long Events, long Errors, long Unknow
 /// Base en faute (<see cref="Recorder.IsFaulted"/>) : <paramref name="reopen"/> rouvre la base et
 /// donne un enregistrement neuf, qui reprend la fenêtre et la pause en cours.
 /// </summary>
-/// <param name="reopen">Ferme la base en faute et en ouvre une neuve ; nul pour ne jamais rouvrir.</param>
+/// <param name="reopen">Ferme la base en faute, la rouvre et y crée un enregistrement ; nul pour ne jamais rouvrir.</param>
 public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder recorder, RecorderCommands? commands = null,
     Func<long, Recorder>? reopen = null)
 {
@@ -83,7 +83,8 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
         }
         catch (Exception)
         {
-            // Base encore introuvable ou verrouillée : réessai au plus tôt dans ReopenIntervalMs.
+            // Base encore introuvable ou verrouillée, ou autre erreur : comptée comme pour un événement
+            // fautif, sans faire tomber le thread d'analyse. Réessai au plus tôt dans ReopenIntervalMs.
             Volatile.Write(ref _errors, _errors + 1);
             return;
         }
