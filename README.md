@@ -92,6 +92,7 @@ dotnet build KeyStats.slnx -warnaserror
 dotnet format KeyStats.slnx --verify-no-changes
 dotnet test --project tests/KeyStats.Core.Tests
 dotnet test --project tests/KeyStats.Agent.Tests
+dotnet test --project tests/KeyStats.Dashboard.Tests
 dotnet publish src/KeyStats.Agent -c Release   # NativeAOT
 ```
 

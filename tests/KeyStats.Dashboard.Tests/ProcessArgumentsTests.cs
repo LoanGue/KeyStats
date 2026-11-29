@@ -14,12 +14,14 @@ public sealed class ProcessArgumentsTests
             RedirectStandardInput = true,
             CreateNoWindow = true,
         };
-        foreach (string argument in (string[])["/d", "/k", "rem", "--db", @"C:\a b\keystats.db"])
-            info.ArgumentList.Add(argument);
+        string[] arguments = ["/d", "/k", "rem", "--db", @"C:\a b\keystats.db"];
+        foreach (string argument in arguments) info.ArgumentList.Add(argument);
         using var child = Process.Start(info)!;
         try
         {
-            Assert.Equal(["/d", "/k", "rem", "--db", @"C:\a b\keystats.db"], ProcessArguments.Of(child.Id) ?? []);
+            string[]? read = ProcessArguments.Of(child.Id);
+            Assert.NotNull(read);
+            Assert.Equal(arguments, read);
         }
         finally
         {
