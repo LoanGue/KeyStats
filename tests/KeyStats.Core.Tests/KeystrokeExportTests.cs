@@ -43,9 +43,9 @@ public sealed class KeystrokeExportTests : IDisposable
 
     private InputEvent Key(long ms, EventKind kind, ushort key) => new(Midnight + ms, kind, key, _keyboard);
 
-    private (KeystrokeFile File, string[] Lines) Export(int from = Day, int to = Day)
+    private (KeystrokeFile File, string[] Lines) Export(int from = Day, int to = Day, LocalDayClock? clock = null)
     {
-        var file = KeystrokeExport.Write(_tmp.Db, _key, _clock, new DayRange(from, to), _folder);
+        var file = KeystrokeExport.Write(_tmp.Db, _key, clock ?? _clock, new DayRange(from, to), _folder);
         var bytes = File.ReadAllBytes(Path.Combine(_folder, file.Name));
         Assert.Equal(Encoding.UTF8.GetPreamble(), bytes[..3]);
         return (file, Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Split("\r\n")[..^1]);
@@ -69,6 +69,16 @@ public sealed class KeystrokeExportTests : IDisposable
             $"2026-11-02T00:00:02.500+00:00;{Midnight + 2_500};Clavier interne;winword.exe;répétition;A;0x010",
             $"2026-11-02T00:00:02.600+00:00;{Midnight + 2_600};Clavier interne;winword.exe;relâchement forcé;A;0x010",
         ], lines);
+    }
+
+    [Fact]
+    public void Heure_locale_avec_le_decalage_du_fuseau_de_l_horloge()
+    {
+        Write(Key(1_000, EventKind.KeyDown, E));
+
+        var (_, lines) = Export(clock: new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris")));
+
+        Assert.Equal($"2026-11-02T01:00:01.000+01:00;{Midnight + 1_000};Clavier interne;winword.exe;appui;E;0x012", lines[1]);
     }
 
     [Fact]
