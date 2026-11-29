@@ -50,7 +50,8 @@ internal static class DashboardLauncher
     /// <summary>Fenêtre principale d'un tableau de bord de cette session lancé depuis <paramref name="exePath"/>, 0 sinon.</summary>
     private static nint FindWindow(string exePath)
     {
-        int session = Process.GetCurrentProcess().SessionId;
+        int session;
+        using (var self = Process.GetCurrentProcess()) session = self.SessionId;
         nint found = 0;
         foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exePath)))
         {
