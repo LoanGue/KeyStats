@@ -415,6 +415,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: a view that answers within 150 ms replaces the previous
+  one directly; the loading skeleton only appears for a slower view, so it no
+  longer flashes on every filter change. The view is marked `aria-busy` while
+  it loads.
+
 - `KeyStats.Core`: the analyzer's key state (held keys, character keys held,
   keys held across a mode switch, lock keys) moves to its own `KeyState`
   module, with no change in behaviour (#293).

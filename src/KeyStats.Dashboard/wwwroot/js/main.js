@@ -4,7 +4,7 @@ import { getJson } from "./api.js";
 import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
 import { parseRoute } from "./route.js";
-import { showError, showLoading, showPending } from "./states.js";
+import { showError, showLoadingLater, showPending } from "./states.js";
 import { openSetup } from "./setup.js";
 import { initUnlock } from "./unlock.js";
 
@@ -75,7 +75,6 @@ async function render() {
     showPending(view);
     return;
   }
-  showLoading(view);
   const ctx = {
     filters,
     query: filterQuery(filters),
@@ -92,10 +91,16 @@ async function render() {
     // Une vue plus récente a pu être demandée pendant le chargement.
     isCurrent: () => current === renderId,
   };
+  // Une vue qui répond vite remplace directement la précédente, sans passer par le squelette.
+  const cancelLoading = showLoadingLater(view, ctx.isCurrent);
+  view.setAttribute("aria-busy", "true");
   try {
     await page.render(view, ctx);
   } catch (error) {
     if (ctx.isCurrent()) showError(view, error, render);
+  } finally {
+    cancelLoading();
+    if (ctx.isCurrent()) view.removeAttribute("aria-busy");
   }
 }
 
