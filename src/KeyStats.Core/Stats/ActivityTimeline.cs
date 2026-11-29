@@ -1,5 +1,6 @@
 using System.Globalization;
 using KeyStats.Core.Analysis;
+using KeyStats.Core.Recording;
 using KeyStats.Core.Storage;
 using KeyStats.Core.Web;
 
@@ -48,7 +49,6 @@ public static class ActivityTimeline
 
     /// <summary>
     /// Motifs où rien n'est observé ; les autres (admin, appli exclue, mot de passe) restent du temps observé.
-    /// <see cref="PauseReason.Stopped"/> n'est pas encore écrit par l'agent (#332).
     /// </summary>
     private static readonly PauseReason[] Blind = [PauseReason.Stopped, PauseReason.Locked, PauseReason.Snooze];
 
@@ -83,7 +83,7 @@ public static class ActivityTimeline
                 keys[r.GetInt64(0) - start / MinuteMs] = r.GetInt32(1);
                 writing += r.GetInt64(2);
             }
-        var blind = Unobserved(db, start, observedTo);
+        var blind = Unobserved(db, start, observedTo, nowMs);
         long blindMs = blind.Sum(s => s.EndMs - s.StartMs);
         return new DayTimeline(StatsFilter.Iso(day), Iso(Neighbour(db, "MAX(day)", "day < $d", day)),
             Iso(Neighbour(db, "MIN(day)", "day > $d AND day <= $t", day, today)),
@@ -103,17 +103,27 @@ public static class ActivityTimeline
         return marks;
     }
 
-    private static List<TimeSpanMs> Unobserved(KeyStatsDb db, long from, long to)
+    /// <summary>
+    /// Lignes <c>pause</c> aveugles, plus ce que l'agent n'a pas encore écrit (pause en cours, agent arrêté),
+    /// d'après son pouls ; les périodes qui se chevauchent sont fusionnées.
+    /// </summary>
+    private static List<TimeSpanMs> Unobserved(KeyStatsDb db, long from, long to, long nowMs)
     {
-        var spans = new List<TimeSpanMs>();
+        var raw = new List<(long Start, long End)>();
         string reasons = string.Join(", ", Blind.Select(r => ((int)r).ToString(CultureInfo.InvariantCulture)));
-        using var cmd = db.Command(
-            $"SELECT start_ms, end_ms FROM pause WHERE reason IN ({reasons}) AND end_ms > $from AND start_ms < $to ORDER BY start_ms",
-            from, to);
-        using var r = cmd.ExecuteReader();
-        while (r.Read())
+        using (var cmd = db.Command(
+            $"SELECT start_ms, end_ms FROM pause WHERE reason IN ({reasons}) AND end_ms > $from AND start_ms < $to",
+            from, to))
+        using (var r = cmd.ExecuteReader())
+            while (r.Read()) raw.Add((r.GetInt64(0), r.GetInt64(1)));
+        if (AgentPulse.Read(db) is { } pulse)
+            foreach (var p in pulse.Pending(nowMs))
+                if (Blind.Contains(p.Reason)) raw.Add((p.StartMs, p.EndMs));
+        var spans = new List<TimeSpanMs>();
+        foreach (var (start, end) in raw.OrderBy(p => p.Start))
         {
-            long s = Math.Max(from, r.GetInt64(0)), e = Math.Min(to, r.GetInt64(1));
+            long s = Math.Max(from, start), e = Math.Min(to, end);
+            if (e <= s) continue;
             if (spans.Count > 0 && s <= spans[^1].EndMs)
                 spans[^1] = spans[^1] with { EndMs = Math.Max(spans[^1].EndMs, e) };
             else spans.Add(new TimeSpanMs(s, e));

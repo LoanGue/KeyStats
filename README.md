@@ -54,6 +54,7 @@ Windows 11 range les nouvelles icônes dans le menu déroulant de la zone de not
 - Clic gauche : pause de 5 minutes, et 5 minutes de plus à chaque clic. L'icône passe en gris avec un badge pause ; l'infobulle donne l'heure de reprise. Le compteur en direct confirme chaque clic pendant 1,5 seconde (« ⏸ 15 min »).
 - Clic droit : ouvrir les statistiques (le tableau de bord déjà ouvert revient au premier plan), afficher ou masquer le compteur en direct (choix gardé dans `settings.json`, comme dans Réglages), 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
 - Pendant une pause, rien n'est enregistré, ni compteurs ni texte. Le verrouillage de la session et la mise en veille suspendent aussi l'enregistrement, qui reprend au déverrouillage.
+- Dans la journée de la page Activité et origine, le temps non observé couvre les pauses (y compris celle en cours), le verrouillage, la veille et les périodes où l'agent ne tournait pas (PC éteint, agent quitté ou arrêté brutalement). Ces dernières sont déduites de la dernière heure où l'agent a écrit en base, réécrite chaque minute.
 
 ### Tableau de bord
 

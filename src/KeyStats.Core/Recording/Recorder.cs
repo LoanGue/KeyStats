@@ -47,6 +47,8 @@ public sealed class Recorder
     private long _batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped;
     // Début du refus continu de la base, long.MinValue tant que la dernière écriture a réussi.
     private long _failingSinceMs = long.MinValue;
+    // Pouls écrit à chaque lot, une fois l'arrêt précédent rattrapé ; arrêt en cours pendant Close.
+    private bool _pulsing, _closing;
 
     /// <param name="archive">Écriture du brut et des titres ; nul tant que le chiffrement n'est pas configuré.</param>
     public Recorder(KeyStatsDb db, RawArchiveWriter? archive, LocalDayClock clock, long nowMs,
@@ -153,6 +155,20 @@ public sealed class Recorder
     /// <summary>Écrit tout ce qui est en attente. Renvoie faux si la base a refusé (rien n'est perdu).</summary>
     public bool Flush(long nowMs) => Write(nowMs, null);
 
+    /// <summary>
+    /// Démarrage de l'agent : le temps où il était arrêté (et la pause qui courait alors) est écrit d'après
+    /// le dernier pouls, puis le pouls est réécrit à chaque lot. Sans pouls (premier démarrage), rien.
+    /// </summary>
+    public bool RecordStart(long nowMs)
+    {
+        AgentPulse? last = null;
+        // Base illisible : rien n'est rattrapé, l'agent démarre quand même.
+        try { last = AgentPulse.Read(_db); } catch (SqliteException) { }
+        foreach (var pause in last?.Recovered(nowMs) ?? []) _pauses.Add(pause);
+        _pulsing = true;
+        return Flush(nowMs);
+    }
+
     /// <summary>Verrouillage, veille, pause par l'icône : la session en cours se termine.</summary>
     public void BeginPause(PauseReason reason, long nowMs)
     {
@@ -193,6 +209,7 @@ public sealed class Recorder
     {
         Analyzer.EndAll();
         _pauses.CloseAll(nowMs);
+        _closing = true;
         bool ok = Flush(nowMs);
         DropRaw();
         return ok;
@@ -201,7 +218,7 @@ public sealed class Recorder
     private bool Write(long nowMs, Action? inTransaction)
     {
         _lastWriteMs = nowMs;
-        if (inTransaction is null && Analyzer.Stats.IsEmpty && _rawCount == 0 && !_pauses.HasDone) return true;
+        if (inTransaction is null && !_pulsing && Analyzer.Stats.IsEmpty && _rawCount == 0 && !_pauses.HasDone) return true;
         try
         {
             using (var tx = _db.BeginTransaction())
@@ -209,6 +226,7 @@ public sealed class Recorder
                 _writer.Write(Analyzer.Stats);
                 if (_archive is not null && _rawCount > 0) _archive.WriteBlock(_raw.AsSpan(0, _rawCount), _rawFocusId, nowMs);
                 _pauses.Write(_db);
+                if (_pulsing) _db.SetMeta(AgentPulse.MetaKey, Pulse(nowMs).Encode());
                 inTransaction?.Invoke();
                 tx.Commit();
             }
@@ -235,6 +253,12 @@ public sealed class Recorder
         ClearRaw();
         return true;
     }
+
+    // Arrêt propre : marqué comme une pause Stopped déjà commencée, que le tableau de bord voit tout de suite.
+    private AgentPulse Pulse(long nowMs) =>
+        _closing ? new(nowMs, nowMs, PauseReason.Stopped)
+        : _pauses.External ? new(nowMs, _pauses.ExternalStart, _pauses.ExternalReason)
+        : new(nowMs);
 
     /// <summary>
     /// Base en faute (aucune écriture possible) ou refus depuis <see cref="MaxFailingMs"/> : ce qui

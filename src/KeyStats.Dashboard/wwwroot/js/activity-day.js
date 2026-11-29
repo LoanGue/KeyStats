@@ -166,7 +166,7 @@ function legend(day, gapMs) {
       "unobserved",
       "Non observé",
       duration(day.unobservedMs),
-      "agent arrêté ou session Windows fermée",
+      "agent arrêté, en pause ou session Windows fermée",
     ),
   );
   return box;

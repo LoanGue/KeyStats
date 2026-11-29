@@ -11,4 +11,7 @@ public static class MetaKeys
 
     /// <summary>Dans un miroir de sauvegarde seulement : heure de la dernière mise à jour réussie (ms UTC, int64).</summary>
     public const string BackupMs = "backup_ms";
+
+    /// <summary>Pouls de l'agent (<see cref="Recording.AgentPulse"/>) : dernière heure où il tournait, pause en cours.</summary>
+    public const string AgentPulse = "agent_pulse";
 }
