@@ -7,7 +7,7 @@ namespace KeyStats.Core.Storage;
 /// </summary>
 public static class Schema
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     internal static readonly string[] Migrations =
     [
@@ -213,6 +213,11 @@ public static class Schema
         INSERT INTO day_wordlen_v2(day, kind, len, n) SELECT day, 0, len, n FROM day_wordlen;
         DROP TABLE day_wordlen;
         ALTER TABLE day_wordlen_v2 RENAME TO day_wordlen;
+        """,
+        // Version 3 : décalage du fuseau en vigueur au début de chaque session, en minutes (heure locale = UTC +
+        // décalage). Les lignes d'avant restent à NULL jusqu'au recalcul depuis le brut.
+        """
+        ALTER TABLE session ADD COLUMN utc_offset_min INTEGER;
         """,
     ];
 }

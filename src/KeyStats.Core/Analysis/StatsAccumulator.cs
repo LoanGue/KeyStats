@@ -60,6 +60,8 @@ public sealed class StatsAccumulator
 
     public int DayKey(long ms) => _clock.DayKey(ms);
 
+    public int UtcOffsetMinutes(long ms) => _clock.UtcOffsetMinutes(ms);
+
     public void AddKeyPress(long ms, ushort key, ushort device, bool repeat, int appId)
     {
         long minute = LocalDayClock.MinuteOf(ms);
