@@ -177,6 +177,49 @@ public sealed class HistoryReplayTests
     }
 
     [Fact]
+    public void Session_encore_ouverte_dans_l_agent_bloque_la_veille()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        long midnight = Clock.MidnightUtcMs(new DateTime(2026, 11, 3));
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(midnight - 20_000, "winword.exe"));
+        // L'agent a écrit le brut et les compteurs, mais la session commencée la veille continue après minuit.
+        Assert.True(rec.Flush(Feed(rec, Text + Text, midnight - 15_000)));
+        Assert.Equal(0, tmp.Count("SELECT COUNT(*) FROM session"));
+        string before = Snapshot(tmp, midnight);
+
+        var replay = new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default);
+        Assert.Equal(new ReplayResult(DayReplay.Current, 20261102, 20261102), replay.Replay(20261102, master, beforeDay: 20261103));
+        Assert.Equal(before, Snapshot(tmp, midnight));
+
+        // Une fois la session close, elle traverse minuit : le groupe touche le jour en cours.
+        Assert.True(rec.Close(midnight + 60_000));
+        Assert.Equal(1, tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261102"));
+        Assert.Equal(DayReplay.Current, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
+        // La session est rangée au jour de son début, les caractères tapés après minuit au lendemain.
+        Assert.True(tmp.Count("SELECT SUM(n) FROM day_char WHERE day = 20261103") > 0);
+        Assert.Equal(tmp.Count("SELECT SUM(typed) FROM session"), tmp.Count("SELECT SUM(n) FROM day_char"));
+    }
+
+    [Fact]
+    public void Session_close_juste_avant_minuit_ne_bloque_pas_la_veille()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        long midnight = Clock.MidnightUtcMs(new DateTime(2026, 11, 3));
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(midnight - 45_000, "winword.exe"));
+        long end = Feed(rec, Text + Text, midnight - 40_000);
+        Assert.True(end < midnight && end > midnight - 5_000);
+        Assert.True(rec.Close(end + 6_000));
+
+        var replay = new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default);
+        Assert.Equal(DayReplay.Done, replay.Replay(20261102, master, beforeDay: 20261103).Outcome);
+        Assert.Equal(1, tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261102"));
+    }
+
+    [Fact]
     public void Jour_sans_brut_garde_tel_quel()
     {
         using var tmp = new TempDb();

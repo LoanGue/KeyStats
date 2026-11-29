@@ -22,7 +22,10 @@ public enum DayReplay
     /// </summary>
     TooWide,
 
-    /// <summary>Le groupe touche un jour que l'agent écrit encore (aujourd'hui) : rien n'est rejoué.</summary>
+    /// <summary>
+    /// Le groupe touche un jour que l'agent écrit encore (aujourd'hui), ou finit la veille sur une session que
+    /// l'agent n'a pas encore écrite : rien n'est rejoué.
+    /// </summary>
     Current,
 }
 
@@ -88,6 +91,7 @@ public sealed class HistoryReplay
         using var tx = _db.BeginTransaction();
         long fromMs = Midnight(fromDay, 0), toMs = Midnight(toDay, 1);
         long keys = Keys(fromMs, toMs);
+        var (lastStartMs, lastEndMs) = LastSession(toMs);
         var writer = new StatsWriter(_db);
         writer.DeleteDays(fromDay, toDay, _clock);
         var analyzer = new Analyzer(new StatsAccumulator(_clock), _settings);
@@ -109,6 +113,13 @@ public sealed class HistoryReplay
         }
         while (next < focus.Count) analyzer.SetFocus(Info(focus[next++]));
         analyzer.Tick(toMs);
+        // Une session compte dans le jour où elle a commencé. Encore ouverte à minuit sans session enregistrée qui
+        // la couvre, elle est en cours dans l'agent, qui l'écrira entière en se fermant : la rejouer ici la
+        // compterait deux fois. Rejeu annulé, comme pour le jour en cours. Une session trop courte pour être enregistrée,
+        // finie dans les 5 s avant minuit, est refusée de même : la veille attend alors le lendemain.
+        if (toDay + 1 >= beforeDay && analyzer.InSession
+            && (analyzer.LastTextMs < lastStartMs || analyzer.LastTextMs > lastEndMs))
+            return new(DayReplay.Current, fromDay, toDay);
         analyzer.EndAll();
         writer.Write(analyzer.Stats);
         // Transaction abandonnée sans validation : tout revient comme avant.
@@ -135,6 +146,14 @@ public sealed class HistoryReplay
     {
         using var cmd = _db.Command("SELECT 1 FROM session WHERE start_ms < $m AND end_ms > $m LIMIT 1", midnightMs);
         return cmd.ExecuteScalar() is not null;
+    }
+
+    /// <summary>Début et fin de la dernière session enregistrée avant minuit, lue avant l'effacement du groupe.</summary>
+    private (long StartMs, long EndMs) LastSession(long toMs)
+    {
+        using var cmd = _db.Command("SELECT start_ms, end_ms FROM session WHERE start_ms < $m ORDER BY end_ms DESC LIMIT 1", toMs);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetInt64(0), r.GetInt64(1)) : (long.MaxValue, long.MinValue);
     }
 
     private long Keys(long fromMs, long toMs)
