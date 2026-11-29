@@ -18,6 +18,16 @@ The filter narrows the run to the test classes of the changed area. A change to 
 
 The PR body carries a `## Tests` section listing the commands or categories run locally and their result.
 
+### Dashboard scripts
+
+The pure helpers of `src/KeyStats.Dashboard/wwwroot/js` (no DOM: filters, route parsing, chart computations) have `node --test` suites under `tests/KeyStats.Dashboard.Js`, with no package to install (Node.js 22 or later):
+
+```powershell
+node --test "tests/KeyStats.Dashboard.Js/*.test.mjs"
+```
+
+A change to a tested module runs its suite. Anything that draws or reads the page is checked in a browser on a static copy of `wwwroot` with sample `/api/*` JSON.
+
 ### What `pr-gate` checks
 
 `.github/workflows/pr-gate.yml` runs on every pull request in a few seconds, without restore, build or tests:
