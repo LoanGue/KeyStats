@@ -56,7 +56,7 @@ export function costCard(cost) {
   return { ...card, body };
 }
 
-/** Ctrl + Retour arrière après un clic, une flèche ou un changement de fenêtre : effacement inconnu. */
+/** Ctrl + Retour arrière quand le texte qui précède le curseur est inconnu : effacement inconnu. */
 const unknownWord = (count) =>
   `${nf.format(count)} ${count > 1 ? "appuis" : "appui"} sur un texte inconnu`;
 
@@ -67,7 +67,7 @@ export function deletionCard(deletion) {
     note:
       "Part des caractères effacés selon la méthode, sur toute la frappe, code compris." +
       (wordUnknown
-        ? " Les Ctrl + Retour arrière sur un texte inconnu (après un clic, une flèche ou un changement de fenêtre) effacent un nombre de caractères qu'on ignore : ils n'entrent pas dans ces parts."
+        ? " Les Ctrl + Retour arrière sur un texte inconnu (par exemple après un clic, une flèche, Entrée ou un changement de fenêtre) effacent un nombre de caractères qu'on ignore : ils n'entrent pas dans ces parts."
         : ""),
     wide: true,
   };

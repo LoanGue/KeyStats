@@ -45,10 +45,10 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `KeyStats.Dashboard`: Fautes page, the "Manière d'effacer" card shows the
-  Ctrl+Backspace presses on an unknown buffer (`deletion.wordUnknown`, after a
-  click, an arrow key or a window change) under the Ctrl+Backspace line, outside
-  the character shares, and its note says why (#444). When only such presses
-  exist, the empty card gives their count.
+  Ctrl+Backspace presses on an unknown buffer (`deletion.wordUnknown`, for
+  example after a click, an arrow key, Enter or a window change) under the
+  Ctrl+Backspace line, outside the character shares, and its note says why
+  (#444). When only such presses exist, the empty card gives their count.
 - `KeyStats.Core`, `KeyStats.Agent`: the agent records the time it was not
   running as `Stopped` pauses (#332). Each batch rewrites a pulse in `meta`
   (`agent_pulse`: last alive time, plus the external pause in progress); at
