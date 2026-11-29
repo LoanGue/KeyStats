@@ -44,6 +44,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Agent`: the tray menu gains « Ouvrir les statistiques », which
+  brings the open dashboard forward or starts it from the agent's folder on
+  the same database, and « Compteur en direct », a check mark that shows or
+  hides the live counter at once and stores `liveCounter.enabled` in
+  `settings.json` (#52). A refused settings file is left as is; the choice
+  then holds until the agent stops. A missing dashboard or a failed start
+  leaves `dashboard-missing` or `dashboard-start-failed` in `agent.log`.
 - `tools/sample-site`: synthetic `/api/*` JSON for every page and a
   `serve.mjs` script (Node, `127.0.0.1` only) that serves `wwwroot` with it,
   so the dashboard pages can be checked in a browser without the WebView2

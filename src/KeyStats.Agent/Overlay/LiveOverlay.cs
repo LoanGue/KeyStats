@@ -48,6 +48,9 @@ internal sealed unsafe class LiveOverlay : IDisposable
         }
     }
 
+    /// <summary>Choix du menu de l'icône, sur le thread de la fenêtre ; coin et opacité ne changent pas.</summary>
+    public void SetEnabled(bool enabled) => Enabled = enabled;
+
     /// <summary>
     /// Réglages de <c>liveCounter</c>, sur le thread de la fenêtre : coin et opacité valent dès la prochaine image,
     /// et le compteur affiché est caché pour réapparaître à sa nouvelle place à la prochaine rafale.

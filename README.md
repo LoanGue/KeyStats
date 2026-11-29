@@ -52,7 +52,7 @@ Cette suppression est définitive. Un dossier de sauvegarde choisi hors du dossi
 Windows 11 range les nouvelles icônes dans le menu déroulant de la zone de notification. Pour garder KeyStats visible : Paramètres › Personnalisation › Barre des tâches › Autres icônes de la barre d'état système, puis activer KeyStats. Il est aussi possible de faire glisser l'icône du menu déroulant vers la barre des tâches.
 
 - Clic gauche : pause de 5 minutes, et 5 minutes de plus à chaque clic. L'icône passe en gris avec un badge pause ; l'infobulle donne l'heure de reprise. Le compteur en direct confirme chaque clic pendant 1,5 seconde (« ⏸ 15 min »).
-- Clic droit : 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
+- Clic droit : ouvrir les statistiques (le tableau de bord déjà ouvert revient au premier plan), afficher ou masquer le compteur en direct (choix gardé dans `settings.json`, comme dans Réglages), 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
 - Pendant une pause, rien n'est enregistré, ni compteurs ni texte. Le verrouillage de la session et la mise en veille suspendent aussi l'enregistrement, qui reprend au déverrouillage.
 
 ### Tableau de bord
