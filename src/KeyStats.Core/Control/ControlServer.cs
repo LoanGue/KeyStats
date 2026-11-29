@@ -20,6 +20,8 @@ public sealed class ControlServer : IDisposable
     private readonly Lock _gate = new();
     private NamedPipeServerStream? _pipe;
     private Task? _loop;
+    // Sous _gate : le tube est fermé par Close si la boucle est finie, sinon par la boucle en sortant.
+    private bool _closed, _loopDone;
 
     /// <exception cref="IOException">Le tube existe déjà.</exception>
     public ControlServer(string pipeName, Func<AgentCommand, AgentReply> handler)
@@ -59,14 +61,20 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    public void Dispose()
+    public void Dispose() => Close(TimeSpan.FromMilliseconds(500));
+
+    /// <summary>
+    /// Arrête le serveur en attendant la boucle au plus <paramref name="wait"/>. Une boucle encore retenue
+    /// par un gestionnaire garde le tube : la réponse en cours part quand même, puis la boucle le ferme
+    /// en sortant, sans servir d'autre client.
+    /// </summary>
+    public void Close(TimeSpan wait)
     {
-        _ = Stop(TimeSpan.FromMilliseconds(500));
-        // Une boucle encore retenue sort sur ObjectDisposedException à sa prochaine lecture.
+        _ = Stop(wait);
         lock (_gate)
         {
-            _pipe?.Dispose();
-            _pipe = null;
+            _closed = true;
+            if (_loop is null || _loopDone) ReleasePipe();
         }
     }
 
@@ -75,6 +83,29 @@ public sealed class ControlServer : IDisposable
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance);
 
     private async Task RunAsync()
+    {
+        try
+        {
+            await ServeClientsAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _loopDone = true;
+                if (_closed) ReleasePipe();
+            }
+        }
+    }
+
+    /// <summary>Sous <c>_gate</c>.</summary>
+    private void ReleasePipe()
+    {
+        _pipe?.Dispose();
+        _pipe = null;
+    }
+
+    private async Task ServeClientsAsync()
     {
         var token = _stop.Token;
         byte[] buffer = new byte[ControlProtocol.MaxLine];
@@ -139,7 +170,8 @@ public sealed class ControlServer : IDisposable
         }
         lock (_gate)
         {
-            if (_pipe != pipe) return false;
+            // Fermé entre-temps : le tube reste à la sortie de la boucle, qui le libère.
+            if (_pipe != pipe || _closed) return false;
             pipe.Dispose();
             try
             {
@@ -168,7 +200,7 @@ public sealed class ControlServer : IDisposable
             ? Handle(command)
             : AgentReply.Unknown;
         // Délai à part pour la réponse : le temps du gestionnaire (écriture du lot pour flush) n'y compte pas.
-        // Il ne dépend pas de l'arrêt : une réponse déjà calculée part même si Dispose est en cours.
+        // Il ne dépend pas de l'arrêt : une réponse déjà calculée part même si Close est en cours.
         using var client = new CancellationTokenSource(_clientTimeout);
         await pipe.WriteAsync(ControlProtocol.Encode(reply), client.Token).ConfigureAwait(false);
         // Couper tout de suite effacerait la réponse pas encore lue : on attend que le client ferme.
