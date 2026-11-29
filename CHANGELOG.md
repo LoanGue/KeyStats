@@ -74,6 +74,10 @@ All notable changes to this project are documented here. The format follows
 - `tests/KeyStats.Agent.Tests`: test project for the agent's pure rules. It
   covers the mapping from a control-pipe command to its tray action and the
   decoding of the `SendMessageTimeout` result into a reply (#70).
+- `tests/KeyStats.Dashboard.Tests`: Windows test project for the dashboard
+  host. It starts a child process with `--db "C:\a b\keystats.db"` and reads
+  its arguments back through `ProcessArguments.Of`, as `AgentControl` does
+  to find the agent of a database (#521).
 - Dashboard scripts: `node --test` suites for the pure helpers of
   `wwwroot/js` (filters, route parsing, median, speed bins, histogram bins,
   ISO weeks) under `tests/KeyStats.Dashboard.Js`, run locally with no package
