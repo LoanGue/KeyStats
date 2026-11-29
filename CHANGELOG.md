@@ -439,6 +439,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the header explains the key states that offer no
+  unlock button. It says "Chiffrement non configuré" with a Configurer button
+  that opens the setup wizard, "Aucun déverrouillage disponible" when neither
+  Windows Hello nor a recovery phrase is stored, and "État du chiffrement
+  inconnu" when the key state cannot be read, instead of showing nothing.
+
 - `KeyStats.Dashboard`: on a day that starts at 1 h because the clock change
   falls at midnight (America/Santiago, Asia/Beirut), the minute-by-minute strip
   of the Activité page has its "1 h" tick at the start of the axis.
