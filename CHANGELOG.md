@@ -421,6 +421,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: the lock card of the Détail à la milliseconde page
+  says the data also locks again when the dashboard closes.
+
 - `KeyStats.Core`: the statistics routes read the first recorded day from
   `day_metric` only for `period=all`, instead of on every request (#134).
 - `KeyStats.Dashboard`: a view that answers within 150 ms replaces the previous

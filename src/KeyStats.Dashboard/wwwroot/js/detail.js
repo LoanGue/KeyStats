@@ -27,7 +27,7 @@ function lockPanel(title, body) {
 function lockCard(ctx) {
   const { wrap, box, text } = lockPanel(
     "Cette vue demande le déverrouillage",
-    "Le détail touche par touche est chiffré sur cet ordinateur. Déverrouillez pour le consulter ; il se reverrouille quand vous cliquez sur « Verrouiller ».",
+    "Le détail touche par touche est chiffré sur cet ordinateur. Déverrouillez pour le consulter ; il se reverrouille quand vous cliquez sur « Verrouiller » ou quand vous fermez le tableau de bord.",
   );
   if (ctx.key?.hello) {
     const hello = el(
