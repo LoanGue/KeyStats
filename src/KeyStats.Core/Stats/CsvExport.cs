@@ -62,7 +62,7 @@ public static class CsvExport
         return csv;
     }
 
-    /// <summary>Une ligne par session, dans l'ordre chronologique, heures locales du fuseau de <paramref name="clock"/>.</summary>
+    /// <summary>Une ligne par session, dans l'ordre chronologique, heures locales du fuseau de <paramref name="clock"/> avec leur décalage.</summary>
     public static CsvTable Sessions(KeyStatsDb db, LocalDayClock clock, StatsFilter filter)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -122,9 +122,13 @@ public static class CsvExport
         _ => "",
     };
 
-    private static string Local(LocalDayClock clock, long ms) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime, clock.Zone)
-            .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+    /// <summary>
+    /// Heure locale de l'instant avec le décalage du fuseau à ce moment, en ISO 8601
+    /// (2026-11-29T14:03:12.481+01:00) : l'heure répétée du passage à l'heure d'hiver reste distincte et ordonnée.
+    /// </summary>
+    internal static string Local(LocalDayClock clock, long ms) =>
+        TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), clock.Zone)
+            .ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture);
 
     internal static Dictionary<int, string> Devices(KeyStatsDb db)
     {

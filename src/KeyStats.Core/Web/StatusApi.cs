@@ -25,6 +25,7 @@ public static class StatusApi
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(DashboardStatus))]
+[JsonSerializable(typeof(AgentStart))]
 [JsonSerializable(typeof(KeyState))]
 [JsonSerializable(typeof(UnlockRequest))]
 [JsonSerializable(typeof(SetupRequest))]

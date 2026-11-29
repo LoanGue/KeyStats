@@ -53,6 +53,9 @@ public sealed class Analyzer
 
     public bool InSession => _session.IsOpen;
 
+    /// <summary>Dernier caractère de la session en cours.</summary>
+    public long LastTextMs => _session.LastTextMs;
+
     public LayoutTable Layout => _layout;
 
     /// <summary>Verrous tels que l'analyse les suit, appuis des fenêtres exclues compris.</summary>

@@ -1,5 +1,6 @@
 // Cadre du tableau de bord : routage par fragment (#/page?filtres), en-tête et état de l'agent.
 
+import { initAgentStart, showAgentStart } from "./agent-start.js";
 import { getJson } from "./api.js";
 import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
@@ -40,6 +41,7 @@ async function refreshStatus() {
   key = k.status === "fulfilled" ? k.value : null;
   $("agent-on").hidden = s.status !== "fulfilled" || !status.agentRunning;
   $("agent-off").hidden = s.status !== "fulfilled" || status.agentRunning;
+  showAgentStart($("agent-start"), !$("agent-off").hidden);
   const shown = keyHeader(key);
   $("key-locked").hidden = !shown.locked;
   $("key-open").hidden = !shown.open;
@@ -126,11 +128,13 @@ async function start() {
   window.addEventListener("hashchange", render);
   // L'agent peut être arrêté ou relancé pendant que la fenêtre est ouverte.
   // La vue affichée a reçu l'ancien état : elle est redessinée s'il a changé.
-  window.addEventListener("focus", async () => {
+  const followAgent = async () => {
     const before = status.agentRunning;
     await refreshStatus();
     if (status.agentRunning !== before) render();
-  });
+  };
+  window.addEventListener("focus", followAgent);
+  initAgentStart($("agent-start"), followAgent);
   $("setup-open").addEventListener("click", setup);
   // Premier lancement : l'assistant couvre la fenêtre jusqu'à ce que le chiffrement soit configuré.
   if (key && !key.setup) setup();

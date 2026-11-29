@@ -53,6 +53,10 @@ All notable changes to this project are documented here. The format follows
   the pulse is older than 150 s or marks a clean stop, the time since then.
   The legend names the paused case.
 
+- Dashboard: a Relancer button next to the « Agent arrêté » header pill starts
+  the agent through the new internal route `POST /api/agent/start` (served by
+  `WebResourceRequested`, no port); an agent already running is not started
+  a second time, and a failed start offers to try again (#152).
 - `KeyStats.Agent`: the tray menu gains « Ouvrir les statistiques », which
   brings the open dashboard forward or starts it from the agent's folder on
   the same database, and « Compteur en direct », a check mark that shows or
@@ -452,6 +456,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: CSV exports write times as ISO 8601 local time with the
+  UTC offset in force at that instant (`2026-11-29T14:03:12.481+01:00`), so
+  the hour repeated when winter time starts is no longer ambiguous; session
+  start and end times now carry milliseconds like the keystroke export (#366).
 - `KeyStats.Dashboard`: the lock card of the Détail à la milliseconde page
   says the data also locks again when the dashboard closes.
 
@@ -481,6 +489,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: recomputing yesterday is refused (`Current`) while a
+  session that started before midnight may still be open in the agent (its
+  last keystroke covered by no recorded session, and the raw data written so
+  far not yet showing the silence that closes it), so its keystrokes are no
+  longer counted twice once the agent writes it (#375). A session counts in
+  the day it started; each character and bigram now counts in the day it was
+  typed.
 - `tools/install.ps1`, `tools/uninstall.ps1`: the WebView2 processes of the
   data folder's profile are no longer stopped while a dashboard started from
   another folder (development build) still uses the same data folder; the
