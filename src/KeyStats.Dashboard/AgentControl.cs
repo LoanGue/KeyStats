@@ -4,36 +4,31 @@ using KeyStats.Core.Web;
 
 namespace KeyStats.Dashboard;
 
+/// <param name="Quit">L'agent écrit ce qui est en attente avant de rendre son mutex.</param>
+/// <param name="Poll">Intervalle entre deux lectures du mutex.</param>
+internal sealed record AgentTimings(TimeSpan Quit, TimeSpan Start, TimeSpan Poll)
+{
+    public static readonly AgentTimings Default =
+        new(TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100));
+}
+
 /// <summary>
 /// L'agent de cette base, vu du tableau de bord : relecture des réglages et redémarrage par le tube
 /// nommé, puis relance du même <c>KeyStats.Agent.exe</c> que celui qui tournait.
 /// </summary>
-internal sealed class AgentControl(string dbPath) : IAgentControl
+internal sealed class AgentControl(IAgentProcess agent, AgentTimings timings) : IAgentControl
 {
-    private const string AgentExe = "KeyStats.Agent.exe";
-    private static readonly TimeSpan PipeTimeout = TimeSpan.FromSeconds(3);
-    // L'agent écrit ce qui est en attente avant de rendre son mutex.
-    private static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(10);
     // Deux enregistrements rapprochés ne croisent pas deux arrêts et deux relances.
     private static readonly SemaphoreSlim Restart = new(1, 1);
 
-    private static readonly int Session = CurrentSession();
-
-    private string PipeName => ControlProtocol.PipeName(Session, dbPath);
-
-    public bool IsRunning
+    public AgentControl(string dbPath) : this(new AgentProcess(dbPath), AgentTimings.Default)
     {
-        get
-        {
-            if (!Mutex.TryOpenExisting(ControlProtocol.MutexName(dbPath), out var mutex)) return false;
-            mutex.Dispose();
-            return true;
-        }
     }
 
+    public bool IsRunning => agent.IsRunning;
+
     public async Task<bool> ReloadAsync() =>
-        await ControlClient.SendAsync(PipeName, AgentCommand.Reload, PipeTimeout).ConfigureAwait(true) == AgentReply.Ok;
+        await agent.SendAsync(AgentCommand.Reload).ConfigureAwait(true) == AgentReply.Ok;
 
     /// <summary>
     /// Un agent arrêté par l'utilisateur reste arrêté : seul un agent qui tourne est relancé. Son exécutable
@@ -45,12 +40,12 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
         await Restart.WaitAsync().ConfigureAwait(true);
         try
         {
-            if (!IsRunning || RunningAgentPath() is not { } exe) return AgentRestart.NotStopped;
-            if (await ControlClient.SendAsync(PipeName, AgentCommand.Quit, PipeTimeout).ConfigureAwait(true) != AgentReply.Ok)
+            if (!agent.IsRunning || agent.RunningAgentPath() is not { } exe) return AgentRestart.NotStopped;
+            if (await agent.SendAsync(AgentCommand.Quit).ConfigureAwait(true) != AgentReply.Ok)
                 return AgentRestart.NotStopped;
             // Quit accepté : l'agent s'arrête, même s'il rend son mutex après le délai, sans être relancé.
-            if (!await WaitAsync(running: false, QuitTimeout).ConfigureAwait(true)) return AgentRestart.Stopped;
-            return Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true)
+            if (!await WaitAsync(running: false, timings.Quit).ConfigureAwait(true)) return AgentRestart.Stopped;
+            return agent.Start(exe) && await WaitAsync(running: true, timings.Start).ConfigureAwait(true)
                 ? AgentRestart.Restarted
                 : AgentRestart.Stopped;
         }
@@ -69,8 +64,9 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
         await Restart.WaitAsync().ConfigureAwait(true);
         try
         {
-            if (IsRunning) return true;
-            return InstalledAgentPath() is { } exe && Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true);
+            if (agent.IsRunning) return true;
+            return agent.InstalledAgentPath() is { } exe && agent.Start(exe)
+                && await WaitAsync(running: true, timings.Start).ConfigureAwait(true);
         }
         finally
         {
@@ -78,72 +74,13 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
         }
     }
 
-    /// <summary>
-    /// Exécutable de l'agent de cette session dont la ligne de commande désigne cette base, null si aucun
-    /// ne la désigne : un agent de développement (<c>--db</c>) à côté de l'agent installé ne fournit pas
-    /// son exécutable à l'autre.
-    /// </summary>
-    private string? RunningAgentPath()
-    {
-        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AgentExe)))
-        {
-            using (process)
-            {
-                try
-                {
-                    if (process.SessionId == Session
-                        && ProcessArguments.Of(process.Id) is { } arguments
-                        && ControlProtocol.RunsOn(arguments, dbPath, DashboardDb.DefaultPath)
-                        && process.MainModule?.FileName is { } path && File.Exists(path))
-                        return path;
-                }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
-                {
-                    // Processus terminé entre-temps ou inaccessible : au suivant.
-                }
-            }
-        }
-        return null;
-    }
-
-    /// <summary>Exécutable posé à côté du tableau de bord une fois installé, null s'il n'existe pas.</summary>
-    private static string? InstalledAgentPath()
-    {
-        string installed = Path.Combine(AppContext.BaseDirectory, AgentExe);
-        return File.Exists(installed) ? installed : null;
-    }
-
-    private static int CurrentSession()
-    {
-        using var self = Process.GetCurrentProcess();
-        return self.SessionId;
-    }
-
-    private bool Start(string exe)
-    {
-        var info = new ProcessStartInfo(exe, ControlProtocol.StartArguments(dbPath, DashboardDb.DefaultPath))
-        {
-            UseShellExecute = false,
-            WorkingDirectory = Path.GetDirectoryName(exe)!,
-        };
-        try
-        {
-            using var process = Process.Start(info);
-            return process is not null;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            return false;
-        }
-    }
-
     private async Task<bool> WaitAsync(bool running, TimeSpan timeout)
     {
         var deadline = Stopwatch.StartNew();
-        while (IsRunning != running)
+        while (agent.IsRunning != running)
         {
             if (deadline.Elapsed > timeout) return false;
-            await Task.Delay(100).ConfigureAwait(true);
+            await Task.Delay(timings.Poll).ConfigureAwait(true);
         }
         return true;
     }
