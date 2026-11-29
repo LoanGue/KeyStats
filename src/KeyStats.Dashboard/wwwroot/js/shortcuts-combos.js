@@ -91,8 +91,9 @@ function matrix(groups, combos, detail) {
     ...combos.flatMap((r) => r.cells.map((c) => c.count)),
   );
   const head = el("tr");
-  head.append(el("td"), ...groups.map((g) => el("th", null, g)));
-  head.cells[0].setAttribute("aria-hidden", "true");
+  const corner = el("td");
+  corner.setAttribute("aria-hidden", "true");
+  head.append(corner, ...groups.map((g) => el("th", null, g)));
   const thead = el("thead");
   thead.append(head);
   const body = el("tbody");
@@ -106,6 +107,7 @@ function matrix(groups, combos, detail) {
     row.cells.forEach((c, i) => {
       const text = cellText(rowName(row.modifier), groups[i], c);
       const td = el("td");
+      td.setAttribute("role", "gridcell");
       td.dataset.detail = text;
       const tile = el("span", `shortcuts-tile l${level(c.count, max)}`);
       tile.title = text;
@@ -115,13 +117,14 @@ function matrix(groups, combos, detail) {
     });
     body.append(tr);
   }
+  // Grille : les lecteurs d'écran passent en mode focus, et les flèches arrivent à moveCell.
   const table = el("table", "shortcuts-matrix");
+  table.setAttribute("role", "grid");
+  table.setAttribute("aria-label", "Combinaisons de touches");
   table.append(thead, body);
   if (cells.length && cells[0].length) navigable(cells, detail);
   // Zone défilante sur fenêtre étroite : le focus d'une case la fait défiler.
   const scroll = el("div", "shortcuts-scroll");
-  scroll.setAttribute("role", "region");
-  scroll.setAttribute("aria-label", "Combinaisons de touches");
   scroll.append(table);
   return scroll;
 }
