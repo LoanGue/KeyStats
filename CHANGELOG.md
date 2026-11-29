@@ -434,6 +434,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: Ctrl+Backspace counts its auto-repeats and its presses on
+  an unknown buffer (after a click, an arrow key or a window switch) apart
+  (day metrics 46 and 47). The Raccourcis page's Ctrl × Retour arr. cell and
+  shortcut share of overlaps count real presses only (#312). On the Fautes
+  page, the per-press average of Ctrl+Backspace covers known text only, and an
+  unknown-buffer press no longer counts as one erased character; `/api/typos`
+  gains `deletion.wordUnknown` (#192). Days recorded earlier keep their former
+  counts until a recalculation from the raw data.
 - `KeyStats.Dashboard`: on a daylight saving change day, the key detail of the
   Clavier page shows wall-clock time. The minute curve spans the 23 or 25 hours
   of the day, its axis labels sit on 0 h, 6 h, 12 h and 18 h, and the hidden

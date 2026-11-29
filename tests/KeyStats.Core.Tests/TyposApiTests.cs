@@ -38,6 +38,7 @@ public sealed class TyposApiTests : IDisposable
         AddMetric(20261126, DayMetric.Backspaces, 120);
         AddMetric(20261126, DayMetric.BackspaceRepeats, 30);
         AddMetric(20261126, DayMetric.WordBackspaces, 5);
+        AddMetric(20261126, DayMetric.WordBackspaceUnknown, 1);
         AddMetric(20261126, DayMetric.WordBackspaceChars, 32);
         AddMetric(20261118, DayMetric.Backspaces, 1000);
     }
@@ -106,7 +107,7 @@ public sealed class TyposApiTests : IDisposable
     {
         var t = Read("period=week");
         Assert.Equal(new TyposTypes(16, 1, 0, 0), t.Types);
-        Assert.Equal(new TyposDeletion(90, 30, 32, 5), t.Deletion);
+        Assert.Equal(new TyposDeletion(90, 30, 32, 4, 1), t.Deletion);
     }
 
     [Fact]
@@ -143,7 +144,7 @@ public sealed class TyposApiTests : IDisposable
         Assert.Null(t.Accuracy);
         Assert.Equal(new TyposCost(0, 0, null, 0, 0), t.Cost);
         Assert.Equal((null, 0), (t.Delay.MedianMs, t.Delay.Bins.Count));
-        Assert.Equal(new TyposDeletion(0, 0, 0, 0), t.Deletion);
+        Assert.Equal(new TyposDeletion(0, 0, 0, 0, 0), t.Deletion);
     }
 
     public void Dispose() => _temp.Dispose();

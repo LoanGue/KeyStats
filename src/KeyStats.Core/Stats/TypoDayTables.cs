@@ -59,8 +59,9 @@ internal static class TypoDayTables
     public static TyposDeletion Deletion(Dictionary<DayMetric, long> m)
     {
         long presses = m.GetValueOrDefault(DayMetric.Backspaces), held = m.GetValueOrDefault(DayMetric.BackspaceRepeats);
+        long words = m.GetValueOrDefault(DayMetric.WordBackspaces), unknown = m.GetValueOrDefault(DayMetric.WordBackspaceUnknown);
         return new TyposDeletion(Math.Max(0, presses - held), held, m.GetValueOrDefault(DayMetric.WordBackspaceChars),
-            m.GetValueOrDefault(DayMetric.WordBackspaces));
+            Math.Max(0, words - unknown), unknown);
     }
 
     public static Dictionary<DayMetric, long> Metrics(KeyStatsDb db, DayRange range)
