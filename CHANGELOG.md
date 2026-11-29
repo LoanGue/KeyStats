@@ -508,7 +508,6 @@ All notable changes to this project are documented here. The format follows
   `POST /api/setup` answers `unavailable` without writing anything, and the
   Windows Hello step says to add a PIN, a fingerprint or face recognition in
   the Windows sign-in options, or to go on with the passphrase alone (#519).
-  The choice of message of the Chiffrement card is a tested pure function.
 - `KeyStats.Core`, `KeyStats.Agent`: `settings.json` has two writers, the
   dashboard and the tray menu's « Compteur en direct » (#508). Each now reads,
   changes and writes the file under `settings.json.lock`
