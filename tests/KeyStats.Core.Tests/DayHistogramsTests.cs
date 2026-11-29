@@ -23,7 +23,7 @@ public sealed class DayHistogramsTests : IDisposable
         var counts = new int[StatsAccumulator.HistogramSize(kind)];
         counts[bucket] = n;
         string blob = Convert.ToHexString(HistogramCodec.Encode(counts));
-        _temp.Db.Exec($"INSERT INTO day_hist VALUES ({day}, {(int)kind}, {sub}, X'{blob}')");
+        _temp.Db.Exec($"INSERT INTO day_hist(day, hist, sub, data) VALUES ({day}, {(int)kind}, {sub}, X'{blob}')");
     }
 
     [Fact]

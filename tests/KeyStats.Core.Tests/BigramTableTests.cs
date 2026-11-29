@@ -27,7 +27,7 @@ public sealed class BigramTableTests : IDisposable
         var counts = new int[LogScale.Buckets];
         foreach (var (bucket, k) in latency) counts[bucket] = k;
         string blob = Convert.ToHexString(HistogramCodec.Encode(counts));
-        _temp.Db.Exec($"INSERT INTO day_bigram VALUES ({day}, {(int)a}, {(int)b}, {n}, {errors}, X'{blob}')");
+        _temp.Db.Exec($"INSERT INTO day_bigram(day, a, b, n, errors, lat) VALUES ({day}, {(int)a}, {(int)b}, {n}, {errors}, X'{blob}')");
     }
 
     private BigramTable Read() => BigramTable.Read(_temp.Db, new DayRange(20261121, 20261127));

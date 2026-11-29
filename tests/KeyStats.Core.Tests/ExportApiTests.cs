@@ -21,7 +21,7 @@ public sealed class ExportApiTests : IDisposable
 
     public ExportApiTests()
     {
-        _tmp.Db.Exec("INSERT INTO day_metric VALUES (20261101, 0, 1)");
+        _tmp.Db.Exec("INSERT INTO day_metric(day, metric, value) VALUES (20261101, 0, 1)");
         _picker.Answer = _folder;
         _stats = new StatsContext(_tmp.Db, () => Now, TimeZoneInfo.Utc);
         ExportApi.Register(_router, _stats, _tmp.DbPath, _session, _picker, @"C:\Documents");

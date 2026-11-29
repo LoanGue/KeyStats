@@ -88,7 +88,7 @@ public sealed class StatsFilterTests : IDisposable
         db.GetOrAddDevice([1], "Clavier du portable", 1);
         db.GetOrAddDevice([2], "Souris", 2);
         db.Exec($"INSERT INTO app_hour VALUES (1, {code}, 1, 1, 0, 0), (2, {word}, 1, 1, 0, 0), (3, {word}, 1, 1, 0, 0)");
-        db.Exec("INSERT INTO day_metric VALUES (20261030, 1, 5), (20261102, 1, 7)");
+        db.Exec("INSERT INTO day_metric(day, metric, value) VALUES (20261030, 1, 5), (20261102, 1, 7)");
         long now = new DateTimeOffset(2026, 11, 27, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
         var stats = new StatsContext(db, () => now, TimeZoneInfo.Utc);
         var router = new WebRouter(Path.GetTempPath());

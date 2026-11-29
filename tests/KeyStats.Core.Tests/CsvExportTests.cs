@@ -51,7 +51,7 @@ public sealed class CsvExportTests : IDisposable
             """);
 
     private void AddPresses(long ms, int key, int device, int presses, int repeats) =>
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({LocalDayClock.MinuteOf(ms)}, {key}, {device}, {presses}, {repeats})");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({LocalDayClock.MinuteOf(ms)}, {key}, {device}, {presses}, {repeats})");
 
     private static string[] Lines(CsvTable csv)
     {

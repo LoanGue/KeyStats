@@ -18,7 +18,7 @@ public sealed class LettersApiTests : IDisposable
         AddChar(20261126, SessionKind.Code, 'a', 10);
         AddChar(20261126, SessionKind.Code, '{', 500);
         AddChar(20261118, SessionKind.Prose, 'z', 1000);
-        _temp.Db.Exec($"INSERT INTO day_char VALUES (20261126, {(int)SessionKind.Prose}, {0x10061}, 7)"); // U+10061 tronqué vaudrait 'a'
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, ch, n) VALUES (20261126, {(int)SessionKind.Prose}, {0x10061}, 7)"); // U+10061 tronqué vaudrait 'a'
 
         // Prose : 4 mots de 2 lettres, 2 de 5, 1 de 20. Code : 3 mots de 8 lettres.
         AddLength(20261126, SessionKind.Prose, 2, 4);
@@ -29,10 +29,10 @@ public sealed class LettersApiTests : IDisposable
     }
 
     private void AddChar(int day, SessionKind kind, char c, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_char VALUES ({day}, {(int)kind}, {(int)c}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, ch, n) VALUES ({day}, {(int)kind}, {(int)c}, {n})");
 
     private void AddLength(int day, SessionKind kind, int len, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_wordlen VALUES ({day}, {(int)kind}, {len}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_wordlen(day, kind, len, n) VALUES ({day}, {(int)kind}, {len}, {n})");
 
     private LettersStats Read(string query) => LettersApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
 

@@ -218,6 +218,44 @@ public sealed class StorageTests
     }
 
     [Fact]
+    public void Migration_4_range_les_lignes_d_avant_dans_le_paquet_inconnu()
+    {
+        using var tmp = new TempDb();
+        string path = Path.Combine(Path.GetDirectoryName(tmp.DbPath)!, "v3.db");
+        using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = Schema.Migrations[0] + Schema.Migrations[1] + Schema.Migrations[2] + """
+                INSERT INTO key_minute VALUES (29500000, 30, 2, 5, 1);
+                INSERT INTO day_char VALUES (20261102, 1, 97, 40);
+                INSERT INTO day_bigram VALUES (20261102, 108, 101, 6, 1, NULL);
+                INSERT INTO day_wordlen VALUES (20261102, 3, 4, 7);
+                INSERT INTO day_shortcut VALUES (20261102, 2, 83, 3);
+                INSERT INTO day_error_pair VALUES (20261102, 113, 97, 1, 2);
+                INSERT INTO day_metric VALUES (20261102, 1, 900);
+                INSERT INTO day_hist VALUES (20261102, 1, 0, x'00');
+                PRAGMA user_version = 3;
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        using var db = KeyStatsDb.Open(path);
+        Assert.Equal(Schema.CurrentVersion, db.UserVersion);
+        Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM key_minute WHERE app_id = 0 AND kind = 0 AND device_id = 2 AND presses = 5"));
+        Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM day_char WHERE app_id = 0 AND kind = 1 AND device_id = 0 AND n = 40"));
+        Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM day_wordlen WHERE app_id = 0 AND kind = 3 AND device_id = 0 AND n = 7"));
+        foreach (string table in new[] { "day_bigram", "day_shortcut", "day_error_pair", "day_metric", "day_hist" })
+        {
+            Assert.Equal(1L, db.Scalar($"SELECT COUNT(*) FROM {table} WHERE app_id = 0 AND kind = 0 AND device_id = 0"));
+        }
+
+        // La clé porte les dimensions : la même lettre d'une autre appli est une autre ligne.
+        db.Exec("INSERT INTO day_char(day, kind, ch, n, app_id, device_id) VALUES (20261102, 1, 97, 3, 5, 2)");
+        Assert.Equal(43L, db.Scalar("SELECT SUM(n) FROM day_char WHERE ch = 97"));
+    }
+
+    [Fact]
     public void Histogrammes_fusionnes_et_non_ecrases()
     {
         using var tmp = new TempDb();

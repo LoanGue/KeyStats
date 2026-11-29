@@ -18,7 +18,7 @@ public sealed class OverviewApiTests : IDisposable
         Add(20261126, word, keyboard, SessionKind.Prose, 250, 260, 13, 50_000, 300, 60_000);
         Add(20261125, code, keyboard, SessionKind.Code, 150, 160, 0, 40_000, 200, 60_000);
         Add(20261118, word, keyboard, SessionKind.Prose, 500, 500, 25, 100_000, 600, 120_000);
-        db.Exec("INSERT INTO day_metric VALUES (20261126, 1, 1000), (20261118, 1, 700), (20261118, 3, 9)");
+        db.Exec("INSERT INTO day_metric(day, metric, value) VALUES (20261126, 1, 1000), (20261118, 1, 700), (20261118, 3, 9)");
     }
 
     private void Add(int day, int app, int device, SessionKind kind, int chars, int typed, int typos, long activeMs, int keys, long durationMs) =>
