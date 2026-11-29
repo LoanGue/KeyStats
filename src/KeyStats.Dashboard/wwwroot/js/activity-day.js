@@ -49,14 +49,42 @@ function bands(day) {
   );
 }
 
-/** Graduations toutes les trois heures, prises sur les heures locales du jour (changements d'heure compris). */
-function tickMarks(day) {
+/** « 23 h », ou « 23 h 30 » pour un début de frise qui ne tombe pas sur une heure entière. */
+const hourText = (h) =>
+  h.at
+    ? `${h.hour}\u00a0h\u00a0${String(h.at).padStart(2, "0")}`
+    : `${h.hour}\u00a0h`;
+
+/**
+ * Heures locales du jour (hours de l'API), précédées du début de la frise quand la première heure
+ * entière tombe après lui : un changement d'heure à minuit peut décaler la première heure entière.
+ */
+function dayHours(day) {
+  if (day.hours[0]?.minute === 0) return day.hours;
+  const at = new Date(day.startMs);
+  const start = { minute: 0, hour: at.getHours(), at: at.getMinutes() };
+  return [start, ...day.hours];
+}
+
+/**
+ * Graduations toutes les trois heures, prises sur les heures locales du jour (changements d'heure
+ * compris), plus le début et la fin de la frise ; chacune : [x, libellé].
+ */
+export function tickMarks(day) {
   const n = day.keys.length;
   const seen = new Set();
   const marks = day.hours.filter(
     (h) => h.hour % 3 === 0 && !seen.has(h.hour) && seen.add(h.hour),
   );
-  return [...marks.map((h) => [(h.minute * width) / n, h.hour]), [width, 24]];
+  if (marks[0]?.minute !== 0) {
+    // Un libellé trop près du début de la frise chevaucherait le sien.
+    while (marks.length && marks[0].minute < 90) marks.shift();
+    marks.unshift(dayHours(day)[0]);
+  }
+  return [
+    ...marks.map((h) => [(h.minute * width) / n, hourText(h)]),
+    [width, "24\u00a0h"],
+  ];
 }
 
 function tickLines(marks) {
@@ -72,8 +100,8 @@ function tickLines(marks) {
 function tickLabels(marks) {
   const axis = el("div", "day-axis");
   axis.setAttribute("aria-hidden", "true");
-  for (const [x, hour] of marks) {
-    const label = el("span", null, `${hour}\u00a0h`);
+  for (const [x, text] of marks) {
+    const label = el("span", null, text);
     label.style.left = `${(x / width) * 100}%`;
     if (x === 0) label.className = "day-axis-start";
     if (x === width) label.className = "day-axis-end";
@@ -83,14 +111,15 @@ function tickLabels(marks) {
 }
 
 /** Une ligne par heure locale écoulée : touches et temps non observé ; une heure répétée est signalée. */
-function hourRows(day) {
+export function hourRows(day) {
   const n = day.keys.length;
   const seen = new Set();
-  return day.hours.flatMap((h, k) => {
+  const hours = dayHours(day);
+  return hours.flatMap((h, k) => {
     if (day.startMs + h.minute * 60000 >= day.observedToMs) return [];
     const again = seen.has(h.hour);
     seen.add(h.hour);
-    const end = day.hours[k + 1]?.minute ?? n;
+    const end = hours[k + 1]?.minute ?? n;
     const keys = day.keys.slice(h.minute, end).reduce((a, b) => a + b, 0);
     const from = day.startMs + h.minute * 60000;
     const to = day.startMs + end * 60000;
@@ -99,7 +128,7 @@ function hourRows(day) {
         sum + Math.max(0, Math.min(to, s.endMs) - Math.max(from, s.startMs)),
       0,
     );
-    const name = `${h.hour}\u00a0h${again ? " (heure répétée)" : ""}`;
+    const name = `${hourText(h)}${again ? " (heure répétée)" : ""}`;
     return [[name, nf.format(keys), blind ? duration(blind) : "aucun"]];
   });
 }

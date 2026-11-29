@@ -431,6 +431,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the minute-by-minute strip of the Activité page starts
+  at its first minute when the day does not begin on a whole hour (a time zone
+  shifted by half an hour, or a clock change at midnight). The axis opens on
+  that start, such as "23 h 30", and the hidden hour table gives that partial
+  first hour its own row instead of leaving those minutes out.
+
 - `KeyStats.Dashboard`: on a daylight saving change day, the key detail of the
   Clavier page shows wall-clock time. The minute curve spans the 23 or 25 hours
   of the day, its axis labels sit on 0 h, 6 h, 12 h and 18 h, and the hidden
