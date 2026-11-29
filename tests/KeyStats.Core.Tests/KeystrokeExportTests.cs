@@ -45,7 +45,7 @@ public sealed class KeystrokeExportTests : IDisposable
 
     private (KeystrokeFile File, string[] Lines) Export(int from = Day, int to = Day, LocalDayClock? clock = null)
     {
-        var file = KeystrokeExport.Write(_tmp.Db, _key, clock ?? _clock, new DayRange(from, to), _folder);
+        var file = Assert.IsType<KeystrokeFile>(KeystrokeExport.Write(_tmp.Db, _key, clock ?? _clock, new DayRange(from, to), _folder));
         var bytes = File.ReadAllBytes(Path.Combine(_folder, file.Name));
         Assert.Equal(Encoding.UTF8.GetPreamble(), bytes[..3]);
         return (file, Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Split("\r\n")[..^1]);
@@ -150,12 +150,28 @@ public sealed class KeystrokeExportTests : IDisposable
     {
         Write(Key(1_000, EventKind.KeyDown, E));
 
-        var left = new KeystrokeFile("keystats-frappes-2026-11-02_2026-11-02.csv", 0, 0, Left: true);
+        var left = new KeystrokeLeft("keystats-frappes-2026-11-02_2026-11-02.csv");
 
         Assert.Equal(left, KeystrokeExport.Write(_tmp.Db, _ => null, _clock, new DayRange(Day, Day), _folder, erase: _ => false));
         _key.Dispose();
         Assert.Equal(left, KeystrokeExport.Write(_tmp.Db, use => use(_key), _clock, new DayRange(Day, Day), _folder, erase: _ => false));
         Assert.Equal([left.Name], Directory.GetFiles(_folder).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Fichier_du_meme_nom_ouvert_ailleurs_ni_efface_ni_nomme_comme_laisse()
+    {
+        Write(Key(1_000, EventKind.KeyDown, E));
+        string path = Path.Combine(_folder, "keystats-frappes-2026-11-02_2026-11-02.csv");
+        File.WriteAllText(path, "autre");
+        int erased = 0;
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<IOException>(() =>
+                KeystrokeExport.Write(_tmp.Db, use => use(_key), _clock, new DayRange(Day, Day), _folder, erase: _ => ++erased < 0));
+
+        Assert.Equal(0, erased);
+        Assert.Equal("autre", File.ReadAllText(path));
     }
 
     [Fact]

@@ -70,9 +70,11 @@ public static class ExportApi
     /// entre-temps, le détail commencé est effacé. Un échec des statistiques efface ensuite le détail ; s'il ne
     /// peut pas l'être, la réponse <c>failed</c> nomme le dossier et le fichier laissés.
     /// </summary>
-    private static async Task<ExportOutcome> WriteAsync(string dbPath, LocalDayClock clock,
-        (StatsFilter Filter, CsvTables Tables, bool Detail) plan, KeySession? session, string folder)
+    /// <param name="erase">Effacement d'un détail interrompu, faux s'il est refusé ; <see cref="KeystrokeExport.TryErase"/> par défaut.</param>
+    internal static async Task<ExportOutcome> WriteAsync(string dbPath, LocalDayClock clock,
+        (StatsFilter Filter, CsvTables Tables, bool Detail) plan, KeySession? session, string folder, Func<string, bool>? erase = null)
     {
+        erase ??= KeystrokeExport.TryErase;
         try
         {
             return await Task.Run(() =>
@@ -81,9 +83,12 @@ public static class ExportApi
                 KeystrokeFile? detail = null;
                 if (session is not null)
                 {
-                    detail = KeystrokeExport.Write(db, session, clock, plan.Filter.Range, folder);
-                    if (detail is null) return new ExportOutcome("locked", null, []);
-                    if (detail.Left) return Left(folder, detail.Name);
+                    switch (KeystrokeExport.Write(db, session, clock, plan.Filter.Range, folder, erase))
+                    {
+                        case null: return new ExportOutcome("locked", null, []);
+                        case KeystrokeLeft left: return Left(folder, left.Name);
+                        case KeystrokeFile file: detail = file; break;
+                    }
                 }
                 IReadOnlyList<string> files;
                 try
@@ -93,7 +98,7 @@ public static class ExportApi
                 catch when (detail is not null)
                 {
                     // Le détail en clair ne reste pas à l'insu de l'utilisateur : effacé, ou nommé dans la réponse.
-                    if (!KeystrokeExport.TryErase(System.IO.Path.Combine(folder, detail.Name))) return Left(folder, detail.Name);
+                    if (!erase(System.IO.Path.Combine(folder, detail.Name))) return Left(folder, detail.Name);
                     throw;
                 }
                 return new ExportOutcome("done", System.IO.Path.GetFullPath(folder),

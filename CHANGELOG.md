@@ -509,6 +509,15 @@ All notable changes to this project are documented here. The format follows
   (`SettingsStore.Update`), so the two never write the temporary file at the
   same moment, and a change made by one between the other's read and write is
   kept.
+- `KeyStats.Dashboard`: when an export fails and the key-by-key file could
+  not be deleted, the Export CSV card names the file and its folder, says it
+  holds part of the keystrokes in clear text and asks for it to be deleted,
+  instead of the generic failure text (#488).
+- `KeyStats.Core`: the key-by-key export opens its file before the guarded
+  block, so a same-name file open elsewhere makes the export fail without
+  being reported as a file left by it; a left file is a distinct
+  `KeystrokeLeft` result, and the `failed` answer naming it after a
+  statistics failure is covered by a test (#490).
 - `KeyStats.Dashboard`: the combinations matrix of the Raccourcis page is a
   `grid` with `gridcell` cells, so screen readers switch to focus mode when a
   cell takes focus and the arrow keys reach the matrix (#467). The
