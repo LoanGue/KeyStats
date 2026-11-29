@@ -219,7 +219,7 @@ public sealed class Recorder
     private bool Write(long nowMs, Action? inTransaction)
     {
         _lastWriteMs = nowMs;
-        bool carriesData = inTransaction is not null || !Analyzer.Stats.IsEmpty || _rawCount > 0 || _pauses.HasDone;
+        bool carriesData = inTransaction is not null || !Analyzer.Stats.IsEmpty || _rawCount > 0 || _pauses.HasPending;
         if (!carriesData && !_pulsing) return true;
         try
         {
@@ -264,8 +264,7 @@ public sealed class Recorder
 
     /// <summary>
     /// Base en faute (aucune écriture possible) ou refus depuis <see cref="MaxFailingMs"/> : ce qui
-    /// attend est abandonné, pour que la mémoire ne grandisse pas sans fin. Les périodes rattrapées
-    /// au démarrage (deux au plus) restent : le premier lot réussi réécrit le pouls d'où elles viennent.
+    /// attend est abandonné (mémoire bornée), sauf les périodes rattrapées au démarrage (deux au plus).
     /// </summary>
     private void OnRefused(long nowMs)
     {
