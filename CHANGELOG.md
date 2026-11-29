@@ -447,6 +447,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the header explains the key states that offer no
+  unlock button. It says "Chiffrement non configuré" with a Configurer button
+  that opens the setup wizard, "Aucun déverrouillage disponible" when neither
+  Windows Hello nor a recovery phrase is stored, and "État du chiffrement
+  inconnu" when the key state cannot be read, instead of showing nothing.
+
 - `KeyStats.Agent`: the notification icon is drawn at the scale of the primary
   screen, and redrawn when that scale or the display changes, instead of
   keeping its start-up size and being stretched by Explorer (#53).

@@ -4,7 +4,8 @@ import { getJson } from "./api.js";
 import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
 import { parseRoute } from "./route.js";
-import { showError, showLoadingLater, showPending } from "./states.js";
+import { keyHeader } from "./key-state.js";
+import { el, showError, showLoadingLater, showPending } from "./states.js";
 import { openSetup } from "./setup.js";
 import { initUnlock } from "./unlock.js";
 
@@ -35,17 +36,26 @@ async function refreshStatus() {
     getJson("/api/key"),
   ]);
   status = s.status === "fulfilled" ? s.value : status;
+  // Un échec de lecture rend l'état inconnu (null) : il n'est ni verrouillé ni déverrouillé.
   key = k.status === "fulfilled" ? k.value : null;
   $("agent-on").hidden = s.status !== "fulfilled" || !status.agentRunning;
   $("agent-off").hidden = s.status !== "fulfilled" || status.agentRunning;
-  const setup = key && key.setup;
-  $("key-locked").hidden = !setup || key.unlocked;
-  $("key-open").hidden = !setup || !key.unlocked;
-  const canUnlock = setup && !key.unlocked && (key.hello || key.passphrase);
-  $("unlock-open").hidden = !canUnlock;
-  $("key-lock").hidden = !setup || !key.unlocked;
-  document.querySelector(".pill-sep").hidden =
-    s.status !== "fulfilled" || !setup;
+  const shown = keyHeader(key);
+  $("key-locked").hidden = !shown.locked;
+  $("key-open").hidden = !shown.open;
+  $("unlock-open").hidden = !shown.unlock;
+  $("key-lock").hidden = !shown.lock;
+  $("setup-open").hidden = !shown.setup;
+  const note = $("key-note");
+  note.hidden = !shown.note;
+  if (shown.note) {
+    note.title = shown.note.title;
+    note.replaceChildren(
+      shown.note.text,
+      el("span", "sr-only", ` : ${shown.note.title}`),
+    );
+  }
+  document.querySelector(".pill-sep").hidden = s.status !== "fulfilled";
 }
 
 function renderNav(id, filters) {
@@ -106,6 +116,11 @@ async function render() {
   }
 }
 
+/** L'assistant couvre la fenêtre jusqu'à ce que le chiffrement soit configuré. */
+function setup() {
+  openSetup(() => refreshStatus().then(render));
+}
+
 async function start() {
   await Promise.allSettled([refreshStatus(), loadOptions()]);
   window.addEventListener("hashchange", render);
@@ -116,8 +131,9 @@ async function start() {
     await refreshStatus();
     if (status.agentRunning !== before) render();
   });
+  $("setup-open").addEventListener("click", setup);
   // Premier lancement : l'assistant couvre la fenêtre jusqu'à ce que le chiffrement soit configuré.
-  if (key && !key.setup) openSetup(() => refreshStatus().then(render));
+  if (key && !key.setup) setup();
   else render();
 }
 
