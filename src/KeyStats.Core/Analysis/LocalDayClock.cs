@@ -66,6 +66,9 @@ public sealed class LocalDayClock
         return new DateTimeOffset(dt, offset).ToUnixTimeMilliseconds();
     }
 
+    /// <summary>Décalage du fuseau à cet instant, en minutes (heure locale = UTC + décalage).</summary>
+    public int UtcOffsetMinutes(long ms) => (int)_zone.GetUtcOffset(DateTimeOffset.FromUnixTimeMilliseconds(ms)).TotalMinutes;
+
     public static long MinuteOf(long ms) => Math.DivRem(ms, 60_000, out long r) - (r < 0 ? 1 : 0);
 
     public static long HourOf(long ms) => Math.DivRem(ms, 3_600_000, out long r) - (r < 0 ? 1 : 0);
