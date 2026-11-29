@@ -56,15 +56,29 @@ export function costCard(cost) {
   return { ...card, body };
 }
 
+/** Ctrl + Retour arrière après un clic, une flèche ou un changement de fenêtre : effacement inconnu. */
+const unknownWord = (count) =>
+  `${nf.format(count)} ${count > 1 ? "appuis" : "appui"} sur un texte inconnu`;
+
 export function deletionCard(deletion) {
+  const { presses, held, word, wordPresses, wordUnknown = 0 } = deletion;
   const card = {
     title: "Manière d'effacer",
-    note: "Part des caractères effacés selon la méthode, sur toute la frappe, code compris.",
+    note:
+      "Part des caractères effacés selon la méthode, sur toute la frappe, code compris." +
+      (wordUnknown
+        ? " Les Ctrl + Retour arrière sur un texte inconnu (après un clic, une flèche ou un changement de fenêtre) effacent un nombre de caractères qu'on ignore : ils n'entrent pas dans ces parts."
+        : ""),
     wide: true,
   };
-  const { presses, held, word, wordPresses } = deletion;
   const total = presses + held + word;
-  if (!total) return { ...card, empty: "Aucun effacement sur cette période." };
+  if (!total)
+    return {
+      ...card,
+      empty: wordUnknown
+        ? `Aucun effacement mesuré sur cette période. Ctrl + Retour arrière : ${unknownWord(wordUnknown)}.`
+        : "Aucun effacement sur cette période.",
+    };
   const perWord = wordPresses
     ? ` · au moins ${nf1.format(word / wordPresses)} caractères en moyenne`
     : "";
@@ -81,14 +95,21 @@ export function deletionCard(deletion) {
       "la répétition automatique efface en rafale",
       "--chart-typing",
     ],
-    [word, "Ctrl + Retour arrière", `un mot entier${perWord}`, "--chart-green"],
+    [
+      word,
+      "Ctrl + Retour arrière",
+      `un mot entier${perWord}`,
+      "--chart-green",
+      wordUnknown ? `+ ${unknownWord(wordUnknown)}, hors de la part` : "",
+    ],
   ];
   const keys = el("div", "typos-ways");
-  for (const [value, label, detail, color] of ways) {
+  for (const [value, label, detail, color, extra] of ways) {
     const text = el("div");
     const title = el("div", "typos-way-title", `${label} `);
     title.append(el("span", "typos-muted", pct(value / total)));
     text.append(title, el("div", "typos-muted", detail));
+    if (extra) text.append(el("div", "typos-muted", extra));
     const item = el("div", "typos-way");
     item.append(swatch(color), text);
     keys.append(item);
