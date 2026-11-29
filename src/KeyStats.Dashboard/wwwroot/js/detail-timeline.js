@@ -88,6 +88,7 @@ let hintSerial = 0;
  * doublent droite et gauche, comme pour tout curseur ; les pages sautent une fenêtre de span ms.
  */
 export function keyTarget(presses, sel, key, span) {
+  if (!presses.length) return null;
   const last = presses.length - 1;
   const at = presses[sel].downMs;
   switch (key) {
@@ -115,9 +116,24 @@ export function keyTarget(presses, sel, key, span) {
   }
 }
 
-/** Indices gardés dans le tableau masqué, et nombre d'appuis laissés de côté. */
+/** Indices gardés dans le tableau masqué, plafond appliqué et nombre d'appuis laissés de côté. */
 export function tableRows(shown, cap = tableCap) {
-  return { rows: shown.slice(0, cap), left: Math.max(0, shown.length - cap) };
+  return {
+    rows: shown.slice(0, cap),
+    cap,
+    left: Math.max(0, shown.length - cap),
+  };
+}
+
+/** Enveloppe fn(from, span, …) pour ne l'appeler que si la fenêtre a changé depuis l'appel d'avant. */
+export function onWindowChange(fn) {
+  let last = null;
+  return (from, span, ...rest) => {
+    const key = `${from}/${span}`;
+    if (key === last) return;
+    last = key;
+    fn(from, span, ...rest);
+  };
 }
 
 /** Ligne du tableau pour l'appui i, dans l'ordre de columns. */
@@ -177,13 +193,9 @@ export function timeline(presses, durationMs, sessionText) {
   /** Pas du curseur de position : la fenêtre en notches crans, le dernier cran touche la fin. */
   const notch = () => span / notches;
 
-  /** Fenêtre du dernier remplissage du tableau : choisir un appui ne la change pas. */
-  let filled = null;
-  function fill(shown) {
-    const shownWindow = `${from}/${span}`;
-    if (shownWindow === filled) return;
-    filled = shownWindow;
-    const { rows, left } = tableRows(shown);
+  /** Rempli seulement quand la fenêtre change : choisir un appui ne la change pas. */
+  const fill = onWindowChange((_from, _span, shown) => {
+    const { rows, cap, left } = tableRows(shown);
     fillTable(
       table,
       columns,
@@ -194,10 +206,10 @@ export function timeline(presses, durationMs, sessionText) {
         el(
           "caption",
           null,
-          `Les ${nf.format(tableCap)} premiers appuis de la fenêtre ; zoomer ou déplacer la fenêtre pour les ${nf.format(left)} autres.`,
+          `Les ${nf.format(cap)} premiers appuis de la fenêtre ; zoomer ou déplacer la fenêtre pour les ${nf.format(left)} autres.`,
         ),
       );
-  }
+  });
 
   function draw() {
     const to = from + span;
@@ -209,7 +221,7 @@ export function timeline(presses, durationMs, sessionText) {
       "aria-valuetext",
       `${keyFull(p.key)}, enfoncée à ${offset(p.downMs)}, durée d'appui ${row(presses, sel)[2]}`,
     );
-    fill(shown);
+    fill(from, span, shown);
     note.textContent = `${sessionText} · fenêtre affichée : ${range}`;
     position.hidden = span >= total;
     position.max = String(Math.ceil((total - span) / notch()));

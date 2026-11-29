@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import {
   keyTarget,
+  onWindowChange,
   tableRows,
 } from "../../src/KeyStats.Dashboard/wwwroot/js/detail-timeline.js";
 
@@ -33,6 +34,7 @@ test("PageUp and PageDown move by one window of time", () => {
 test("other keys are not handled", () => {
   assert.equal(keyTarget(presses, 4, "Tab", 250), null);
   assert.equal(keyTarget(presses, 4, "a", 250), null);
+  assert.equal(keyTarget([], 0, "ArrowRight", 250), null);
 });
 
 test("the hidden table keeps at most the cap and says how many are left out", () => {
@@ -41,5 +43,21 @@ test("the hidden table keeps at most the cap and says how many are left out", ()
   assert.equal(rows.length, 200);
   assert.equal(rows[0], 0);
   assert.equal(left, 250);
-  assert.deepEqual(tableRows([3, 4], 200), { rows: [3, 4], left: 0 });
+  assert.deepEqual(tableRows([3, 4], 200), { rows: [3, 4], cap: 200, left: 0 });
+});
+
+test("the hidden table is refilled only when the shown window changes", () => {
+  const calls = [];
+  const fill = onWindowChange((from, span, shown) =>
+    calls.push([from, span, shown]),
+  );
+  fill(0, 1000, [0, 1]);
+  fill(0, 1000, [0, 1]); // seul l'appui choisi a bougé
+  fill(200, 1000, [2, 3]);
+  fill(200, 500, [2]);
+  assert.deepEqual(calls, [
+    [0, 1000, [0, 1]],
+    [200, 1000, [2, 3]],
+    [200, 500, [2]],
+  ]);
 });
