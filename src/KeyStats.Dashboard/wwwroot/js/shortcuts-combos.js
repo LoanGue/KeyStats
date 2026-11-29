@@ -69,7 +69,11 @@ function navigable(cells, detail) {
         () => (detail.textContent = td.dataset.detail),
       );
       td.addEventListener("mouseleave", () => {
-        if (document.activeElement !== td) hint();
+        // Revenir à la case focalisée s'il y en a une, sinon à l'aide.
+        const focused = cells.flat().includes(document.activeElement);
+        detail.textContent = focused
+          ? document.activeElement.dataset.detail
+          : detailHint;
       });
       td.addEventListener("keydown", (event) => {
         const next = moveCell([r, c], event.key, cells.length, row.length);
