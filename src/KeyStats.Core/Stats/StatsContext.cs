@@ -29,7 +29,8 @@ public sealed class StatsContext(KeyStatsDb db, Func<long> nowMs, TimeZoneInfo? 
     /// <summary>Premier jour qui a des statistiques ; null pour une base vide.</summary>
     public int? FirstDay => db.Scalar("SELECT MIN(day) FROM day_metric") is long day ? (int)day : null;
 
-    public StatsFilter? Filter(WebQuery query) => StatsFilter.Parse(query, Today, FirstDay);
+    /// <summary>Filtres de la requête ; le premier jour n'est lu en base que pour <c>period=all</c>.</summary>
+    public StatsFilter? Filter(WebQuery query) => StatsFilter.Parse(query, Today, () => FirstDay);
 
     /// <summary>Réponse JSON de <paramref name="read"/> ; 400 si les filtres sont invalides.</summary>
     public WebResponse Respond<T>(WebQuery query, Func<StatsFilter, T> read, JsonTypeInfo<T> type)

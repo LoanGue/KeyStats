@@ -36,13 +36,26 @@ public sealed class StatsFilterTests : IDisposable
         Assert.Equal(f.Range.Days, f.Previous!.Value.Days);
     }
 
+    [Theory]
+    [InlineData("period=day", 0)]
+    [InlineData("period=week", 0)]
+    [InlineData("period=year&app=3", 0)]
+    [InlineData("period=all", 1)]
+    [InlineData("period=all&app=x", 0)]
+    public void Premier_jour_lu_seulement_pour_tout(string query, int reads)
+    {
+        int n = 0;
+        StatsFilter.Parse(WebQuery.Parse(query), Today, () => { n++; return 20200101; });
+        Assert.Equal(reads, n);
+    }
+
     [Fact]
     public void Tout_part_du_premier_jour_sans_periode_precedente()
     {
         var f = StatsFilter.Parse(WebQuery.Parse("period=all"), Today, 20260301)!;
         Assert.Equal(new DayRange(20260301, Today), f.Range);
         Assert.Null(f.Previous);
-        Assert.Equal(new DayRange(Today, Today), StatsFilter.Parse(WebQuery.Parse("period=all"), Today, null)!.Range);
+        Assert.Equal(new DayRange(Today, Today), StatsFilter.Parse(WebQuery.Parse("period=all"), Today, (int?)null)!.Range);
     }
 
     [Theory]
@@ -53,17 +66,17 @@ public sealed class StatsFilterTests : IDisposable
     [InlineData("device=1e3")]
     [InlineData("app=99999999999")]
     public void Parametre_invalide_refuse(string query) =>
-        Assert.Null(StatsFilter.Parse(WebQuery.Parse(query), Today, null));
+        Assert.Null(StatsFilter.Parse(WebQuery.Parse(query), Today, (int?)null));
 
     [Fact]
     public void Condition_sur_les_sessions()
     {
-        var f = StatsFilter.Parse(WebQuery.Parse("app=3&kind=code&device=2"), Today, null)!;
+        var f = StatsFilter.Parse(WebQuery.Parse("app=3&kind=code&device=2"), Today, (int?)null)!;
         Assert.True(f.HasSessionFilter);
         var (sql, values) = f.SessionWhere(f.Range);
         Assert.Equal("day >= $from AND day <= $to AND app_id = $app AND kind = $kind AND device_id = $device", sql);
         Assert.Equal([20261121, Today, 3, (int)SessionKind.Code, 2], values);
-        Assert.False(StatsFilter.Parse(WebQuery.Empty, Today, null)!.HasSessionFilter);
+        Assert.False(StatsFilter.Parse(WebQuery.Empty, Today, (int?)null)!.HasSessionFilter);
     }
 
     [Fact]
