@@ -339,7 +339,7 @@ public sealed class Analyzer
                     char dead = _dead;
                     _dead = '\0';
                     char composed = DeadKeys.Compose(dead, c);
-                    if (composed != '\0') Emit(composed, ms, repeat);
+                    if (composed != '\0') Emit(composed, ms, repeat, composed: true);
                     else
                     {
                         // Pas de composition : Windows sort l'accent seul puis la lettre.
@@ -406,11 +406,11 @@ public sealed class Analyzer
         _stats.AddMetric(_stats.DayKey(ms), first + (c - '0'), 1);
     }
 
-    private void Emit(char c, long ms, bool isolated)
+    private void Emit(char c, long ms, bool isolated, bool composed = false)
     {
         _stats.AddChars(ms, _appId, 1);
         _corrections.OnChar(c, ms);
-        _session.OnChar(c, ms, isolated);
+        _session.OnChar(c, ms, isolated, composed);
         _live?.OnChar(ms, c);
         // Entrée : l'appli peut indenter, valider un formulaire, envoyer un message…
         if (c == '\n') _corrections.Invalidate();

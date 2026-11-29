@@ -26,6 +26,17 @@ public sealed class RhythmMeterTests
     }
 
     [Fact]
+    public void Lettre_composee_avec_une_touche_morte_hors_des_intervalles()
+    {
+        // 25 intervalles dans les mots, dont 3 qui finissent sur ê (touche morte puis e) : deux appuis pour une lettre.
+        var stats = new Typist().Type("la fête du chat dort même sur la tête du salon").Analyze();
+
+        Assert.Equal(SessionKind.Prose, Assert.Single(stats.PendingSessions).Kind);
+        Assert.Equal(22, Metric(stats, DayMetric.RhythmIntervals));
+        Assert.Equal(22, Ratios(stats)[LogScale.IntervalRatio.Bucket(1)]);
+    }
+
+    [Fact]
     public void Arret_au_milieu_d_un_mot_est_un_accroc()
     {
         var stats = new Typist().Type("le chat dort sur le ca").Wait(1200).Type("napé du salon depuis ce matin").Analyze();

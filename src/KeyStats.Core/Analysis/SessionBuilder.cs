@@ -44,7 +44,10 @@ public sealed class SessionRecord
 }
 
 /// <summary>Un caractère tapé pendant la session, avec le précédent pour les bigrammes ('\0' : pas de bigramme).</summary>
-/// <remarks><c>LatencyMs</c> est borné pour les bigrammes, <c>GapMs</c> au temps actif ; -1 au-delà ou sans précédent.</remarks>
+/// <remarks>
+/// <c>LatencyMs</c> est borné pour les bigrammes, <c>GapMs</c> au temps actif ; -1 au-delà, sans précédent
+/// ou pour une lettre composée avec une touche morte.
+/// </remarks>
 internal readonly record struct CharObservation(char C, char Prev, short LatencyMs, short GapMs);
 
 /// <summary>
@@ -147,8 +150,10 @@ public sealed class SessionBuilder : ICorrectionSink
     /// <summary>
     /// Un caractère produit. <paramref name="isolated"/> : pas de bigramme avec le précédent ni avec
     /// le suivant (répétition automatique, caractère sorti d'une touche morte sans composition).
+    /// <paramref name="composed"/> : lettre composée avec une touche morte (ê = ^ puis e) ; l'écart qui
+    /// y mène compte deux appuis, il n'entre pas dans la mesure du rythme.
     /// </summary>
-    public void OnChar(char c, long ms, bool isolated)
+    public void OnChar(char c, long ms, bool isolated, bool composed = false)
     {
         _produced++;
         if (_counted) _countedChars++;
@@ -160,7 +165,7 @@ public sealed class SessionBuilder : ICorrectionSink
         char prev = isolated ? '\0' : _prev;
         long latency = ms - _prevMs;
         short lat = prev != '\0' ? Bounded(latency, _s.BigramMaxLatencyMs) : (short)-1;
-        short gap = prev != '\0' ? Bounded(latency, _s.ActiveGapMs) : (short)-1;
+        short gap = prev != '\0' && !composed ? Bounded(latency, _s.ActiveGapMs) : (short)-1;
         _chars.Add(new CharObservation(c, prev, lat, gap));
         _prev = isolated ? '\0' : c;
         _prevMs = ms;
