@@ -462,9 +462,11 @@ All notable changes to this project are documented here. The format follows
 
 - `KeyStats.Core`: each session stores the UTC offset of the time zone in
   force when it started (schema version 3, `session.utc_offset_min`), and
-  `/api/speed` returns its `localHour`, so the hour of a session no longer
-  follows a later time-zone change (#186). Sessions written before stay
-  without an offset (`localHour` null) until recomputed from the raw data.
+  `/api/speed` returns its `localHour`, the hour in the zone where it was
+  typed, which a later time-zone change no longer moves (#186). The speed page
+  still uses the browser's hour until it reads this field (#493). Sessions
+  written before stay without an offset (`localHour` null) until recomputed
+  from the raw data.
 - `KeyStats.Core`: the key-by-key export takes the key under the session lock
   one day at a time, so locking the dashboard during a long export waits for
   the current day only; the file already started is then deleted and the
