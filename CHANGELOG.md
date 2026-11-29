@@ -501,8 +501,8 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - `KeyStats.Dashboard`: the combinations matrix of the Raccourcis page is a
-  `grid` with `gridcell` cells, so screen readers switch to focus mode inside
-  it and the arrow keys reach the matrix in browse mode too (#467). The
+  `grid` with `gridcell` cells, so screen readers switch to focus mode when a
+  cell takes focus and the arrow keys reach the matrix (#467). The
   roving tab stop and the detail line are covered by a test on the fake
   document (#468).
 
