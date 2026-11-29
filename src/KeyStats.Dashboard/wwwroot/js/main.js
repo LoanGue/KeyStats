@@ -104,7 +104,7 @@ async function render() {
     // Relit l'état de la clé pour l'en-tête, sans redessiner la vue.
     refreshKey: refreshStatus,
     // Avis sous l'en-tête, pour une réponse arrivée après que sa carte a quitté la page.
-    notify: (text) => showNotice($("app-notice"), text),
+    notify: (text) => showNotice($("app-notice"), text, $("page-title")),
     // Une vue plus récente a pu être demandée pendant le chargement.
     isCurrent: () => current === renderId,
   };

@@ -10,6 +10,10 @@ function fakeNode(tag) {
     tag,
     children: [],
     textContent: "",
+    focused: false,
+    focus() {
+      this.focused = true;
+    },
     replaceChildren(...nodes) {
       this.children = nodes;
     },
@@ -35,6 +39,14 @@ test("a notice shows its text with a close button that empties the region", () =
   assert.equal(close.type, "button");
   close.click();
   assert.deepEqual(region.children, []);
+});
+
+test("closing a notice moves the focus to the given node", () => {
+  const region = fakeNode("div");
+  const title = fakeNode("h1");
+  showNotice(region, "Phrase changée.", title);
+  region.children[1].click();
+  assert.equal(title.focused, true);
 });
 
 test("a new notice replaces the previous one", () => {
