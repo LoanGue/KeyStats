@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using KeyStats.Core.Crypto;
 using KeyStats.Core.Stats;
+using KeyStats.Core.Storage;
 using KeyStats.Core.Web;
 
 namespace KeyStats.Core.Tests;
@@ -11,18 +13,21 @@ public sealed class ExportApiTests : IDisposable
     private static readonly long Now = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
     private readonly TempDb _tmp = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("keystats-export-api-").FullName;
+    private const string Phrase = "cheval agrafe batterie";
     private readonly FakePicker _picker = new();
+    private readonly KeySession _session = new();
     private readonly WebRouter _router = new(Path.GetTempPath());
 
     public ExportApiTests()
     {
         _tmp.Db.Exec("INSERT INTO day_metric VALUES (20261101, 0, 1)");
         _picker.Answer = _folder;
-        ExportApi.Register(_router, new StatsContext(_tmp.Db, () => Now, TimeZoneInfo.Utc), _tmp.DbPath, _picker, @"C:\Documents");
+        ExportApi.Register(_router, new StatsContext(_tmp.Db, () => Now, TimeZoneInfo.Utc), _tmp.DbPath, _session, _picker, @"C:\Documents");
     }
 
     public void Dispose()
     {
+        _session.Dispose();
         _tmp.Dispose();
         Directory.Delete(_folder, recursive: true);
     }
@@ -116,6 +121,59 @@ public sealed class ExportApiTests : IDisposable
         // Un dossier à la place du fichier temporaire : l'écriture échoue.
         Directory.CreateDirectory(Path.Combine(_folder, "keystats-jours-2026-11-01_2026-11-27.csv.tmp"));
         var response = await Send("""{"filters":"period=all","days":true}""");
-        Assert.Equal("""{"outcome":"failed","folder":null,"files":[]}""", Encoding.UTF8.GetString(response.Body));
+        Assert.Equal("""{"outcome":"failed","folder":null,"files":[],"unreadable":0}""", Encoding.UTF8.GetString(response.Body));
+    }
+
+    /// <summary>Chiffrement configuré et une frappe le 2 novembre dans le brut.</summary>
+    private void Record()
+    {
+        using var key = KeySetup.TryWrite(_tmp.Db, Phrase, null, 1, 100_000)!;
+        long ms = new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        using var writer = new RawArchiveWriter(_tmp.Db, key.PublicKey, new TitleHasher(TitleHasher.NewKey()));
+        writer.WriteBlock([new(ms, Input.EventKind.KeyDown, 0x12, 0)], null, ms);
+    }
+
+    [Fact]
+    public async Task Detail_verrouille_refuse_sans_ouvrir_la_fenetre()
+    {
+        Record();
+        var outcome = await Export("""{"filters":"period=all","days":true,"detail":true}""");
+        Assert.Equal("locked", outcome.GetProperty("outcome").GetString());
+        Assert.Equal(0, _picker.Opened);
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public async Task Detail_deverrouille_ecrit_le_fichier_touche_par_touche()
+    {
+        Record();
+        Assert.True(_session.TryUnlockWithPassphrase(_tmp.Db, Phrase));
+        var outcome = await Export("""{"filters":"period=all","from":"2026-11-02","to":"2026-11-02","detail":true}""");
+        Assert.Equal("done", outcome.GetProperty("outcome").GetString());
+        Assert.Equal(["keystats-frappes-2026-11-02_2026-11-02.csv"], Files(outcome));
+        string csv = File.ReadAllText(Path.Combine(_folder, "keystats-frappes-2026-11-02_2026-11-02.csv"));
+        Assert.Contains(";appui;E;0x012", csv, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Detail_et_statistiques_dans_le_meme_dossier()
+    {
+        Record();
+        Assert.True(_session.TryUnlockWithPassphrase(_tmp.Db, Phrase));
+        var outcome = await Export("""{"filters":"period=all","days":true,"detail":true}""");
+        Assert.Equal(["keystats-jours-2026-11-01_2026-11-27.csv", "keystats-frappes-2026-11-01_2026-11-27.csv"], Files(outcome));
+    }
+
+    [Fact]
+    public async Task Echec_des_statistiques_efface_le_detail_deja_ecrit()
+    {
+        Record();
+        Assert.True(_session.TryUnlockWithPassphrase(_tmp.Db, Phrase));
+        // Un dossier à la place du fichier temporaire des statistiques : leur écriture échoue après le détail.
+        string blocker = Path.Combine(_folder, "keystats-jours-2026-11-01_2026-11-27.csv.tmp");
+        Directory.CreateDirectory(blocker);
+        var outcome = await Export("""{"filters":"period=all","days":true,"detail":true}""");
+        Assert.Equal("failed", outcome.GetProperty("outcome").GetString());
+        Assert.Equal([blocker], Directory.GetFileSystemEntries(_folder));
     }
 }
