@@ -169,6 +169,8 @@ export function exportCard(ctx) {
     }
     run.disabled = false;
     if (result.outcome === "locked") return locked();
+    // Chaque export du détail demande un nouvel accord.
+    if (result.outcome === "done") warn.consent.checked = false;
     const [text, bad] = describe(result);
     status.show(text, bad);
     if (!section.contains(document.activeElement)) run.focus();
@@ -183,16 +185,21 @@ export function exportCard(ctx) {
   return section;
 }
 
+/** Blocs du brut illisibles, absents du détail touche par touche. */
+function lost(n) {
+  if (!n) return "";
+  return n === 1
+    ? " Un bloc du brut n'a pas pu être déchiffré : il manque au détail touche par touche."
+    : ` ${n} blocs du brut n'ont pas pu être déchiffrés : ils manquent au détail touche par touche.`;
+}
+
 function describe(result) {
   if (result.error) return [failure(result.error), true];
   if (result.outcome === "cancelled") return [""];
   if (result.outcome === "invalid") return [texts.invalid, true];
   if (result.outcome !== "done") return [texts.failed, true];
   const n = result.files.length;
-  const lost = result.unreadable
-    ? ` ${result.unreadable === 1 ? "Un bloc du brut n'a pas pu être déchiffré : il manque" : `${result.unreadable} blocs du brut n'ont pas pu être déchiffrés : ils manquent`} au détail touche par touche.`
-    : "";
   return [
-    `${n === 1 ? "Fichier écrit" : `${n} fichiers écrits`} dans ${result.folder} : ${result.files.join(", ")}.${lost}`,
+    `${n === 1 ? "Fichier écrit" : `${n} fichiers écrits`} dans ${result.folder} : ${result.files.join(", ")}.${lost(result.unreadable)}`,
   ];
 }
