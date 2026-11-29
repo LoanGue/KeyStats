@@ -42,6 +42,12 @@ KeyStats records keystrokes, so the following count as vulnerabilities:
   aggregated statistics, which are stored in clear, but not the encrypted text and titles.
 - A dump of the dashboard process itself written by Windows Error Reporting can hold the
   passphrase or decrypted text (see "Vie privée" in the README).
+- Changing the recovery passphrase does not rotate the master key. The replaced passphrase
+  envelope is erased from the live database and from the backup mirror at its next run, but
+  the old passphrase still opens any copy of `keystats.db` made before the change (manual
+  copy, File History, cloud sync versions), the mirror until its next run, and a WAL journal
+  whose truncating checkpoint was refused. After a passphrase leak, those copies have to be
+  deleted by hand. A master key rotation is tracked in issue #389, planned after v1.
 
 The design these guarantees rest on is described in the README ("Vie privée") and in
 CLAUDE.md ("Règles impératives").

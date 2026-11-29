@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
 using KeyStats.Agent.Diagnostics;
 using KeyStats.Agent.Interop;
 using KeyStats.Core.Control;
@@ -23,19 +24,24 @@ internal sealed class ControlBridge : IDisposable
 
     private readonly nint _hwnd;
     private readonly string _pipeName;
-    private readonly string? _logPath;
+    private readonly Func<string, NamedPipeServerStream> _createPipe;
     private readonly Lock _gate = new();
     private readonly Timer _retry;
+
+    // Sous _gate : Outage n'admet qu'un essai à la fois.
+    private readonly Outage _outage;
     private ControlServer? _server;
-    private int _failures;
     private bool _closed;
 
     /// <param name="logPath">Journal de diagnostic : code d'erreur au premier échec, nombre d'essais à l'ouverture.</param>
-    internal ControlBridge(nint hwnd, string pipeName, string? logPath, TimeSpan retryPeriod)
+    /// <param name="createPipe">Création du tube, <see cref="PipeApi.Create"/> par défaut ; les tests y gardent la main.</param>
+    internal ControlBridge(nint hwnd, string pipeName, string? logPath, TimeSpan retryPeriod,
+        Func<string, NamedPipeServerStream>? createPipe = null)
     {
         _hwnd = hwnd;
         _pipeName = pipeName;
-        _logPath = logPath;
+        _createPipe = createPipe ?? PipeApi.Create;
+        _outage = new Outage(logPath, "pipe-unavailable", "pipe-open");
         lock (_gate)
         {
             Open();
@@ -91,18 +97,16 @@ internal sealed class ControlBridge : IDisposable
         ControlServer? server = null;
         try
         {
-            server = new ControlServer(_pipeName, Forward, PipeApi.Create);
+            server = new ControlServer(_pipeName, Forward, _createPipe);
             server.Start();
             _server = server;
-            if (_failures > 0) DiagnosticLog.Append(_logPath, "pipe-open", _failures.ToString(CultureInfo.InvariantCulture));
-            _failures = 0;
+            _outage.Succeeded();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             server?.Dispose();
             // Une seule ligne par panne : un essai toutes les 30 s ne doit pas remplir le journal.
-            if (_failures++ == 0)
-                DiagnosticLog.Append(_logPath, "pipe-unavailable", "0x" + e.HResult.ToString("X8", CultureInfo.InvariantCulture));
+            _outage.Failed("0x" + e.HResult.ToString("X8", CultureInfo.InvariantCulture));
         }
     }
 

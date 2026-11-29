@@ -129,6 +129,7 @@ public sealed class ControlServerTests
         Assert.True(entered.Wait(Timeout, TestContext.Current.CancellationToken));
         server.Dispose();
         Assert.Equal(AgentReply.Ok, await send);
+        Assert.True(await Stopped(server));
     }
 
     [Fact]
