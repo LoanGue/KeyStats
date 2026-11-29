@@ -415,6 +415,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: the analyzer's key state (held keys, character keys held,
+  keys held across a mode switch, lock keys) moves to its own `KeyState`
+  module, with no change in behaviour (#293).
 - `README.md` rewritten for the first installable version, in an impersonal
   register: what KeyStats records, privacy guarantees, requirements, install,
   upgrade and uninstall, tray icon, unlock, data and backup locations, build
