@@ -157,8 +157,6 @@ function Stop-KeyStats([string] $InstallDir, [string] $DbPath) {
     }
 }
 
-# Refuses a folder that is not an install folder of KeyStats, so that a mistyped path never
-# mirrors over or deletes unrelated files, and refuses any overlap with the data folder.
 # Full path of the install folder, without a trailing backslash (it would escape robocopy's closing
 # quote). A drive or share root is refused: trimmed, 'C:\' would become 'C:', the drive's current folder.
 function Resolve-KeyStatsInstallDir([string] $InstallDir) {
@@ -174,6 +172,8 @@ function Test-KeyStatsSdk([string[]] $SdkLines) {
     return [bool] (@($SdkLines) | Where-Object { $_ -match '^10\.' })
 }
 
+# Refuses a folder that is not an install folder of KeyStats, so that a mistyped path never
+# mirrors over or deletes unrelated files, and refuses any overlap with the data folder.
 function Assert-KeyStatsInstallDir([string] $InstallDir, [string] $DataDir) {
     $install = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\') + '\'
     $data = [IO.Path]::GetFullPath($DataDir).TrimEnd('\') + '\'
