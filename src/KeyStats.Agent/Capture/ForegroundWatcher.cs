@@ -27,8 +27,9 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     private FocusCounters _counters;
     private nint _foregroundHook, _nameHook, _window;
     private uint _pid = uint.MaxValue; // aucun processus lu
+    private uint _hostedPid; // appli du Store dans le cadre au premier plan, 0 sinon
     private string _exe = "";
-    private bool _elevated, _excluded;
+    private bool _elevated, _excluded, _frameHost;
 
     public FocusCounters Counters => _counters;
 
@@ -107,10 +108,13 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         if (hwnd == 0) return;
         uint pid;
         _ = WinEvents.GetWindowThreadProcessId(hwnd, &pid);
-        if (pid != _pid) SwitchProcess(pid);
+        // Un autre cadre du Store héberge une autre appli : relu comme un autre processus.
+        if (pid != _pid || (_frameHost && hwnd != _window)) SwitchProcess(pid);
+        if (_frameHost && _hostedPid == 0) AdoptHosted(hwnd);
         _window = hwnd;
         string title = _excluded ? "" : ReadTitle(hwnd);
-        var change = _tracker.Observe(new ForegroundWindow(clock.NowMs(), hwnd, (int)pid, _exe, title, _elevated));
+        uint owner = _hostedPid != 0 ? _hostedPid : pid;
+        var change = _tracker.Observe(new ForegroundWindow(clock.NowMs(), hwnd, (int)owner, _exe, title, _elevated));
         if (change is null) return;
         _counters.Changes++;
         if (change.Flags.HasFlag(FocusState.Excluded)) _counters.Excluded++;
@@ -122,13 +126,29 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     private void SwitchProcess(uint pid)
     {
         _pid = pid;
+        _hostedPid = 0;
         ReadProcess(pid);
+        _frameHost = HostedApp.IsFrameHost(_exe);
         _excluded = _tracker.IsExcluded(_exe);
         Unhook(ref _nameHook);
         if (_excluded || pid == 0) return;
         _nameHook = WinEvents.SetWinEventHook(WinEvents.EVENT_OBJECT_NAMECHANGE, WinEvents.EVENT_OBJECT_NAMECHANGE, 0,
             &OnEvent, pid, 0, WinEvents.WINEVENT_OUTOFCONTEXT);
         if (_nameHook == 0) _counters.HookErrors++;
+    }
+
+    /// <summary>
+    /// Cadre du Store : nom, élévation et exclusion pris de l'appli hébergée dès qu'elle a sa fenêtre
+    /// enfant ; essayé à chaque événement du cadre tant qu'elle ne l'a pas. Le crochet des titres reste
+    /// sur le cadre, qui porte le titre.
+    /// </summary>
+    private void AdoptHosted(nint frame)
+    {
+        uint hosted = HostedApp.Find(frame, _pid);
+        if (hosted == 0) return;
+        _hostedPid = hosted;
+        ReadProcess(hosted);
+        _excluded = _tracker.IsExcluded(_exe);
     }
 
     /// <summary>

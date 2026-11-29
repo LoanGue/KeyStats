@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Security
 
+- `KeyStats.Agent`: exclusions apply to Store (UWP) apps, whose foreground
+  window belongs to `ApplicationFrameHost.exe`: the executable, elevation and
+  exclusion are taken from the hosted app's process, found among the frame's
+  child windows (#16).
 - `KeyStats.Agent`: the control pipe is created with `CreateNamedPipeW` and
   `PIPE_REJECT_REMOTE_CLIENTS`, which `NamedPipeServerStream` cannot set, so
   a client connecting over the network is refused even with the current
