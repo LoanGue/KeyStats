@@ -1,5 +1,6 @@
 using KeyStats.Core.Analysis;
 using KeyStats.Core.Input;
+using KeyStats.Core.Stats;
 using KeyStats.Core.Text;
 
 namespace KeyStats.Core.Tests;
@@ -352,4 +353,29 @@ public sealed class LayoutTableTests
         Assert.Throws<InvalidDataException>(() => LayoutTable.Deserialize(data));
         Assert.Throws<InvalidDataException>(() => LayoutTable.Deserialize([]));
     }
+
+    [Theory]
+    [InlineData('/', 0x34, 1)]
+    [InlineData('+', 0x0D, 1)]
+    [InlineData('*', 0x2B, 0)]
+    [InlineData('-', 0x07, 0)]
+    [InlineData('1', 0x02, 1)]
+    public void Caractere_double_par_le_pave_rendu_par_le_bloc_principal(char c, int key, int slot)
+    {
+        Assert.True(LayoutTable.FrenchAzerty.TryFindKey(c, out ushort k, out int s));
+        Assert.Equal((key, slot), (k, s));
+    }
+
+    [Fact]
+    public void Operateur_du_pave_seul_reste_au_pave()
+    {
+        var t = new LayoutTable("test", hasAltGr: false);
+        t.Set(KeyCode.NumDivide, 0, '/');
+        Assert.True(t.TryFindKey('/', out ushort k, out _));
+        Assert.Equal(KeyCode.NumDivide, k);
+    }
+
+    [Fact]
+    public void Barre_oblique_et_point_d_exclamation_sont_voisins() =>
+        Assert.True(TypoDayTables.AreNeighbors('/', '!'));
 }
