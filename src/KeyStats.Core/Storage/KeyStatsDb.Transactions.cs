@@ -34,7 +34,8 @@ public sealed partial class KeyStatsDb
 
     /// <summary>
     /// Vrai après un vidage du journal refusé (<see cref="TruncateWalOrRetryLater"/>) et pas encore réussi :
-    /// le journal peut encore garder des pages effacées. Retenté à la fermeture de la connexion.
+    /// le journal peut encore garder des pages effacées. Retenté par <see cref="RetryWalTruncate"/> et à la
+    /// fermeture de la connexion.
     /// </summary>
     public bool WalTruncatePending { get; private set; }
 
@@ -51,6 +52,26 @@ public sealed partial class KeyStatsDb
         WalTruncatePending = !done;
         if (!done) WalTruncateRefusals++;
         return done;
+    }
+
+    /// <summary>
+    /// Retente un vidage refusé plus tôt (<see cref="WalTruncatePending"/>), hors transaction ; sans effet sinon.
+    /// Un nouveau refus reste en attente et compte dans <see cref="WalTruncateRefusals"/>, une base en erreur
+    /// aussi, sans exception : l'appelant (verrouillage, sauvegarde) ne doit pas échouer pour autant.
+    /// </summary>
+    /// <returns>Vrai s'il ne reste plus de vidage en attente.</returns>
+    public bool RetryWalTruncate()
+    {
+        if (!WalTruncatePending || _inTransaction) return !WalTruncatePending;
+        try
+        {
+            return TruncateWalOrRetryLater();
+        }
+        catch (SqliteException)
+        {
+            WalTruncateRefusals++;
+            return false;
+        }
     }
 
     public sealed class DbTransaction : IDisposable

@@ -35,7 +35,12 @@ public static class BackupApi
 {
     public const string Path = "/api/backup", FolderPath = Path + "/folder", RunPath = Path + "/run";
 
-    public static void Register(WebRouter router, string dbPath, IFolderPicker picker, IAgentControl agent, Func<long> nowMs)
+    /// <param name="beforeRun">
+    /// Appelé sur le thread de l'interface avant chaque copie : le tableau de bord y retente le vidage du journal
+    /// refusé après un changement de clé (<see cref="KeyStatsDb.RetryWalTruncate"/>).
+    /// </param>
+    public static void Register(WebRouter router, string dbPath, IFolderPicker picker, IAgentControl agent, Func<long> nowMs,
+        Action? beforeRun = null)
     {
         ArgumentNullException.ThrowIfNull(router);
         ArgumentException.ThrowIfNullOrEmpty(dbPath);
@@ -53,7 +58,7 @@ public static class BackupApi
             bool applied = outcome == "saved" && await agent.ReloadAsync().ConfigureAwait(true);
             return Respond(outcome, applied, dbPath);
         });
-        router.Post(RunPath, async _ => Respond(await RunAsync(dbPath, nowMs, running).ConfigureAwait(true), false, dbPath));
+        router.Post(RunPath, async _ => Respond(await RunAsync(dbPath, nowMs, running, beforeRun).ConfigureAwait(true), false, dbPath));
     }
 
     public static BackupView View(string dbPath)
@@ -94,11 +99,12 @@ public static class BackupApi
     /// Met le miroir à jour hors du thread de l'interface. L'agent peut écrire dans la source pendant ce temps ;
     /// s'il met à jour le même miroir au même moment, l'une des deux copies échoue et le miroir reste entier.
     /// </summary>
-    private static async Task<string> RunAsync(string dbPath, Func<long> nowMs, StrongBox<int> running)
+    private static async Task<string> RunAsync(string dbPath, Func<long> nowMs, StrongBox<int> running, Action? beforeRun)
     {
         if (Interlocked.Exchange(ref running.Value, 1) != 0) return "busy";
         try
         {
+            beforeRun?.Invoke();
             string mirror = BackupMirror.PathFor(dbPath, SettingsStore.Load(SettingsStore.PathFor(dbPath)).Settings.BackupFolder);
             await Task.Run(() => BackupMirror.Run(dbPath, mirror, nowMs())).ConfigureAwait(true);
             return "done";
