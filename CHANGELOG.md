@@ -460,6 +460,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: a refused `settings.json` writes
+  `settings-refused start` or `settings-refused reload` to `agent.log` (#78).
 - `KeyStats.Agent`: a failed nightly backup leaves a trace in `agent.log`
   (#78): `backup-failed <exception type>` at the first failure of an outage,
   `backup-ok <failure count>` at the next success. Writes to `agent.log` are

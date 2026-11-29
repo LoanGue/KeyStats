@@ -49,7 +49,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     {
         _dbPath = dbPath;
         // Un fichier refusé donne les valeurs par défaut : l'agent démarre quand même.
-        var settings = SettingsStore.Load(SettingsStore.PathFor(dbPath)).Settings;
+        var settings = AgentSettings.Load(dbPath, "start").Settings;
         var ring = new EventRing(4096);
         var focus = new FocusChannel();
         _capture = new RawInputCapture(ring, _signal, focus, settings.Exclusions());
@@ -184,7 +184,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     /// </summary>
     private bool Reload()
     {
-        var load = SettingsStore.Load(SettingsStore.PathFor(_dbPath));
+        var load = AgentSettings.Load(_dbPath, "reload");
         if (load.Status == SettingsStatus.Invalid) return false;
         if (!_capture.SetExclusions(load.Settings.Exclusions())) return false;
         _backup.SetFolder(load.Settings.BackupFolder);
