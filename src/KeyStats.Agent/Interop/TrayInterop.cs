@@ -11,7 +11,7 @@ internal static unsafe partial class TrayApi
     public const uint WM_NULL = 0, WM_CONTEXTMENU = 0x007B;
     /// <summary>Icône choisie à la souris ou au clavier (Entrée, Espace), version 4.</summary>
     public const uint NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401;
-    public const uint MF_STRING = 0, MF_GRAYED = 0x1, MF_SEPARATOR = 0x800;
+    public const uint MF_STRING = 0, MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_SEPARATOR = 0x800;
     public const uint TPM_RIGHTBUTTON = 0x2, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100;
     public const int SM_CXSMICON = 49;
     /// <summary>Changements qui peuvent toucher l'échelle de l'écran principal, où vit la zone de notification.</summary>
@@ -33,6 +33,8 @@ internal static unsafe partial class TrayApi
     public static partial int DestroyMenu(nint menu);
     [LibraryImport("user32.dll")]
     public static partial int SetForegroundWindow(nint hwnd);
+    [LibraryImport("user32.dll")]
+    public static partial int IsIconic(nint hwnd);
     [LibraryImport("user32.dll")]
     public static partial int GetSystemMetricsForDpi(int index, uint dpi);
     [LibraryImport("user32.dll")]

@@ -44,6 +44,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Agent`: the tray menu gains « Ouvrir les statistiques », which
+  brings the open dashboard forward or starts it from the agent's folder on
+  the same database, and « Compteur en direct », a check mark that shows or
+  hides the live counter at once and stores `liveCounter.enabled` in
+  `settings.json` (#52). A refused settings file is left as is; the choice
+  then holds until the agent stops. A missing dashboard or a failed start
+  leaves `dashboard-missing` or `dashboard-start-failed` in `agent.log`.
 - `tools/sample-site`: synthetic `/api/*` JSON for every page and a
   `serve.mjs` script (Node, `127.0.0.1` only) that serves `wwwroot` with it,
   so the dashboard pages can be checked in a browser without the WebView2
@@ -472,6 +479,40 @@ All notable changes to this project are documented here. The format follows
   longer counted twice once the agent writes it (#375). A session counts in
   the day it started; each character and bigram now counts in the day it was
   typed.
+- `tools/install.ps1`, `tools/uninstall.ps1`: the WebView2 processes of the
+  data folder's profile are no longer stopped while a dashboard started from
+  another folder (development build) still uses the same data folder; the
+  script warns instead. `-InstallDir` refuses a drive or share root, which
+  the trailing-backslash trim turned into the drive's current folder (#402).
+- `tools/install.ps1`: checks before building that a 10.x SDK is installed
+  (listing the SDKs found otherwise) and that the Visual Studio MSVC x64 tools
+  of the "Desktop development with C++" workload are present, instead of
+  failing inside the NativeAOT publish (#401).
+- `KeyStats.Agent`: the reset written after a ring loss carries the Caps Lock
+  and Num Lock state followed from the Raw Input presses (#32). The capture
+  thread receives no keyboard message, so `GetKeyState` there only gives the
+  state at start-up; a Caps Lock turned on later no longer comes back off
+  after a reset, which decoded letters in the wrong case.
+- `KeyStats.Core`, `KeyStats.Agent`: a backup folder that leads to the data
+  folder by another path (junction, symbolic link, 8.3 short name) is
+  recognised as the data folder: `BackupMirror` refuses to copy the database
+  onto itself, `POST /api/backup/folder` answers `invalid`, and the agent
+  refuses a `settings.json` whose `backupFolder` points there, keeping the
+  defaults at start and the current settings on `reload` (#358, #83). The
+  check drops a probe file in the folder and looks for it in the data folder,
+  without any Win32 call in Core.
+- `KeyStats.Agent`: a window that rewrites its title continuously (progress
+  counter, timer) no longer leaves one focus change per rewrite (#17). A
+  title-only change is kept until the title has held 2 s; a new window or a
+  change of exclusion or elevation still goes through at once.
+  `--probe` prints `titles_held`.
+- `KeyStats.Dashboard`: on a data folder whose volume cannot hold access
+  rules (FAT, some network shares picked through `--db`), the dashboard still
+  refuses to start, since a crash dump could then stay on disk, and now says
+  why instead of the generic start error (#129). The current user's
+  `WindowsIdentity` is read once and disposed. The README and `uninstall.ps1`
+  state that the WebView2 profile, with its write-denying rule, stays in the
+  kept data folder.
 - `KeyStats.Core`: each session stores the UTC offset of the time zone in
   force when it started (schema version 3, `session.utc_offset_min`), and
   `/api/speed` returns its `localHour`, the hour in the zone where it was

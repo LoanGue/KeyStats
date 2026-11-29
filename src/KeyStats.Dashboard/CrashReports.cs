@@ -13,10 +13,16 @@ namespace KeyStats.Dashboard;
 /// Aucun réglage de WebView2 ne coupe Crashpad (<c>--disable-breakpad</c> et <c>--disable-crash-reporter</c>
 /// sont sans effet). Vérifié par <c>Page.crash</c> : sans refus d'écriture, un <c>.dmp</c> de 6 Mo apparaît
 /// dans <c>EBWebView\Crashpad\reports</c> ; avec, plus rien.
+/// Sur un volume sans droits d'accès (FAT, certains partages réseau, choisis par <c>--db</c>), le refus ne peut pas
+/// être posé : le tableau de bord ne démarre pas (<see cref="LockRefusedException"/>), plutôt que de compter sur la
+/// seule suppression, qui laisserait un vidage sur le disque entre le plantage et son passage.
 /// </remarks>
 internal static class CrashReports
 {
     private static readonly string[] Folders = ["reports", "attachments"];
+
+    /// <summary>Compte courant, lu une fois : <see cref="WindowsIdentity"/> tient un jeton à libérer.</summary>
+    private static readonly SecurityIdentifier CurrentUser = ReadCurrentUser();
 
     public static CoreWebView2EnvironmentOptions Options() => new() { IsCustomCrashReportingEnabled = true };
 
@@ -43,16 +49,34 @@ internal static class CrashReports
         };
     }
 
-    /// <summary>Refuse à l'utilisateur courant (donc à Crashpad) d'y créer fichiers et dossiers ; la suppression reste permise.</summary>
+    /// <summary>
+    /// Refuse à l'utilisateur courant (donc à Crashpad) d'y créer fichiers et dossiers ; la suppression reste permise.
+    /// Le refus reste sur le disque après la fermeture, dans le profil (<c>webview\</c> du dossier des données).
+    /// </summary>
+    /// <exception cref="LockRefusedException">Le volume ou le système refuse la règle.</exception>
     private static void DenyWrites(string folder)
     {
         if (string.IsNullOrEmpty(folder)) return;
+        // Hors du bloc : un disque plein ou un dossier en lecture seule n'est pas un volume sans droits d'accès.
         var dir = Directory.CreateDirectory(folder);
-        var acl = dir.GetAccessControl();
-        var user = WindowsIdentity.GetCurrent().User!;
-        acl.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.WriteData | FileSystemRights.AppendData,
-            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
-        dir.SetAccessControl(acl);
+        try
+        {
+            var acl = dir.GetAccessControl();
+            acl.AddAccessRule(new FileSystemAccessRule(CurrentUser, FileSystemRights.WriteData | FileSystemRights.AppendData,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
+            dir.SetAccessControl(acl);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        {
+            // Le message pourrait citer le chemin : seul le refus est rendu.
+            throw new LockRefusedException();
+        }
+    }
+
+    private static SecurityIdentifier ReadCurrentUser()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return identity.User!;
     }
 
     /// <summary>Supprime tout le contenu de <paramref name="folder"/> ; un fichier encore ouvert est laissé au passage suivant.</summary>
@@ -80,3 +104,6 @@ internal static class CrashReports
         }
     }
 }
+
+/// <summary>Le dossier des rapports de plantage ne peut pas refuser l'écriture : le tableau de bord ne démarre pas.</summary>
+internal sealed class LockRefusedException : Exception;

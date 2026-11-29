@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using KeyStats.Core.Analysis;
+using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Settings;
 
@@ -44,6 +45,41 @@ public static class SettingsStore
             return Invalid();
         }
     }
+
+    /// <summary>
+    /// Réglages de l'agent de <paramref name="dbPath"/> : comme <see cref="Load"/>, et un <c>backupFolder</c> où le
+    /// miroir serait la base elle-même (le dossier des données, même par une jonction ou un nom court) refuse le
+    /// fichier. Le tableau de bord lit avec <see cref="Load"/>, pour pouvoir y choisir un autre dossier.
+    /// </summary>
+    public static SettingsLoad LoadFor(string dbPath)
+    {
+        var load = Load(PathFor(dbPath));
+        return load.Settings.BackupFolder is { } folder && IsDataFolder(dbPath, folder) ? Invalid() : load;
+    }
+
+    /// <remarks>
+    /// Un dossier réseau (UNC ou lecteur réseau) n'est pas sondé : hors ligne, l'accès attendrait le délai du réseau
+    /// sur le thread de l'agent, avant le début de la capture. <see cref="BackupMirror.Run"/>, sur le thread de la
+    /// sauvegarde, refuse encore d'y écrire si c'est la base.
+    /// </remarks>
+    private static bool IsDataFolder(string dbPath, string folder)
+    {
+        try
+        {
+            if (IsRemote(folder)) return false;
+            return BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, folder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Chemin que le système refuse : le miroir y échouerait, sans jamais toucher à la base.
+            return false;
+        }
+    }
+
+    /// <summary>Type du lecteur lu dans la table des lecteurs, sans accès au dossier lui-même.</summary>
+    private static bool IsRemote(string folder) =>
+        folder.StartsWith(@"\\", StringComparison.Ordinal)
+        || new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
 
     /// <summary>
     /// Écrit dans un fichier temporaire puis le met à la place : un lecteur, ou le disque après une coupure, voit l'ancien fichier ou le nouveau, jamais un fichier tronqué.

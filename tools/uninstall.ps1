@@ -8,8 +8,10 @@ removes the start-up entry from the per-user Run key, the "KeyStats" Start-menu 
 folder. No administrator rights are needed.
 
 The data folder (%LOCALAPPDATA%\KeyStats: database, settings.json, backup\) is kept, so that a later
-install finds the history again. -RemoveData deletes it as well, after a confirmation prompt that
--Force skips. A backup folder chosen outside the data folder is never deleted.
+install finds the history again. It also keeps the WebView2 profile (webview\), whose crash-report
+folders carry a rule that denies the current user writes; the rule goes with the folder.
+-RemoveData deletes the data folder as well, after a confirmation prompt that -Force skips. A backup
+folder chosen outside the data folder is never deleted.
 
 .PARAMETER InstallDir
 Folder of the binaries. Default: %LOCALAPPDATA%\Programs\KeyStats.
@@ -48,7 +50,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'install-common.ps1')
 
-$InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+$InstallDir = Resolve-KeyStatsInstallDir $InstallDir
 
 $dbPath = Get-KeyStatsDbPath $DataDir
 Assert-KeyStatsInstallDir $InstallDir $DataDir
@@ -76,7 +78,7 @@ if ((Test-Path -LiteralPath $InstallDir) -and $PSCmdlet.ShouldProcess($InstallDi
 }
 
 if (-not $RemoveData) {
-    Write-Host "Data kept in $DataDir. Run uninstall.ps1 -RemoveData to delete it as well."
+    Write-Host "Data kept in $DataDir, with the WebView2 profile in webview\. Run uninstall.ps1 -RemoveData to delete it as well."
     return
 }
 if (-not (Test-Path -LiteralPath $DataDir)) {

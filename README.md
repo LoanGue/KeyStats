@@ -8,13 +8,13 @@ KeyStats mesure la frappe réelle au clavier sous Windows (disposition AZERTY) :
 - Le texte tapé et les titres de fenêtres ne sont jamais écrits en clair, ni dans la base, ni dans un journal ou un fichier temporaire, sauf export touche par touche demandé explicitement (voir plus bas). Ils sont chiffrés (AES-256-GCM, clé dérivée par ECDH). L'agent ne détient que la clé publique : il peut chiffrer, jamais relire. La clé privée n'existe en clair que dans la mémoire du tableau de bord, après Windows Hello ou la phrase de secours, et elle est effacée au verrouillage et à la fermeture.
 - Les statistiques agrégées (vitesses, compteurs par touche, fautes par paire de lettres) sont stockées en clair : ce sont des compteurs et des durées, pas le texte.
 - Les frappes injectées par un logiciel sont ignorées. Les gestionnaires de mots de passe (KeePass, KeePassXC, Bitwarden, 1Password), le bureau à distance et les invites d'identifiants de Windows sont exclus par défaut, applis du Store comprises (jugées sur l'appli hébergée, pas sur `ApplicationFrameHost.exe`), et les champs de mot de passe détectés : seul le nombre de touches y est compté, sans contenu ni analyse.
-- Un vidage mémoire du moteur de la page peut contenir la phrase saisie ou du texte déchiffré. Ces rapports ne sont pas envoyés à Microsoft, le tableau de bord interdit leur écriture dans son profil WebView2 et supprime ce qui y serait quand même arrivé. Reste hors de portée un vidage du tableau de bord lui-même par le rapport d'erreurs de Windows.
+- Un vidage mémoire du moteur de la page peut contenir la phrase saisie ou du texte déchiffré. Ces rapports ne sont pas envoyés à Microsoft, le tableau de bord interdit leur écriture dans son profil WebView2 et supprime ce qui y serait quand même arrivé. Sur un volume qui ne gère pas les droits d'accès (FAT, certains partages réseau choisis par `--db`), cette interdiction est impossible : le tableau de bord refuse alors de démarrer. Reste hors de portée un vidage du tableau de bord lui-même par le rapport d'erreurs de Windows.
 
 ## Configuration requise
 
 - Windows 10 version 2004 (build 19041) ou plus récent, ou Windows 11, sur processeur x64 (les deux programmes sont compilés pour `win-x64`).
 - [Runtime WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), déjà présent sur Windows 11 et sur les Windows 10 à jour.
-- Pour construire depuis les sources : [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils de compilation C++ de Visual Studio (charge de travail « Développement Desktop en C++ »), exigés par la compilation NativeAOT de l'agent. Le tableau de bord utilise le runtime .NET 10 fourni par le SDK.
+- Pour construire depuis les sources : [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils de compilation C++ de Visual Studio (charge de travail « Développement Desktop en C++ »), exigés par la compilation NativeAOT de l'agent. `install.ps1` vérifie les deux avant de compiler et nomme ce qui manque. Le tableau de bord utilise le runtime .NET 10 fourni par le SDK.
 - Windows Hello (visage, empreinte ou code PIN) est facultatif : la phrase de secours suffit.
 
 Aucun droit d'administrateur n'est nécessaire.
@@ -37,7 +37,7 @@ Relancer le même script met à jour l'installation. Une compilation ratée lais
 powershell -ExecutionPolicy Bypass -File tools\uninstall.ps1
 ```
 
-Le script arrête l'agent et le tableau de bord, retire l'entrée de démarrage, le raccourci et le dossier `%LOCALAPPDATA%\Programs\KeyStats\`. Les données sont conservées dans `%LOCALAPPDATA%\KeyStats\`, ce que le script rappelle : une réinstallation retrouve tout l'historique. Pour les supprimer aussi, après confirmation (`-Force` saute la confirmation) :
+Le script arrête l'agent et le tableau de bord, retire l'entrée de démarrage, le raccourci et le dossier `%LOCALAPPDATA%\Programs\KeyStats\`. Les données sont conservées dans `%LOCALAPPDATA%\KeyStats\`, ce que le script rappelle : une réinstallation retrouve tout l'historique. Le profil WebView2 (`webview\`) y reste aussi, avec la règle qui refuse au compte l'écriture dans ses dossiers de rapports de plantage ; elle disparaît avec le dossier. Pour les supprimer aussi, après confirmation (`-Force` saute la confirmation) :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\uninstall.ps1 -RemoveData
@@ -52,7 +52,7 @@ Cette suppression est définitive. Un dossier de sauvegarde choisi hors du dossi
 Windows 11 range les nouvelles icônes dans le menu déroulant de la zone de notification. Pour garder KeyStats visible : Paramètres › Personnalisation › Barre des tâches › Autres icônes de la barre d'état système, puis activer KeyStats. Il est aussi possible de faire glisser l'icône du menu déroulant vers la barre des tâches.
 
 - Clic gauche : pause de 5 minutes, et 5 minutes de plus à chaque clic. L'icône passe en gris avec un badge pause ; l'infobulle donne l'heure de reprise. Le compteur en direct confirme chaque clic pendant 1,5 seconde (« ⏸ 15 min »).
-- Clic droit : 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
+- Clic droit : ouvrir les statistiques (le tableau de bord déjà ouvert revient au premier plan), afficher ou masquer le compteur en direct (choix gardé dans `settings.json`, comme dans Réglages), 5 minutes de pause de plus, pause jusqu'à reprise manuelle, reprise immédiate (pendant une pause), quitter KeyStats.
 - Pendant une pause, rien n'est enregistré, ni compteurs ni texte. Le verrouillage de la session et la mise en veille suspendent aussi l'enregistrement, qui reprend au déverrouillage.
 
 ### Tableau de bord
@@ -61,7 +61,7 @@ Le raccourci « KeyStats » du menu Démarrer ouvre le tableau de bord : vue d'e
 
 La page Rythme mesure aussi la régularité de la frappe : un accroc est un arrêt au milieu d'un mot au moins trois fois plus long que l'intervalle médian de la session (400 ms au minimum), une hésitation le même arrêt avant un mot ; les arrêts plus longs que le seuil de pause des réglages (`thresholds.activeGapMs`, 2 secondes par défaut) ne comptent pas. Seules les sessions de prose sont mesurées : le code et les sessions mixtes, où symboles et auto-complétion coupent les mots, n'entrent pas dans la mesure, pas plus que l'écart qui mène à une lettre composée avec une touche morte (ê = ^ puis e), qui couvre deux appuis. L'écart habituel indique de combien les intervalles s'éloignent d'ordinaire de la médiane. Les jours enregistrés avant cette mesure se remplissent par un recalcul de l'historique, qui aligne aussi sur cette règle les jours mesurés avant elle.
 
-Le bouton « Déverrouiller » de l'en-tête ouvre les données chiffrées par Windows Hello ou par la phrase de secours. Une fois déverrouillées, la page Activité et origine affiche les titres de fenêtres ; le recalcul de l'historique et l'ajout de Windows Hello dans Réglages le demandent aussi. La clé reste en mémoire jusqu'au bouton « Verrouiller » ou à la fermeture de la fenêtre. La phrase de secours est la seule façon de relire les données si Windows Hello n'est plus disponible (nouvelle machine, réinstallation de Windows) : elle doit être conservée à part.
+Le bouton « Déverrouiller » de l'en-tête ouvre les données chiffrées par Windows Hello ou par la phrase de secours. Une fois déverrouillées, la page Activité et origine affiche les titres de fenêtres (un changement de titre dans une même fenêtre n'est retenu qu'après 2 secondes sans nouveau changement, ce qui évite une entrée par réécriture pour une fenêtre qui affiche un compteur) ; le recalcul de l'historique et l'ajout de Windows Hello dans Réglages le demandent aussi. La clé reste en mémoire jusqu'au bouton « Verrouiller » ou à la fermeture de la fenêtre. La phrase de secours est la seule façon de relire les données si Windows Hello n'est plus disponible (nouvelle machine, réinstallation de Windows) : elle doit être conservée à part.
 
 La page Réglages modifie les applications exclues, les seuils d'analyse, le compteur en direct, le dossier de sauvegarde et la phrase de secours, propose l'export CSV et le recalcul de l'historique. L'export « Détail touche par touche » est la seule écriture en clair de ce qui a été tapé : il n'est proposé que tableau de bord déverrouillé, après un avertissement à accepter, et s'écrit directement dans le dossier choisi, sans fichier intermédiaire. Le fichier n'est pas chiffré ; celui qui l'exporte en a la responsabilité.
 
