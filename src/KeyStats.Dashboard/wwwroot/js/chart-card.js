@@ -114,6 +114,8 @@ export function chartCard(spec) {
 /** Trace les cartes une fois dans la page ; sans ECharts, seules leurs zones de graphique changent. */
 export async function drawCharts(cards, isCurrent) {
   const drawn = cards.filter((c) => c.node);
+  // Aucune carte de la page ne porte de graphique : ECharts n'a pas à être chargé.
+  if (drawn.length === 0) return;
   const shown = () => drawn.filter((c) => c.node.isConnected);
   let echarts;
   try {
