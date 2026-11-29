@@ -73,6 +73,26 @@ public sealed class ControlServerTests
     }
 
     [Fact]
+    public async Task Tube_recree_par_la_fabrique_donnee()
+    {
+        string name = NewPipe();
+        int created = 0;
+        NamedPipeServerStream Create(string pipe)
+        {
+            Interlocked.Increment(ref created);
+            return new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance);
+        }
+        using var server = new ControlServer(name, _ => AgentReply.Ok, Create);
+        // Un client parti avant le démarrage laisse le tube à recréer : la fabrique sert aussi là.
+        using (var gone = new NamedPipeClientStream(".", name, PipeDirection.InOut))
+            gone.Connect(1000);
+        server.Start();
+        Assert.Equal(AgentReply.Ok, await ControlClient.SendAsync(name, AgentCommand.Flush, Timeout));
+        Assert.True(Volatile.Read(ref created) >= 2);
+    }
+
+    [Fact]
     public async Task Gestionnaire_plus_lent_que_le_delai_client_repond_quand_meme()
     {
         string name = NewPipe();

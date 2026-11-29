@@ -36,8 +36,9 @@ KeyStats records keystrokes, so the following count as vulnerabilities:
   anywhere else, or without the unlock and the accepted warning, stays in scope.
 
 - A process running under the same Windows account, in any session, can read the data folder
-  and open the agent's named pipe: the pipe is restricted to the current user, not to the
-  session, and the data folder keeps the default per-user permissions. Such a process reads the
+  and open the agent's named pipe: the pipe is restricted to the current user and refuses
+  remote clients (`PIPE_REJECT_REMOTE_CLIENTS`), but it is not restricted to the session,
+  and the data folder keeps the default per-user permissions. Such a process reads the
   aggregated statistics, which are stored in clear, but not the encrypted text and titles.
 - A dump of the dashboard process itself written by Windows Error Reporting can hold the
   passphrase or decrypted text (see "Vie privée" in the README).

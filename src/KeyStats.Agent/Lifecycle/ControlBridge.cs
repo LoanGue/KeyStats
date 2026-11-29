@@ -91,7 +91,7 @@ internal sealed class ControlBridge : IDisposable
         ControlServer? server = null;
         try
         {
-            server = new ControlServer(_pipeName, Forward);
+            server = new ControlServer(_pipeName, Forward, PipeApi.Create);
             server.Start();
             _server = server;
             if (_failures > 0) DiagnosticLog.Append(_logPath, "pipe-open", _failures.ToString(CultureInfo.InvariantCulture));

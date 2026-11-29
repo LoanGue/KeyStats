@@ -13,6 +13,7 @@ public sealed class ControlServer : IDisposable
     private const int MaxBackoffMs = 1000;
 
     private readonly string _name;
+    private readonly Func<string, NamedPipeServerStream> _create;
     private readonly Func<AgentCommand, AgentReply> _handler;
     private readonly TimeSpan _clientTimeout;
     // Jamais libéré : sans minuterie, une source d'annulation ne tient aucune ressource.
@@ -25,17 +26,35 @@ public sealed class ControlServer : IDisposable
 
     /// <exception cref="IOException">Le tube existe déjà.</exception>
     public ControlServer(string pipeName, Func<AgentCommand, AgentReply> handler)
-        : this(pipeName, handler, TimeSpan.FromSeconds(2))
+        : this(pipeName, handler, TimeSpan.FromSeconds(2), Create)
+    {
+    }
+
+    /// <param name="createPipe">
+    /// Crée le tube, à la création du serveur puis à chaque recréation, sous le nom donné. Pour un tube que
+    /// <see cref="NamedPipeServerStream"/> ne sait pas ouvrir (refus des clients distants, par exemple) ; il
+    /// doit garder les garanties du tube par défaut : utilisateur courant seul, première instance.
+    /// </param>
+    /// <exception cref="IOException">Le tube existe déjà.</exception>
+    public ControlServer(string pipeName, Func<AgentCommand, AgentReply> handler, Func<string, NamedPipeServerStream> createPipe)
+        : this(pipeName, handler, TimeSpan.FromSeconds(2), createPipe)
     {
     }
 
     /// <param name="clientTimeout">Délai laissé à un client pour envoyer sa commande, puis pour lire la réponse.</param>
     internal ControlServer(string pipeName, Func<AgentCommand, AgentReply> handler, TimeSpan clientTimeout)
+        : this(pipeName, handler, clientTimeout, Create)
+    {
+    }
+
+    private ControlServer(string pipeName, Func<AgentCommand, AgentReply> handler, TimeSpan clientTimeout,
+        Func<string, NamedPipeServerStream> createPipe)
     {
         _name = pipeName;
         _handler = handler;
         _clientTimeout = clientTimeout;
-        _pipe = Create(pipeName);
+        _create = createPipe;
+        _pipe = createPipe(pipeName);
     }
 
     /// <summary>Faux une fois la boucle terminée : arrêt, ou tube perdu et impossible à recréer.</summary>
@@ -175,7 +194,7 @@ public sealed class ControlServer : IDisposable
             pipe.Dispose();
             try
             {
-                _pipe = Create(_name);
+                _pipe = _create(_name);
                 return true;
             }
             catch (Exception)
