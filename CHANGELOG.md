@@ -507,6 +507,11 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Dashboard`: a passphrase change or a Windows Hello activation that
   succeeds after the Réglages page was left now shows its message in a notice
   under the header, closed with Fermer, instead of nowhere (#360).
+- `KeyStats.Dashboard`: closing the notice under the header with Fermer moves
+  the focus to the page title instead of leaving it on the page body, so a
+  keyboard user goes on from the top of the page (#525). `node --test` suites
+  now cover where the Chiffrement card sends an answer that arrives after the
+  card or its form left the page (notice, or the card's status line).
 - `KeyStats.Dashboard`: when a threshold change stops the agent but the new one
   does not start, `POST /api/settings` answers `agentStopped: true` and the
   Réglages page says capture is stopped and points to the Relancer button,
