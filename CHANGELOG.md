@@ -465,6 +465,10 @@ All notable changes to this project are documented here. The format follows
   the current day only; the file already started is then deleted and the
   export answers `locked`. When the detail file of an interrupted export
   cannot be deleted, the `failed` answer names its folder and file (#433).
+- `KeyStats.Dashboard`: a page none of whose cards carries a chart no longer
+  loads ECharts (#261), for example a Rythme page with bigrams but no hold
+  duration.
+
 - `KeyStats.Core`: when focus leaves an excluded app or a password field, the
   recorder writes the Caps Lock and Num Lock state into the raw stream, so a
   recompute from the raw data reads capitals and numpad digits as the live
