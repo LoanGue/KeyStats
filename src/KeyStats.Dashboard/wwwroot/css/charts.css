@@ -107,16 +107,6 @@
   text-align: center;
 }
 
-/* Lisible par les lecteurs d'écran seulement. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Lignes « libellé … valeur » d'une carte de chiffres (cardLines). */
 .card-lines {
   display: flex;
