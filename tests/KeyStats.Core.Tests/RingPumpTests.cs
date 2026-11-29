@@ -205,6 +205,7 @@ public sealed class RingPumpTests
         var channel = new FocusChannel();
         var rec = new Recorder(tmp.Db, null, clock, Typist.Start);
         var pump = new RingPump(ring, channel, rec, reopen: reopener.Open);
+        Assert.True(rec.RecordStart(Typist.Start));
         channel.Publish(Focus(Typist.Start, "winword.exe"), ring);
         pump.Drain();
         rec.BeginPause(PauseReason.Snooze, Typist.Start + 10);
@@ -216,6 +217,8 @@ public sealed class RingPumpTests
         Assert.NotSame(rec, pump.Recorder);
         Assert.False(pump.Recorder.IsFaulted);
         Assert.Equal(PauseReason.Snooze, AgentPulse.Read(tmp.Db)?.PauseReason);
+        // Depuis le dernier pouls réussi, rien n'a été écrit : ce temps devient une pause Stopped.
+        Assert.Equal(1, tmp.Count($"SELECT COUNT(*) FROM pause WHERE reason = 5 AND start_ms = {Typist.Start} AND end_ms = {now - RingPump.TickLagMs}"));
         pump.Recorder.EndPause(now + 10);
         long end = Write(ring, Text, now + 20);
         pump.Drain();
