@@ -1,0 +1,7 @@
+{
+  "readable": true,
+  "thresholds": {"activeGapMs": 2000, "sessionGapMs": 5000},
+  "defaults": {"activeGapMs": 2000, "sessionGapMs": 5000},
+  "excludedApps": ["KeePass.exe", "KeePassXC.exe", "Bitwarden.exe", "1Password.exe", "mstsc.exe", "msrdc.exe", "CredentialUIBroker.exe", "consent.exe", "LockApp.exe", "LogonUI.exe"],
+  "liveCounter": {"enabled": true, "position": "bottomRight", "opacity": 100}
+}

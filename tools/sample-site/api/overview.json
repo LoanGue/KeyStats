@@ -1,0 +1,20 @@
+{
+  "from": "2026-11-21",
+  "to": "2026-11-27",
+  "current": {"keys": 184320, "keysInSessions": false, "sessions": 142, "words": 24410, "writingMs": 27360000, "realWpm": 56.9, "accuracy": 0.962},
+  "previous": {"keys": 171050, "keysInSessions": false, "sessions": 131, "words": 22180, "writingMs": 25560000, "realWpm": 55.6, "accuracy": 0.96},
+  "weeks": [
+    {"monday": "2026-09-07", "partial": false, "writingMs": 34200000, "realWpm": 48.2, "accuracy": 0.941},
+    {"monday": "2026-09-14", "partial": false, "writingMs": 40320000, "realWpm": 49.0, "accuracy": 0.944},
+    {"monday": "2026-09-21", "partial": false, "writingMs": 30240000, "realWpm": 50.1, "accuracy": 0.946},
+    {"monday": "2026-09-28", "partial": false, "writingMs": 45360000, "realWpm": 49.6, "accuracy": 0.943},
+    {"monday": "2026-10-05", "partial": false, "writingMs": 36360000, "realWpm": 51.3, "accuracy": 0.95},
+    {"monday": "2026-10-12", "partial": false, "writingMs": 47880000, "realWpm": 52.0, "accuracy": 0.952},
+    {"monday": "2026-10-19", "partial": false, "writingMs": 0, "realWpm": null, "accuracy": null},
+    {"monday": "2026-10-26", "partial": false, "writingMs": 43200000, "realWpm": 53.4, "accuracy": 0.955},
+    {"monday": "2026-11-02", "partial": false, "writingMs": 51120000, "realWpm": 54.1, "accuracy": 0.957},
+    {"monday": "2026-11-09", "partial": false, "writingMs": 42120000, "realWpm": 54.8, "accuracy": 0.956},
+    {"monday": "2026-11-16", "partial": false, "writingMs": 50040000, "realWpm": 55.6, "accuracy": 0.96},
+    {"monday": "2026-11-23", "partial": true, "writingMs": 21960000, "realWpm": 56.9, "accuracy": 0.962}
+  ]
+}

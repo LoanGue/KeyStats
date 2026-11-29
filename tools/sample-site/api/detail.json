@@ -1,0 +1,10 @@
+{
+  "from": "2026-11-21",
+  "to": "2026-11-27",
+  "sessions": [
+    {"id": 3, "startMs": 1795766400000, "appId": 1, "durationMs": 96000, "wpm": 58.4},
+    {"id": 2, "startMs": 1795759200000, "appId": 2, "durationMs": 420000, "wpm": 51.2},
+    {"id": 1, "startMs": 1795752000000, "appId": 3, "durationMs": 2280000, "wpm": 61.7}
+  ],
+  "truncated": false
+}
