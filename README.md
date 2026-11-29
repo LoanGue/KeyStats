@@ -87,6 +87,7 @@ La sauvegarde est une copie miroir de la base, mise à jour une fois par nuit à
 dotnet build KeyStats.slnx -warnaserror
 dotnet format KeyStats.slnx --verify-no-changes
 dotnet test --project tests/KeyStats.Core.Tests
+dotnet test --project tests/KeyStats.Agent.Tests
 dotnet publish src/KeyStats.Agent -c Release   # NativeAOT
 ```
 

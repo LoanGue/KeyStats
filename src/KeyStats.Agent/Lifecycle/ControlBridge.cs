@@ -49,9 +49,8 @@ internal sealed class ControlBridge : IDisposable
 
     private AgentReply Forward(AgentCommand command)
     {
-        if (ControlApi.SendMessageTimeout(_hwnd, ControlMessage, (nint)command, 0,
-                ControlApi.SMTO_ABORTIFHUNG, WindowTimeoutMs, out nint result) == 0)
-            return AgentReply.Failed;
-        return (ulong)result <= byte.MaxValue && Enum.IsDefined((AgentReply)(byte)result) ? (AgentReply)(byte)result : AgentReply.Failed;
+        bool sent = ControlApi.SendMessageTimeout(_hwnd, ControlMessage, (nint)command, 0,
+            ControlApi.SMTO_ABORTIFHUNG, WindowTimeoutMs, out nint result) != 0;
+        return ControlRouting.Decode(sent, result);
     }
 }
