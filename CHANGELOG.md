@@ -524,6 +524,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Dashboard`: choosing a backup folder while the
+  data cannot be read (database locked past the timeout, newer schema) no
+  longer reports the folder as holding another database (#513).
+  `POST /api/backup/folder` answers `unchecked`, nothing is saved, and the
+  Réglages card asks to try again. A mirror without a key is still refused
+  for a source that has one.
+
 - `KeyStats.Core`: in a session that spans midnight, typo pairs and bigram
   typos are counted on the day the wrong key was typed (`ErrorRecord.Ms`),
   like the characters they are divided by, instead of the session's start day

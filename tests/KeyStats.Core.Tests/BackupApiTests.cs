@@ -255,6 +255,22 @@ public sealed class BackupApiTests : IDisposable
     }
 
     [Fact]
+    public void Source_illisible_repond_unchecked_et_pas_foreign()
+    {
+        string target = Path.Combine(_elsewhere, "keystats.db");
+        BackupMirror.Run(_tmp.DbPath, target, 42_000);
+        byte[] before = File.ReadAllBytes(target);
+        // Source d'un schéma plus récent : elle ne s'ouvre pas, le miroir n'y est pour rien.
+        _tmp.Db.Exec("PRAGMA user_version = 9999");
+        string settings = SettingsStore.PathFor(_tmp.DbPath);
+
+        Assert.Equal("unchecked", BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere));
+        Assert.False(File.Exists(settings));
+        Assert.Equal(before, File.ReadAllBytes(target));
+        Assert.Throws<InvalidOperationException>(() => BackupMirror.IsMirrorOf(_tmp.DbPath, target));
+    }
+
+    [Fact]
     public void Base_sans_cle_accepte_seulement_un_miroir_sans_cle()
     {
         string target = Path.Combine(_elsewhere, "keystats.db");

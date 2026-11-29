@@ -25,6 +25,8 @@ const texts = {
     "Ce dossier ne convient pas : choisissez un dossier existant, autre que celui des données.",
   foreign:
     "Ce dossier contient déjà un fichier keystats.db qui n'est pas une sauvegarde de ces données. Il est laissé intact : choisissez un autre dossier.",
+  unchecked:
+    "Les données n'ont pas pu être lues pour vérifier ce dossier. Rien n'a été changé : réessayez dans un instant.",
   saveFailed: "Le fichier settings.json n'a pas pu être écrit. Réessayez.",
   running: "Sauvegarde en cours…",
   done: "Sauvegarde terminée.",
@@ -107,12 +109,14 @@ export function backupCard(backup, retry) {
   return section;
 }
 
-function folderText(result) {
+/** Message de la carte après le choix d'un dossier, et s'il signale un problème. */
+export function folderText(result) {
   if (result.outcome === "cancelled") return [""];
   if (result.outcome === "saved")
     return [result.agentApplied ? texts.applied : texts.pending];
   if (result.outcome === "invalid") return [texts.invalid, true];
   if (result.outcome === "foreign") return [texts.foreign, true];
+  if (result.outcome === "unchecked") return [texts.unchecked, true];
   return [texts.saveFailed, true];
 }
 

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using KeyStats.Core.Settings;
+using Microsoft.Data.Sqlite;
 using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Web;
@@ -79,7 +80,17 @@ public static class BackupApi
         string full = System.IO.Path.GetFullPath(folder);
         string mirror = BackupMirror.PathFor(dbPath, full);
         if (BackupMirror.IsSource(dbPath, mirror)) return "invalid";
-        if (!BackupMirror.IsMirrorOf(dbPath, mirror)) return "foreign";
+        bool ours;
+        try
+        {
+            ours = BackupMirror.IsMirrorOf(dbPath, mirror);
+        }
+        catch (Exception e) when (e is SqliteException or InvalidOperationException)
+        {
+            // La base des données n'a pas pu être lue (verrou, schéma plus récent) : le dossier n'y est pour rien.
+            return "unchecked";
+        }
+        if (!ours) return "foreign";
         try
         {
             var load = SettingsStore.Update(settingsPath, s =>
