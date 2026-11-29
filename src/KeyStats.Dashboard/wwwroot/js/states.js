@@ -52,6 +52,21 @@ export function showLoading(view) {
   view.replaceChildren(skeleton, loading);
 }
 
+/** Attente avant le squelette : une vue qui répond plus vite garde son contenu précédent jusqu'au nouveau. */
+export const LOADING_DELAY_MS = 150;
+
+/**
+ * Montre le chargement si, après le délai, le rendu est toujours le plus récent et que la vue n'a
+ * pas encore été remplie ; renvoie la fonction qui l'annule.
+ */
+export function showLoadingLater(view, isCurrent, show = showLoading) {
+  const before = view.firstChild;
+  const timer = setTimeout(() => {
+    if (isCurrent() && view.firstChild === before) show(view);
+  }, LOADING_DELAY_MS);
+  return () => clearTimeout(timer);
+}
+
 /** Période sans frappe ; onAll passe à tout l'historique (absent quand la vue y est déjà). */
 export function showEmpty(view, agentRunning, onAll) {
   const box = panel(view, {

@@ -1,7 +1,8 @@
 // Pages du tableau de bord : titre, description et filtres de l'en-tête, rendu de la vue.
 // Une page sans render n'est pas encore livrée.
 //
-// render(view, ctx) remplit view, où l'état de chargement est déjà affiché. ctx porte filters,
+// render(view, ctx) remplit view, qui garde la vue précédente (le squelette n'apparaît qu'après
+// LOADING_DELAY_MS) : chaque chemin écrit donc la vue, ou lève une erreur. ctx porte filters,
 // query (à ajouter aux routes de l'API), status, key, setFilters(next), retry() et unlock(mode), qui
 // ouvre le dialogue de déverrouillage (mode « phrase » : directement sur la phrase de secours).
 // Après chaque await, la vue vérifie ctx.isCurrent() avant d'écrire, car une autre page a pu être
