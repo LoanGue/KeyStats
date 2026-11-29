@@ -78,5 +78,5 @@
       {"fromMs": 1826.8, "toMs": 2231.0, "count": 3}
     ]
   },
-  "deletion": {"presses": 4120, "held": 2380, "word": 1960, "wordPresses": 318}
+  "deletion": {"presses": 4120, "held": 2380, "word": 1960, "wordPresses": 318, "wordUnknown": 42}
 }
