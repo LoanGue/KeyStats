@@ -92,6 +92,78 @@ public sealed class HistoryReplayTests
         Assert.Equal(live, tmp.Count(capitals));
     }
 
+    [Fact]
+    public void Verr_Num_appuye_dans_une_appli_exclue_rejoue_comme_en_direct()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        long end = RecordTwoPhrases(rec, Typist.Start);
+        rec.OnFocus(Focus(end + 100, "keepass.exe", FocusState.NewWindow | FocusState.Excluded));
+        var num = new Typist(end + 200).Key(Input.KeyCode.NumLock);
+        foreach (var e in num.Events) rec.OnEvent(e);
+        rec.OnFocus(Focus(num.Ms + 100, "winword.exe"));
+        Assert.True(rec.Close(FeedNumpad(rec, num.Ms + 200)));
+
+        AssertReplayMatchesLive(tmp, master, DayMetric.CharsTyped);
+    }
+
+    [Fact]
+    public void Verr_Maj_appuye_dans_une_appli_exclue_ligne_focus_ratee_reporte_a_la_fenetre_suivante()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        long end = RecordTwoPhrases(rec, Typist.Start);
+        rec.OnFocus(Focus(end + 100, "keepass.exe", FocusState.NewWindow | FocusState.Excluded));
+        var caps = new Typist(end + 200).Key(Input.KeyCode.CapsLock);
+        foreach (var e in caps.Events) rec.OnEvent(e);
+        tmp.Db.Exec("CREATE TEMP TRIGGER fail_focus BEFORE INSERT ON focus BEGIN SELECT RAISE(ABORT, 'x'); END");
+        rec.OnFocus(Focus(caps.Ms + 100, "winword.exe"));
+        tmp.Db.Exec("DROP TRIGGER fail_focus");
+        rec.OnFocus(Focus(caps.Ms + 200, "notepad.exe"));
+        Assert.True(rec.Close(Feed(rec, Text, caps.Ms + 300)));
+
+        AssertReplayMatchesLive(tmp, master, DayMetric.CapsLockCapitals);
+    }
+
+    [Fact]
+    public void Verr_Maj_appuye_dans_une_appli_exclue_pause_en_cours_reporte_a_la_fenetre_suivante()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        long end = RecordTwoPhrases(rec, Typist.Start);
+        rec.OnFocus(Focus(end + 100, "keepass.exe", FocusState.NewWindow | FocusState.Excluded));
+        var caps = new Typist(end + 200).Key(Input.KeyCode.CapsLock);
+        foreach (var e in caps.Events) rec.OnEvent(e);
+        // Sans le Reset que l'agent pousse après la reprise : seul le report du Recorder est en jeu ici.
+        rec.BeginPause(PauseReason.Snooze, caps.Ms + 50);
+        rec.OnFocus(Focus(caps.Ms + 100, "winword.exe"));
+        rec.EndPause(caps.Ms + 150);
+        rec.OnFocus(Focus(caps.Ms + 200, "notepad.exe"));
+        Assert.True(rec.Close(Feed(rec, Text, caps.Ms + 300)));
+
+        AssertReplayMatchesLive(tmp, master, DayMetric.CapsLockCapitals);
+    }
+
+    private static long FeedNumpad(Recorder rec, long startMs)
+    {
+        var typist = new Typist(startMs);
+        for (int i = 0; i < 20; i++) typist.Key(Input.KeyCode.Num1).Key(Input.KeyCode.Num2);
+        foreach (var e in typist.Events) rec.OnEvent(e);
+        return typist.Ms;
+    }
+
+    private static void AssertReplayMatchesLive(TempDb tmp, MasterKey master, DayMetric metric)
+    {
+        string query = $"SELECT coalesce(SUM(value), 0) FROM day_metric WHERE metric = {(int)metric}";
+        long live = tmp.Count(query);
+        Assert.True(live > 0);
+        Assert.Equal(DayReplay.Done, new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default).Replay(Day, master).Outcome);
+        Assert.Equal(live, tmp.Count(query));
+    }
+
     /// <summary>Par jour : sessions, caractères des sessions, caractères du jour et touches par minute.</summary>
     private static string Snapshot(TempDb tmp, long midnight) =>
         $"{tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261102")} {tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261103")}"
