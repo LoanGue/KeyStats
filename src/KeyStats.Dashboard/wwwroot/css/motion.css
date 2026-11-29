@@ -1,0 +1,71 @@
+/*
+ * Mouvement : court (150 à 300 ms), en sortie douce, en réponse à une action ou à un changement de page.
+ * Une seule entrée orchestrée, celle des cartes à l'arrivée sur une page ; un changement de filtre
+ * estompe l'ancien contenu puis fond le nouveau. Rien de tout cela sous prefers-reduced-motion: reduce.
+ */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 150ms;
+  --motion: 220ms;
+  --motion-stagger: 35ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Changement de filtre : l'ancien contenu reste lisible, estompé, jusqu'aux nouvelles données. */
+  .view > * {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+  .view.view-refreshing > * {
+    opacity: 0.55;
+  }
+  .view.view-enter-swap > * {
+    animation: motion-fade var(--motion) var(--ease-out) both;
+  }
+
+  /* Arrivée sur une page : les cartes montent l'une après l'autre, décalage plafonné par motion.js. */
+  .view.view-enter-page .card {
+    animation: motion-rise var(--motion) var(--ease-out) both;
+    animation-delay: calc(var(--enter-i, 0) * var(--motion-stagger));
+  }
+
+  /* Retour des commandes : survol et appui suivent le pointeur sans saut. */
+  .nav a,
+  .seg button,
+  .btn,
+  .key[data-code] {
+    transition-property: background-color, color, box-shadow, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
+  }
+  .seg button:active,
+  .btn:not(:disabled):active,
+  .key[data-code]:active {
+    transform: scale(0.97);
+  }
+
+  /* Fenêtre de déverrouillage : elle apparaît au lieu de surgir. */
+  .dialog[open] {
+    animation: motion-pop var(--motion) var(--ease-out);
+  }
+  .dialog[open]::backdrop {
+    animation: motion-fade var(--motion) var(--ease-out);
+  }
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
