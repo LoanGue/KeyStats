@@ -3,6 +3,7 @@
   <!-- Règles pures de l'agent (routage du tube, décodages Win32), testées sans fenêtre ni capture. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>

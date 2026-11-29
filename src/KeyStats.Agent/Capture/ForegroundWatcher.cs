@@ -40,11 +40,13 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
 
     public FocusCounters Counters => _counters;
 
+    /// <summary>Un titre retenu attend sa minuterie.</summary>
+    internal bool TitleTimerRunning => _titleTimer != 0;
+
     /// <summary>Sur le thread de capture. Lit tout de suite la fenêtre active.</summary>
     public void Start()
     {
-        if (Interlocked.CompareExchange(ref s_current, this, null) is not null)
-            throw new InvalidOperationException("Un suivi de fenêtre tourne déjà.");
+        Attach();
         _foregroundHook = WinEvents.SetWinEventHook(WinEvents.EVENT_SYSTEM_FOREGROUND, WinEvents.EVENT_SYSTEM_FOREGROUND, 0,
             &OnEvent, 0, 0, WinEvents.WINEVENT_OUTOFCONTEXT | WinEvents.WINEVENT_SKIPOWNPROCESS);
         if (_foregroundHook == 0) _counters.HookErrors++;
@@ -56,6 +58,13 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         {
             _counters.CallbackErrors++;
         }
+    }
+
+    /// <summary>Rend ce suivi joignable par les rappels Win32, qui sont statiques.</summary>
+    internal void Attach()
+    {
+        if (Interlocked.CompareExchange(ref s_current, this, null) is not null)
+            throw new InvalidOperationException("Un suivi de fenêtre tourne déjà.");
     }
 
     /// <summary>
@@ -126,8 +135,12 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         string title = _excluded ? "" : ReadTitle(hwnd);
         uint owner = _hostedPid != 0 ? _hostedPid : pid;
         long now = clock.NowMs();
-        var change = _tracker.Observe(new ForegroundWindow(now, hwnd, (int)owner, _exe, title, _elevated));
-        if (change is null) return;
+        if (_tracker.Observe(new ForegroundWindow(now, hwnd, (int)owner, _exe, title, _elevated)) is { } change) Route(change, now);
+    }
+
+    /// <summary>Publie le changement, ou le retient et arme la minuterie s'il ne touche que le titre.</summary>
+    internal void Route(FocusChange change, long now)
+    {
         if (_titles.Offer(change, now) is not { } ready)
         {
             _counters.TitlesHeld++;
