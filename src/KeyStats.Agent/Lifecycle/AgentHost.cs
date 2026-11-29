@@ -1,4 +1,5 @@
 using KeyStats.Agent.Capture;
+using KeyStats.Agent.Diagnostics;
 using KeyStats.Agent.Interop;
 using KeyStats.Agent.Overlay;
 using KeyStats.Agent.Recording;
@@ -60,7 +61,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _pauses = new PauseSources(_commands);
         _tray = new TrayController(_pauses, Now, () => _zone, t => Apply(t), ms => _overlay.ShowNote(LiveDisplay.Snooze(ms)));
         _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands), _capture.Clock, _signal);
-        _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone));
+        _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone), DiagnosticLog.PathFor(dbPath));
     }
 
     /// <summary>Tourne jusqu'à la fin de la session Windows.</summary>

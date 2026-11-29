@@ -460,6 +460,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: a failed nightly backup leaves a trace in `agent.log`
+  (#78): `backup-failed <exception type>` at the first failure of an outage,
+  `backup-ok <failure count>` at the next success. Writes to `agent.log` are
+  serialized, since the backup thread now writes to it too.
 - `KeyStats.Core`: when focus leaves an excluded app or a password field, the
   recorder writes the Caps Lock and Num Lock state into the raw stream, so a
   recompute from the raw data reads capitals and numpad digits as the live
