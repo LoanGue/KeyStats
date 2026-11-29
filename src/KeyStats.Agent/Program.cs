@@ -1,4 +1,6 @@
-﻿using KeyStats.Agent.Capture;
+﻿using System.Globalization;
+using KeyStats.Agent.Capture;
+using KeyStats.Agent.Diagnostics;
 using KeyStats.Agent.Lifecycle;
 using KeyStats.Agent.Recording;
 using KeyStats.Core.Control;
@@ -30,12 +32,18 @@ internal static class Program
         {
             // Un agent par base et par session : un second lancement s'arrête sans rien faire.
             using var instance = new Mutex(true, ControlProtocol.MutexName(path), out bool first);
-            return first ? AgentHost.Run(path) : 0;
+            if (!first) return 0;
+            int code = AgentHost.Run(path);
+            // Arrêt sans tout écrire à temps (fin de session trop courte, analyse bloquée).
+            if (code != 0) DiagnosticLog.Append(DiagnosticLog.PathFor(path), "exit", code.ToString(CultureInfo.InvariantCulture));
+            return code;
         }
         catch (Exception e)
         {
-            // Pas de message : il pourrait citer une valeur. Le type suffit au diagnostic.
+            // Pas de message : il pourrait citer une valeur. Le type suffit au diagnostic. Sous WinExe la
+            // console n'existe pas : le journal garde la trace.
             Console.Error.WriteLine($"KeyStats.Agent : arrêt sur {e.GetType().Name}");
+            DiagnosticLog.Append(DiagnosticLog.PathFor(path), "fatal", e.GetType().Name);
             return 1;
         }
     }

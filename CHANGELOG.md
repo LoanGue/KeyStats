@@ -447,6 +447,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: a fatal error or an incomplete stop leaves a line in
+  `agent.log` next to the database (UTC time, event, exception type or exit
+  code), since the agent has no console. The detail keeps ASCII letters,
+  digits, dots, dashes and underscores only, and the file stays under 64 KiB
+  (#44).
 - `KeyStats.Agent`: the notification icon is drawn at the scale of the primary
   screen, and redrawn when that scale or the display changes, instead of
   keeping its start-up size and being stretched by Explorer (#53).
