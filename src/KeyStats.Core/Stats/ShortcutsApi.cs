@@ -66,7 +66,10 @@ public static class ShortcutsApi
         var range = filter.Range;
         var rows = ShortcutTables.Rows(db, range);
         var m = TypoDayTables.Metrics(db, range);
-        long wordBackspaces = m.GetValueOrDefault(DayMetric.WordBackspaces);
+        // Appuis réels : les répétitions d'un Ctrl+Retour arrière maintenu ne sont pas des raccourcis de plus. Les jours
+        // enregistrés avant leur comptage à part les mêlent encore aux appuis.
+        long wordBackspaces = Math.Max(0,
+            m.GetValueOrDefault(DayMetric.WordBackspaces) - m.GetValueOrDefault(DayMetric.WordBackspaceRepeats));
         var split = new OverlapSplit(m.GetValueOrDefault(DayMetric.Overlaps),
             m.GetValueOrDefault(DayMetric.ShiftOppositeCapitals) + m.GetValueOrDefault(DayMetric.ShiftSameSideCapitals),
             ShortcutTables.HeldCount(rows) + wordBackspaces);
