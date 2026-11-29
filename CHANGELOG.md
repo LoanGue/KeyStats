@@ -503,6 +503,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the Vitesse page buckets sessions per hour with the
+  `localHour` of `/api/speed`, the hour in the time zone in force when the
+  session was typed, so a time-zone change no longer moves older sessions
+  (#493, #186). Sessions written before the offset was kept fall back to the
+  browser's hour until a recompute from the raw data. Recorder tests prove
+  that two sessions around a zone change or a daylight saving change keep
+  their own `utc_offset_min` (#495).
 - `KeyStats.Core`, `KeyStats.Agent`: `settings.json` has two writers, the
   dashboard and the tray menu's « Compteur en direct » (#508). Each now reads,
   changes and writes the file under `settings.json.lock`

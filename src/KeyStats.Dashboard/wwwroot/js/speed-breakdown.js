@@ -61,14 +61,14 @@ export function appsCard(sessions) {
 
 const hourRange = (h) => `${h}\u00a0h à ${h + 1}\u00a0h`;
 
+/**
+ * Heure du début dans le fuseau en vigueur au moment de la frappe (localHour, calculée par Core). Une session
+ * écrite avant que le décalage soit noté n'en a pas, jusqu'au recalcul depuis le brut : heure du navigateur.
+ */
+export const sessionHour = (s) => s.localHour ?? new Date(s.startMs).getHours();
+
 export function hoursCard(sessions) {
-  // Heure locale du navigateur : après un changement de fuseau, les anciennes sessions suivent le nouveau.
-  const byHour = new Map(
-    medians(sessions, (s) => new Date(s.startMs).getHours()).map((h) => [
-      h.key,
-      h,
-    ]),
-  );
+  const byHour = new Map(medians(sessions, sessionHour).map((h) => [h.key, h]));
   const hours = Array.from({ length: HOURS }, (_, h) => byHour.get(h) ?? null);
   return {
     title: "Vitesse par heure de la journée",
