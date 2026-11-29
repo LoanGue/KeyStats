@@ -27,7 +27,8 @@ export async function renderSettings(view, ctx) {
   }
   const grid = el("div", "settings-grid");
   grid.append(
-    thresholdsCard(settings),
+    // Un agent resté arrêté par la relance apparaît dans l'en-tête, avec son bouton Relancer.
+    thresholdsCard(settings, ctx.refreshKey),
     liveCard(settings),
     appsCard(settings),
     keyCard(ctx),

@@ -34,7 +34,8 @@ internal static class Program
         var stats = new StatsContext(db, () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var enroller = new HelloEnroller();
         KeyChangeApi.Register(router, db, session, helloSigner, enroller, () => stats.NowMs);
-        SetupApi.Register(router, db, session, enroller, agent.RestartAsync, () => stats.NowMs);
+        SetupApi.Register(router, db, session, enroller,
+            async () => await agent.RestartAsync().ConfigureAwait(true) == AgentRestart.Restarted, () => stats.NowMs);
         FiltersApi.Register(router, stats);
         OverviewApi.Register(router, stats);
         SpeedApi.Register(router, stats);

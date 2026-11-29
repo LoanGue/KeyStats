@@ -46,7 +46,7 @@ public sealed class BackupApiTests : IDisposable
             return Task.FromResult(true);
         }
 
-        public Task<bool> RestartAsync() => Task.FromResult(false);
+        public Task<AgentRestart> RestartAsync() => Task.FromResult(AgentRestart.NotStopped);
     }
 
     private async Task<JsonElement> Post(string path)

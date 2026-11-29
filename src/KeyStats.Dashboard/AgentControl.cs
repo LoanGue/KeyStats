@@ -38,18 +38,21 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
     /// <summary>
     /// Un agent arrêté par l'utilisateur reste arrêté : seul un agent qui tourne est relancé. Son exécutable
     /// est celui du processus qui tient cette base, trouvé avant l'arrêt ; sans lui, rien n'est arrêté et
-    /// les seuils attendent le prochain démarrage.
+    /// les seuils attendent le prochain démarrage. Arrêté mais pas relancé à temps : <see cref="AgentRestart.Stopped"/>.
     /// </summary>
-    public async Task<bool> RestartAsync()
+    public async Task<AgentRestart> RestartAsync()
     {
         await Restart.WaitAsync().ConfigureAwait(true);
         try
         {
-            if (!IsRunning || RunningAgentPath() is not { } exe) return false;
-            if (await ControlClient.SendAsync(PipeName, AgentCommand.Quit, PipeTimeout).ConfigureAwait(true) != AgentReply.Ok
-                || !await WaitAsync(running: false, QuitTimeout).ConfigureAwait(true))
-                return false;
-            return Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true);
+            if (!IsRunning || RunningAgentPath() is not { } exe) return AgentRestart.NotStopped;
+            if (await ControlClient.SendAsync(PipeName, AgentCommand.Quit, PipeTimeout).ConfigureAwait(true) != AgentReply.Ok)
+                return AgentRestart.NotStopped;
+            // Quit accepté : l'agent s'arrête, même s'il rend son mutex après le délai, sans être relancé.
+            if (!await WaitAsync(running: false, QuitTimeout).ConfigureAwait(true)) return AgentRestart.Stopped;
+            return Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true)
+                ? AgentRestart.Restarted
+                : AgentRestart.Stopped;
         }
         finally
         {
