@@ -18,7 +18,8 @@ Only the latest commit on `main` receives fixes. There are no maintained release
 KeyStats records keystrokes, so the following count as vulnerabilities:
 
 - typed text, window titles or the private key reaching disk in clear (database, log,
-  temporary file, exception message, crash dump written by KeyStats);
+  temporary file, exception message, crash dump written by KeyStats), except the key-by-key
+  CSV export the user requests explicitly (see below);
 - the agent being able to decrypt what it records, or the private key outliving the
   dashboard's lock or close;
 - any network traffic or listening port, or a dependency loaded from the network;
@@ -27,6 +28,12 @@ KeyStats records keystrokes, so the following count as vulnerabilities:
 - excluded applications or password fields being recorded beyond a key count.
 
 ## Out of scope
+
+- The key-by-key CSV export ("Détail touche par touche" on the Réglages page) writes the typed
+  keys in clear, by design. It is offered only while the dashboard is unlocked, after a warning
+  the user accepts, and it streams straight into the folder picked in the system dialog, with no
+  intermediate file. The exported file is the user's responsibility. A clear-text copy written
+  anywhere else, or without the unlock and the accepted warning, stays in scope.
 
 - A process running under the same Windows account, in any session, can read the data folder
   and open the agent's named pipe: the pipe is restricted to the current user, not to the
