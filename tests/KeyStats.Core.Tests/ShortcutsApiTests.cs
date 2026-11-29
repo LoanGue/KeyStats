@@ -49,13 +49,13 @@ public sealed class ShortcutsApiTests : IDisposable
         LayoutTable.FrenchAzerty.TryFindKey(c, out ushort key, out _) ? key : throw new ArgumentException(c.ToString());
 
     private void AddShortcut(int day, ShortcutModifiers mods, ushort key, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_shortcut VALUES ({day}, {(int)mods}, {key}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_shortcut(day, mods, key, n) VALUES ({day}, {(int)mods}, {key}, {n})");
 
     private void AddMetric(int day, DayMetric metric, long value) =>
-        _temp.Db.Exec($"INSERT INTO day_metric VALUES ({day}, {(int)metric}, {value})");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, metric, value) VALUES ({day}, {(int)metric}, {value})");
 
     private void AddHist(int day, HistogramKind kind, int sub, int[] counts) =>
-        _temp.Db.Exec($"INSERT INTO day_hist VALUES ({day}, {(int)kind}, {sub}, X'{Convert.ToHexString(HistogramCodec.Encode(counts))}')");
+        _temp.Db.Exec($"INSERT INTO day_hist(day, hist, sub, data) VALUES ({day}, {(int)kind}, {sub}, X'{Convert.ToHexString(HistogramCodec.Encode(counts))}')");
 
     private void AddOverlap(int day, char first, char second, double ms, int n)
     {

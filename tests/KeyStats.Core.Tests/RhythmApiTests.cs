@@ -48,13 +48,13 @@ public sealed class RhythmApiTests : IDisposable
     }
 
     private void AddBigram(int day, char a, char b, int n, int errors, int bucket) =>
-        _temp.Db.Exec($"INSERT INTO day_bigram VALUES ({day}, {(int)a}, {(int)b}, {n}, {errors}, {OneBucket(bucket, n)})");
+        _temp.Db.Exec($"INSERT INTO day_bigram(day, a, b, n, errors, lat) VALUES ({day}, {(int)a}, {(int)b}, {n}, {errors}, {OneBucket(bucket, n)})");
 
     private void AddHold(int day, ushort key, int bucket, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_hist VALUES ({day}, {(int)HistogramKind.HoldMs}, {key}, {OneBucket(bucket, n)})");
+        _temp.Db.Exec($"INSERT INTO day_hist(day, hist, sub, data) VALUES ({day}, {(int)HistogramKind.HoldMs}, {key}, {OneBucket(bucket, n)})");
 
     private void AddMetric(int day, DayMetric metric, long value) =>
-        _temp.Db.Exec($"INSERT INTO day_metric VALUES ({day}, {(int)metric}, {value})");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, metric, value) VALUES ({day}, {(int)metric}, {value})");
 
     private Rhythm Read(string query) => RhythmApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
 
@@ -122,8 +122,8 @@ public sealed class RhythmApiTests : IDisposable
         var counts = new int[LogScale.Buckets];
         counts[one] = 70;
         counts[ratio.Bucket(2)] = 30;
-        _temp.Db.Exec($"INSERT INTO day_hist VALUES (20261126, {(int)HistogramKind.IntervalRatio}, 0, X'{Convert.ToHexString(HistogramCodec.Encode(counts))}')");
-        _temp.Db.Exec($"INSERT INTO day_hist VALUES (20261125, {(int)HistogramKind.IntervalRatio}, 0, {OneBucket(one, 50)})");
+        _temp.Db.Exec($"INSERT INTO day_hist(day, hist, sub, data) VALUES (20261126, {(int)HistogramKind.IntervalRatio}, 0, X'{Convert.ToHexString(HistogramCodec.Encode(counts))}')");
+        _temp.Db.Exec($"INSERT INTO day_hist(day, hist, sub, data) VALUES (20261125, {(int)HistogramKind.IntervalRatio}, 0, {OneBucket(one, 50)})");
         AddMetric(20261126, DayMetric.RhythmIntervals, 100);
         AddMetric(20261126, DayMetric.RhythmHitches, 4);
         AddMetric(20261126, DayMetric.RhythmWordStarts, 30);

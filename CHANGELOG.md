@@ -465,6 +465,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
+  `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
+  and `key_minute` gain `app_id`, `kind` and `device_id` in their primary
+  keys, so the pages can later follow every filter. Existing rows go to the
+  unknown bucket (0, 0, 0; `day_char` and `day_wordlen` keep their kind,
+  `key_minute` its keyboard) and still count in unfiltered totals. A backup
+  mirror migrates on the next backup, after which older binaries refuse it.
+
 - `KeyStats.Dashboard`: the dashboard moves instead of swapping content
   abruptly (#548). The cards of a page rise in one short staggered entrance
   on arrival. A filter change dims the current content until the new data is

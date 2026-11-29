@@ -47,16 +47,16 @@ public sealed class KeyboardApiTests : IDisposable
         LocalDayClock.MinuteOf(Clock.MidnightUtcMs(LocalDayClock.DateOf(day))) + minute;
 
     private void AddPresses(int day, int minute, ushort key, int device, int presses) =>
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({MinuteOf(day, minute)}, {key}, {device}, {presses}, 0)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({MinuteOf(day, minute)}, {key}, {device}, {presses}, 0)");
 
     private void AddChar(int day, SessionKind kind, char c, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_char VALUES ({day}, {(int)kind}, {(int)c}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, ch, n) VALUES ({day}, {(int)kind}, {(int)c}, {n})");
 
     private void AddPair(int day, char typed, char wanted, ErrorType type, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_error_pair VALUES ({day}, {(int)typed}, {(int)wanted}, {(int)type}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_error_pair(day, typed, wanted, type, n) VALUES ({day}, {(int)typed}, {(int)wanted}, {(int)type}, {n})");
 
     private void AddMetric(int day, DayMetric metric, long value) =>
-        _temp.Db.Exec($"INSERT INTO day_metric VALUES ({day}, {(int)metric}, {value})");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, metric, value) VALUES ({day}, {(int)metric}, {value})");
 
     private static byte[] Histogram(int bucket, int n)
     {
@@ -72,10 +72,10 @@ public sealed class KeyboardApiTests : IDisposable
     }
 
     private void AddHistogram(int day, HistogramKind kind, int sub, int bucket, int n) =>
-        Insert("INSERT INTO day_hist VALUES ($d, $h, $s, $data)", day, (int)kind, sub, Histogram(bucket, n));
+        Insert("INSERT INTO day_hist(day, hist, sub, data) VALUES ($d, $h, $s, $data)", day, (int)kind, sub, Histogram(bucket, n));
 
     private void AddBigram(int day, char a, char b, int bucket, int n) =>
-        Insert("INSERT INTO day_bigram VALUES ($d, $a, $b, $n, 0, $lat)", day, (int)a, (int)b, n, Histogram(bucket, n));
+        Insert("INSERT INTO day_bigram(day, a, b, n, errors, lat) VALUES ($d, $a, $b, $n, 0, $lat)", day, (int)a, (int)b, n, Histogram(bucket, n));
 
     private static StatsFilter Filter(string query) => StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!;
 
@@ -143,8 +143,8 @@ public sealed class KeyboardApiTests : IDisposable
         var paris = new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"));
         // 23 h 30 UTC le 26 : 0 h 30 le 27 à Paris. Une heure plus tôt, c'est encore le 26.
         long minute = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20261127))) + 30;
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({minute}, {KeyE}, {_laptop}, 7, 0)");
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({minute - 60}, {KeyE}, {_laptop}, 1000, 0)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({minute}, {KeyE}, {_laptop}, 7, 0)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({minute - 60}, {KeyE}, {_laptop}, 1000, 0)");
 
         Assert.Equal(7, KeyboardApi.Read(_temp.Db, paris, Filter("period=day")).Presses);
     }
@@ -184,7 +184,7 @@ public sealed class KeyboardApiTests : IDisposable
         const ushort keyD = 0x20;
         // Le 25 octobre 2026 compte 25 heures à Paris : 2 h 30, second passage (1 h 30 UTC), tombe 210 minutes après minuit.
         long midnight = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20261025)));
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({midnight + 210}, {keyD}, {_laptop}, 4, 0)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({midnight + 210}, {keyD}, {_laptop}, 4, 0)");
 
         var filter = StatsFilter.Parse(WebQuery.Parse("period=day"), 20261025, 20261001)!;
         var m = KeyboardApi.Minutes(_temp.Db, paris, filter, keyD);
@@ -199,7 +199,7 @@ public sealed class KeyboardApiTests : IDisposable
         const ushort keyF = 0x21;
         // 23 h 30 UTC le 26 : 0 h 30 le 27 à Paris.
         long minute = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20261127))) + 30;
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({minute}, {keyF}, {_laptop}, 2, 0)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({minute}, {keyF}, {_laptop}, 2, 0)");
 
         var m = KeyboardApi.Minutes(_temp.Db, paris, Filter("period=week"), keyF);
         Assert.Equal("2026-11-27", m.Day);
@@ -210,8 +210,8 @@ public sealed class KeyboardApiTests : IDisposable
     public void Minutes_de_repetitions_seules_ignorees()
     {
         // Lignes sans appui, seulement des répétitions : ni le 27 ne devient le dernier jour, ni la minute 602 n'apparaît.
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({MinuteOf(Today, 300)}, {KeyE}, {_laptop}, 0, 5)");
-        _temp.Db.Exec($"INSERT INTO key_minute VALUES ({MinuteOf(20261126, 602)}, {KeyE}, {_laptop}, 0, 3)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({MinuteOf(Today, 300)}, {KeyE}, {_laptop}, 0, 5)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({MinuteOf(20261126, 602)}, {KeyE}, {_laptop}, 0, 3)");
 
         var m = KeyboardApi.Minutes(_temp.Db, Clock, Filter("period=week"), KeyE);
         Assert.Equal("2026-11-26", m.Day);

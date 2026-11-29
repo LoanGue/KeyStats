@@ -7,7 +7,7 @@ namespace KeyStats.Core.Storage;
 /// </summary>
 public static class Schema
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     internal static readonly string[] Migrations =
     [
@@ -219,6 +219,7 @@ public static class Schema
         """
         ALTER TABLE session ADD COLUMN utc_offset_min INTEGER;
         """,
+        SchemaV4.Migration,
     ];
 }
 

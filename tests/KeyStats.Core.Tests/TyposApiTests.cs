@@ -52,13 +52,13 @@ public sealed class TyposApiTests : IDisposable
             """);
 
     private void AddPair(int day, char typed, char wanted, ErrorType type, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_error_pair VALUES ({day}, {(int)typed}, {(int)wanted}, {(int)type}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_error_pair(day, typed, wanted, type, n) VALUES ({day}, {(int)typed}, {(int)wanted}, {(int)type}, {n})");
 
     private void AddChar(int day, SessionKind kind, char c, int n) =>
-        _temp.Db.Exec($"INSERT INTO day_char VALUES ({day}, {(int)kind}, {(int)c}, {n})");
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, ch, n) VALUES ({day}, {(int)kind}, {(int)c}, {n})");
 
     private void AddMetric(int day, DayMetric metric, long value) =>
-        _temp.Db.Exec($"INSERT INTO day_metric VALUES ({day}, {(int)metric}, {value})");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, metric, value) VALUES ({day}, {(int)metric}, {value})");
 
     private Typos Read(string query) => TyposApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
 
@@ -132,7 +132,7 @@ public sealed class TyposApiTests : IDisposable
         var counts = new int[LogScale.Buckets];
         counts[10] = 3;
         counts[12] = 1;
-        _temp.Db.Exec($"INSERT INTO day_hist VALUES (20261126, {(int)HistogramKind.DetectionDelayMs}, 0, "
+        _temp.Db.Exec($"INSERT INTO day_hist(day, hist, sub, data) VALUES (20261126, {(int)HistogramKind.DetectionDelayMs}, 0, "
             + $"X'{Convert.ToHexString(HistogramCodec.Encode(counts))}')");
         var delay = Read("period=week").Delay;
         Assert.Equal(13, delay.Bins.Count);
