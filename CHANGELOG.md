@@ -500,6 +500,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the combinations matrix of the Raccourcis page is a
+  `grid` with `gridcell` cells, so screen readers switch to focus mode inside
+  it and the arrow keys reach the matrix in browse mode too (#467). The
+  roving tab stop and the detail line are covered by a test on the fake
+  document (#468).
+
 - `KeyStats.Agent`: when a failed rollback leaves the database faulted, the
   analysis thread closes it, opens it again and goes on recording with a new
   `Recorder` instead of refusing every write until the next start (#452). The
