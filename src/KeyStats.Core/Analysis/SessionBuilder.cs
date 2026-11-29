@@ -353,10 +353,13 @@ public sealed class SessionBuilder : ICorrectionSink
         {
             if (_delayHist[b] > 0) _stats.AddHistogram(day, HistogramKind.DetectionDelayMs, 0, b, _delayHist[b]);
         }
+        // Une faute compte le jour de sa touche fautive, comme les caractères : les taux par lettre (fautes / caractères
+        // du même jour) ne mélangent pas deux jours pour une session à cheval sur minuit.
         foreach (var e in _errors)
         {
-            _stats.AddErrorPair(day, e.Typed, e.Wanted, e.Type);
-            if (e.Prev != '\0' && e.Wanted != '\0') _stats.AddBigramError(day, e.Prev, e.Wanted);
+            int errorDay = _stats.DayKey(e.Ms);
+            _stats.AddErrorPair(errorDay, e.Typed, e.Wanted, e.Type);
+            if (e.Prev != '\0' && e.Wanted != '\0') _stats.AddBigramError(errorDay, e.Prev, e.Wanted);
         }
     }
 

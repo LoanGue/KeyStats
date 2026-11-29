@@ -8,8 +8,11 @@ namespace KeyStats.Core.Analysis;
 public readonly record struct CorrectionResult(
     CorrectionOutcome Outcome, int Deleted, int Errors, int Collateral, int DetectionDelayMs, bool Held, bool Word);
 
-/// <summary>Une faute : caractère tapé, caractère voulu, et caractère voulu juste avant (pour les bigrammes).</summary>
-public readonly record struct ErrorRecord(ErrorType Type, char Typed, char Wanted, char Prev);
+/// <summary>
+/// Une faute : caractère tapé, caractère voulu, caractère voulu juste avant (pour les bigrammes) et heure UTC de la
+/// touche fautive (pour une omission, celle de la touche effacée à sa place), qui range la faute dans son jour.
+/// </summary>
+public readonly record struct ErrorRecord(ErrorType Type, char Typed, char Wanted, char Prev, long Ms);
 
 public interface ICorrectionSink
 {
@@ -284,22 +287,22 @@ public sealed class CorrectionAnalyzer
                     di++; rj++;
                     continue;
                 case Op.Substitute:
-                    _errors[errors++] = new ErrorRecord(ErrorType.Substitution, d[di], r[rj], prev);
+                    _errors[errors++] = new ErrorRecord(ErrorType.Substitution, d[di], r[rj], prev, ep.DMs[di]);
                     if (firstError < 0) firstError = di;
                     di++; rj++;
                     break;
                 case Op.Insert:
-                    _errors[errors++] = new ErrorRecord(ErrorType.Insertion, d[di], '\0', prev);
+                    _errors[errors++] = new ErrorRecord(ErrorType.Insertion, d[di], '\0', prev, ep.DMs[di]);
                     if (firstError < 0) firstError = di;
                     di++;
                     break;
                 case Op.Omit:
-                    _errors[errors++] = new ErrorRecord(ErrorType.Omission, '\0', r[rj], prev);
+                    _errors[errors++] = new ErrorRecord(ErrorType.Omission, '\0', r[rj], prev, ep.DMs[Math.Min(di, n - 1)]);
                     if (firstError < 0) firstError = Math.Min(di, n - 1);
                     rj++;
                     break;
                 case Op.Transpose:
-                    _errors[errors++] = new ErrorRecord(ErrorType.Transposition, d[di], r[rj], prev);
+                    _errors[errors++] = new ErrorRecord(ErrorType.Transposition, d[di], r[rj], prev, ep.DMs[di]);
                     if (firstError < 0) firstError = di;
                     di += 2; rj += 2;
                     break;
