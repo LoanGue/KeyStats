@@ -13,7 +13,8 @@ public sealed record PassphraseChange(string? Method, string? Passphrase, string
 /// <param name="Outcome">
 /// <c>done</c> ; <c>setup</c> (chiffrement pas encore configuré) ; <c>phrase</c> (nouvelle phrase trop courte) ;
 /// <c>proof</c> (phrase actuelle fausse ou Hello refusé) ; <c>locked</c> (session verrouillée) ; <c>hello</c>
-/// (création de la clé Hello refusée).
+/// (création de la clé Hello refusée) ; <c>unavailable</c> (Windows Hello pas configuré sur la machine, aucune
+/// invite ouverte).
 /// </param>
 /// <param name="Key">L'état de la clé après la demande.</param>
 public sealed record KeyChangeResult(string Outcome, KeyState Key);
@@ -51,6 +52,7 @@ public static class KeyChangeApi
         {
             if (!KeySetup.IsSetUp(db)) return Result(db, session, "setup");
             if (!session.IsUnlocked) return Result(db, session, "locked");
+            if (!await enroller.IsAvailableAsync().ConfigureAwait(true)) return Result(db, session, "unavailable");
             string? previous = StoredHelloId(db);
             string id = KeySetup.NewCredentialId();
             byte[] challenge = KeyWrap.NewHelloChallenge();

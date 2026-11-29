@@ -489,6 +489,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: on a machine where Windows Hello is not set up, "Réactiver
+  Windows Hello" no longer opens a prompt that fails with the generic refusal;
+  `POST /api/key/hello` answers `unavailable` and the Chiffrement card says
+  where to set up a PIN, a fingerprint or face recognition (#352).
 - `KeyStats.Core`: the setup wizard deletes the Windows Hello key it created
   when that key is not recorded (prompt refused after the creation, unusable
   signature, or another dashboard finishing the setup first), and a failed
