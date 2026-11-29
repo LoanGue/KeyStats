@@ -450,6 +450,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: when the control pipe name is already taken by another
+  program or account, the agent retries every 30 seconds instead of running
+  without a pipe until restart, and also recreates a pipe it lost. The first
+  failure writes `pipe-unavailable` and its error code to `agent.log`, the
+  recovery `pipe-open` and the failure count (#66).
 - `KeyStats.Agent`: an agent started in a locked session (restart after a
   crash, launch over Remote Desktop) starts paused until the session is
   unlocked, instead of recording until the next lock (#48).
