@@ -228,6 +228,31 @@ public sealed class RingPumpTests
     }
 
     [Fact]
+    public void Reouverture_comptee_et_compteurs_de_l_enregistrement_en_faute_gardes()
+    {
+        using var tmp = new TempDb();
+        var clock = new LocalDayClock(TimeZoneInfo.Utc);
+        using var reopener = new Reopener(tmp, clock);
+        var ring = new EventRing(512);
+        var rec = new Recorder(tmp.Db, null, clock, Typist.Start);
+        var pump = new RingPump(ring, new FocusChannel(), rec, reopen: reopener.Open);
+        long end = Write(ring, Text, Typist.Start + 10);
+        pump.Drain();
+        tmp.Db.MarkFaultedForTests();
+        Assert.False(rec.Flush(end));
+        var faulted = rec.Counters;
+        Assert.Equal(1, faulted.WriteErrors);
+        Assert.Equal(1, faulted.StatsDropped);
+
+        pump.Tick(end + RingPump.TickLagMs + 1000);
+        Assert.NotSame(rec, pump.Recorder);
+        Assert.Equal(1, pump.Counters.Reopens);
+        Assert.Equal(faulted + pump.Recorder.Counters, pump.RecorderCounters);
+        Assert.Equal(1, pump.RecorderCounters.WriteErrors);
+        Assert.Equal(1, pump.RecorderCounters.StatsDropped);
+    }
+
+    [Fact]
     public void Reouverture_ratee_comptee_puis_retentee_une_minute_plus_tard()
     {
         using var tmp = new TempDb();
@@ -242,10 +267,12 @@ public sealed class RingPumpTests
         Assert.Equal(1, reopener.Calls);
         Assert.Equal(1, pump.Counters.Errors);
         Assert.Same(rec, pump.Recorder);
+        Assert.Equal(0, pump.Counters.Reopens);
 
         reopener.Fail = false;
         pump.Tick(now + RingPump.ReopenIntervalMs);
         Assert.Equal(2, reopener.Calls);
         Assert.NotSame(rec, pump.Recorder);
+        Assert.Equal(1, pump.Counters.Reopens);
     }
 }
