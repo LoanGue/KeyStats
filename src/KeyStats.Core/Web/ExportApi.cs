@@ -65,7 +65,8 @@ public static class ExportApi
 
     /// <summary>
     /// Lecture sur une connexion à part, hors du thread de l'interface ; une erreur n'est jamais citée. Le détail
-    /// s'écrit d'abord, sous le verrou de <paramref name="session"/> : verrouillée entre-temps, rien n'est écrit.
+    /// s'écrit d'abord, sous le verrou de <paramref name="session"/> : verrouillée entre-temps, rien n'est écrit ;
+    /// un échec des statistiques efface ensuite le détail.
     /// </summary>
     private static async Task<ExportOutcome> WriteAsync(string dbPath, LocalDayClock clock,
         (StatsFilter Filter, CsvTables Tables, bool Detail) plan, KeySession? session, string folder)
@@ -81,7 +82,17 @@ public static class ExportApi
                     detail = session.TryUse(key => KeystrokeExport.Write(db, key, clock, plan.Filter.Range, folder));
                     if (detail is null) return new ExportOutcome("locked", null, []);
                 }
-                IReadOnlyList<string> files = plan.Tables == CsvTables.None ? [] : CsvExport.Write(db, clock, plan.Filter, plan.Tables, folder);
+                IReadOnlyList<string> files;
+                try
+                {
+                    files = plan.Tables == CsvTables.None ? [] : CsvExport.Write(db, clock, plan.Filter, plan.Tables, folder);
+                }
+                catch when (detail is not null)
+                {
+                    // L'export rend failed sans nom de fichier : le détail en clair ne reste pas à l'insu de l'utilisateur.
+                    File.Delete(System.IO.Path.Combine(folder, detail.Name));
+                    throw;
+                }
                 return new ExportOutcome("done", System.IO.Path.GetFullPath(folder),
                     detail is null ? files : [.. files, detail.Name], detail?.Unreadable ?? 0);
             }).ConfigureAwait(true);

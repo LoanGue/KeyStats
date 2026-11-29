@@ -163,4 +163,17 @@ public sealed class ExportApiTests : IDisposable
         var outcome = await Export("""{"filters":"period=all","days":true,"detail":true}""");
         Assert.Equal(["keystats-jours-2026-11-01_2026-11-27.csv", "keystats-frappes-2026-11-01_2026-11-27.csv"], Files(outcome));
     }
+
+    [Fact]
+    public async Task Echec_des_statistiques_efface_le_detail_deja_ecrit()
+    {
+        Record();
+        Assert.True(_session.TryUnlockWithPassphrase(_tmp.Db, Phrase));
+        // Un dossier à la place du fichier temporaire des statistiques : leur écriture échoue après le détail.
+        string blocker = Path.Combine(_folder, "keystats-jours-2026-11-01_2026-11-27.csv.tmp");
+        Directory.CreateDirectory(blocker);
+        var outcome = await Export("""{"filters":"period=all","days":true,"detail":true}""");
+        Assert.Equal("failed", outcome.GetProperty("outcome").GetString());
+        Assert.Equal([blocker], Directory.GetFileSystemEntries(_folder));
+    }
 }
