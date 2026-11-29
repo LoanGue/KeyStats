@@ -465,6 +465,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: the reset written after a ring loss carries the Caps Lock
+  and Num Lock state followed from the Raw Input presses (#32). The capture
+  thread receives no keyboard message, so `GetKeyState` there only gives the
+  state at start-up; a Caps Lock turned on later no longer comes back off
+  after a reset, which decoded letters in the wrong case.
 - `KeyStats.Core`, `KeyStats.Agent`: a backup folder that leads to the data
   folder by another path (junction, symbolic link, 8.3 short name) is
   recognised as the data folder: `BackupMirror` refuses to copy the database
