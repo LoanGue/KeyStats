@@ -25,40 +25,76 @@ public static class SetupApi
         Func<Task<bool>> restartAgent, Func<long> nowMs, int iterations = KeyWrap.PassphraseIterations)
     {
         ArgumentNullException.ThrowIfNull(router);
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(enroller);
+        ArgumentNullException.ThrowIfNull(restartAgent);
+        ArgumentNullException.ThrowIfNull(nowMs);
         router.Post(Path, async body =>
         {
             if (Parse(body) is not { Passphrase: { } phrase } request) return WebResponse.BadRequest();
             if (KeySetup.IsSetUp(db)) return Result("already");
             if (!KeySetup.IsAcceptable(phrase)) return Result("phrase");
-            HelloEnrollment? hello = null;
-            if (request.Hello)
-            {
-                string id = KeySetup.NewCredentialId();
-                byte[] challenge = KeyWrap.NewHelloChallenge();
-                // Reprise sur le thread de l'interface : la base et la session y sont utilisées.
-                if (await enroller.CreateAndSignAsync(id, challenge).ConfigureAwait(true) is not { } signature)
-                    return Result("hello");
-                hello = new HelloEnrollment(id, challenge, signature);
-            }
-            MasterKey? key;
+            string? created = null;
+            MasterKey? key = null;
             try
             {
-                key = KeySetup.TryWrite(db, phrase, hello, nowMs(), iterations);
-            }
-            catch (ArgumentException) when (hello is not null)
-            {
-                // Signature Hello inutilisable (trop courte) : rien n'a été écrit. La clé Hello créée
-                // reste dans le magasin de Windows, rattachée à rien (comme après un « already »).
-                return Result("hello");
+                HelloEnrollment? hello = null;
+                if (request.Hello)
+                {
+                    created = KeySetup.NewCredentialId();
+                    byte[] challenge = KeyWrap.NewHelloChallenge();
+                    // Reprise sur le thread de l'interface : la base et la session y sont utilisées.
+                    if (await enroller.CreateAndSignAsync(created, challenge).ConfigureAwait(true) is not { } signature)
+                        return Result("hello");
+                    hello = new HelloEnrollment(created, challenge, signature);
+                }
+                key = Write(db, phrase, hello, nowMs(), iterations);
+                if (key is null) return Result(hello is not null && !KeySetup.IsSetUp(db) ? "hello" : "already");
             }
             finally
             {
-                if (hello is not null) CryptographicOperations.ZeroMemory(hello.Signature);
+                // Clé Hello créée mais non enregistrée (refus après la création, signature inutilisable,
+                // autre tableau de bord plus rapide) : supprimée, pour ne rien laisser rattaché à rien.
+                if (created is not null && key is null) await enroller.DeleteAsync(created).ConfigureAwait(true);
             }
-            if (key is null) return Result("already");
             session.Adopt(key);
-            return Result("done", await restartAgent().ConfigureAwait(true));
+            return Result("done", await TryRestart(restartAgent).ConfigureAwait(true));
         });
+    }
+
+    /// <summary>Null si rien n'a été écrit : déjà configuré, ou signature Hello inutilisable.</summary>
+    private static MasterKey? Write(KeyStatsDb db, string phrase, HelloEnrollment? hello, long nowMs, int iterations)
+    {
+        try
+        {
+            return KeySetup.TryWrite(db, phrase, hello, nowMs, iterations);
+        }
+        catch (ArgumentException) when (hello is not null)
+        {
+            // Signature Hello trop courte : rien n'a été écrit.
+            return null;
+        }
+        finally
+        {
+            if (hello is not null) CryptographicOperations.ZeroMemory(hello.Signature);
+        }
+    }
+
+    /// <summary>
+    /// La clé est écrite et la session déverrouillée : une relance qui échoue ne change pas le résultat,
+    /// l'agent lira la clé publique à son prochain démarrage.
+    /// </summary>
+    private static async Task<bool> TryRestart(Func<Task<bool>> restartAgent)
+    {
+        try
+        {
+            return await restartAgent().ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static WebResponse Result(string outcome, bool restarted = false) =>

@@ -489,6 +489,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: the setup wizard deletes the Windows Hello key it created
+  when that key is not recorded (prompt refused after the creation, unusable
+  signature, or another dashboard finishing the setup first), and a failed
+  agent restart after the key is written answers `done` with
+  `agentRestarted: false` instead of an error (#130).
 - `KeyStats.Agent`: a damaged backup mirror no longer fails every hour forever.
   After three failures in a row, a mirror that SQLite reports as damaged
   (`PRAGMA quick_check`, or an open refused as corrupt) is renamed to
