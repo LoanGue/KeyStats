@@ -460,6 +460,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: an exception while the capture thread applies new
+  exclusions counts in the focus counters (`focus_callback_errors`) instead of
+  the keyboard callback errors (#78).
+- `KeyStats.Agent`: a refused `settings.json` writes
+  `settings-refused start` or `settings-refused reload` to `agent.log` (#78).
+- `KeyStats.Agent`: a failed nightly backup leaves a trace in `agent.log`
+  (#78): `backup-failed <exception type>` at the first failure of an outage,
+  `backup-ok <failure count>` at the next success. Writes to `agent.log` are
+  serialized, since the backup thread now writes to it too.
 - `KeyStats.Dashboard`: a page none of whose cards carries a chart no longer
   loads ECharts (#261), for example a Rythme page with bigrams but no hold
   duration.
