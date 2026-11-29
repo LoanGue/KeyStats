@@ -111,6 +111,21 @@ public sealed class AnalyzerTests
     }
 
     [Fact]
+    public void Faute_tapee_avant_minuit_et_retapee_apres_reste_dans_le_jour_de_la_touche_fautive()
+    {
+        long midnight = (Typist.Start / 86_400_000 + 1) * 86_400_000;
+        var typist = new Typist(midnight - 3_000).Type("le chqt").Backspace(2);
+        Assert.True(typist.Ms < midnight);
+        typist.Ms = midnight + 1_000;
+        var stats = typist.Type("at du salon depuis ce matin").Analyze();
+
+        int before = Day(midnight - 1);
+        Assert.Equal(1, stats.ErrorPairs[(before, 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(before, 'h', 'a')].Errors);
+        Assert.DoesNotContain(stats.ErrorPairs.Keys, k => k.Day != before);
+    }
+
+    [Fact]
     public void Latence_de_bigramme_au_dela_de_32767_ms_n_est_pas_tronquee()
     {
         // 70 s tronqués en short donneraient 4,5 s, une latence plausible mais fausse.

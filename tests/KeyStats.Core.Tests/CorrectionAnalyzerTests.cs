@@ -55,7 +55,7 @@ public sealed class CorrectionAnalyzerTests
         Assert.Equal(1, r.Errors);
         Assert.Equal(1, r.Collateral);
         var e = Assert.Single(errors);
-        Assert.Equal(new ErrorRecord(ErrorType.Substitution, 'q', 'a', 'h'), e);
+        Assert.Equal(new ErrorRecord(ErrorType.Substitution, 'q', 'a', 'h', 0), e with { Ms = 0 });
         // Le q a été tapé deux frappes avant le premier retour arrière.
         Assert.Equal(400, r.DetectionDelayMs);
     }
@@ -86,7 +86,7 @@ public sealed class CorrectionAnalyzerTests
         var (r, errors) = Single();
         Assert.Equal(CorrectionOutcome.Typo, r.Outcome);
         Assert.Equal(1, r.Collateral);
-        Assert.Equal(new ErrorRecord(ErrorType.Omission, '\0', 'a', 'h'), Assert.Single(errors));
+        Assert.Equal(new ErrorRecord(ErrorType.Omission, '\0', 'a', 'h', 0), Assert.Single(errors) with { Ms = 0 });
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class CorrectionAnalyzerTests
 
         Assert.Equal(2, _sink.Items.Count);
         Assert.All(_sink.Items, i => Assert.Equal(CorrectionOutcome.Typo, i.Result.Outcome));
-        Assert.Equal(new ErrorRecord(ErrorType.Substitution, 'i', 'o', 'd'), Assert.Single(_sink.Items[1].Errors));
+        Assert.Equal(new ErrorRecord(ErrorType.Substitution, 'i', 'o', 'd', 0), Assert.Single(_sink.Items[1].Errors) with { Ms = 0 });
     }
 
     [Fact]
