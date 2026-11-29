@@ -450,6 +450,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the frieze of the Détail page answers the full slider
+  keys (#411): ↑ and ↓ as aliases of → and ←, PageUp and PageDown to jump one
+  window of time. Its accessible name is now short, with the key hint read as
+  a description. Its hidden table for screen readers is rebuilt only when the
+  shown window changes, not on every key, and holds at most 200 presses, with
+  a caption saying how many are left out.
 - `KeyStats.Agent`: an agent started in a locked session (restart after a
   crash, launch over Remote Desktop) starts paused until the session is
   unlocked, instead of recording until the next lock (#48).
