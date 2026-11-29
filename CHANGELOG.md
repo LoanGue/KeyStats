@@ -415,6 +415,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: the lock card of the Détail à la milliseconde page
+  says the data also locks again when the dashboard closes.
+
 - `KeyStats.Dashboard`: a view that answers within 150 ms replaces the previous
   one directly; the loading skeleton only appears for a slower view, so it no
   longer flashes on every filter change. The view is marked `aria-busy` while
