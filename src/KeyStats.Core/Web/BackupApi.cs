@@ -70,8 +70,7 @@ public static class BackupApi
     {
         if (!System.IO.Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) return "invalid";
         string full = System.IO.Path.GetFullPath(folder);
-        if (string.Equals(BackupMirror.PathFor(dbPath, full), System.IO.Path.GetFullPath(dbPath), StringComparison.OrdinalIgnoreCase))
-            return "invalid";
+        if (BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, full))) return "invalid";
         var load = SettingsStore.Load(settingsPath);
         if (load.Status == SettingsStatus.Invalid) return "unreadable";
         load.Settings.BackupFolder = full;

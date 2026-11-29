@@ -465,6 +465,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Agent`: a backup folder that leads to the data
+  folder by another path (junction, symbolic link, 8.3 short name) is
+  recognised as the data folder: `BackupMirror` refuses to copy the database
+  onto itself, `POST /api/backup/folder` answers `invalid`, and the agent
+  refuses a `settings.json` whose `backupFolder` points there, keeping the
+  defaults at start and the current settings on `reload` (#358, #83). The
+  check drops a probe file in the folder and looks for it in the data folder,
+  without any Win32 call in Core.
 - `KeyStats.Agent`: a window that rewrites its title continuously (progress
   counter, timer) no longer leaves one focus change per rewrite (#17). A
   title-only change is kept until the title has held 2 s; a new window or a

@@ -40,7 +40,7 @@ public static class BackupMirror
     {
         // ATTACH créerait une base vide à la place d'une source absente.
         if (!File.Exists(sourcePath)) throw new FileNotFoundException("Base source absente.");
-        if (string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(backupPath), StringComparison.OrdinalIgnoreCase))
+        if (IsSource(sourcePath, backupPath))
             throw new ArgumentException("Le miroir ne peut pas être la base elle-même.", nameof(backupPath));
         long started = Environment.TickCount64;
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(backupPath))!);
@@ -71,6 +71,42 @@ public static class BackupMirror
         finally
         {
             db.Exec("DETACH src");
+        }
+    }
+
+    /// <summary>
+    /// Vrai si <paramref name="backupPath"/> désigne le fichier <paramref name="sourcePath"/>, y compris par un
+    /// autre chemin vers le même dossier : jonction, lien symbolique, nom court 8.3, partage réseau local.
+    /// Le nom de fichier est comparé tel quel : les appelants passent un miroir de <see cref="PathFor"/>, qui
+    /// reprend le nom de la source.
+    /// </summary>
+    public static bool IsSource(string sourcePath, string backupPath)
+    {
+        string source = Path.GetFullPath(sourcePath), backup = Path.GetFullPath(backupPath);
+        if (string.Equals(source, backup, StringComparison.OrdinalIgnoreCase)) return true;
+        // Même fichier sous un autre chemin : il existerait, puisque la source existe.
+        if (!File.Exists(backup) || !string.Equals(Path.GetFileName(source), Path.GetFileName(backup), StringComparison.OrdinalIgnoreCase))
+            return false;
+        return SameFolder(Path.GetDirectoryName(source)!, Path.GetDirectoryName(backup)!);
+    }
+
+    /// <summary>
+    /// Identité réelle de deux dossiers, sans API propre à Windows : un fichier témoin vide créé dans
+    /// <paramref name="other"/> apparaît-il dans <paramref name="folder"/> ? Le témoin disparaît à sa fermeture.
+    /// Un dossier où rien ne peut être créé compte comme distinct : le miroir n'y serait pas écrit non plus.
+    /// </summary>
+    private static bool SameFolder(string folder, string other)
+    {
+        string name = ".keystats-probe-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var probe = new FileStream(Path.Combine(other, name), FileMode.CreateNew, FileAccess.Write,
+                FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.DeleteOnClose);
+            return File.Exists(Path.Combine(folder, name));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
