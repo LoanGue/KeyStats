@@ -18,8 +18,8 @@ public sealed record ExportRequest(string? Filters, string? From, string? To, bo
 /// demandé, tableau de bord verrouillé avant ou pendant l'export : rien n'est écrit) ou <c>failed</c> (sans fichier,
 /// sauf un détail en clair qui n'a pas pu être effacé, nommé avec son dossier).
 /// </param>
-/// <param name="Folder">Dossier choisi, après <c>done</c>.</param>
-/// <param name="Files">Noms des fichiers écrits, après <c>done</c>.</param>
+/// <param name="Folder">Dossier choisi, après <c>done</c>, ou celui du détail laissé après <c>failed</c>.</param>
+/// <param name="Files">Noms des fichiers écrits, après <c>done</c>, ou du détail en clair laissé après <c>failed</c>.</param>
 /// <param name="Unreadable">Blocs du brut illisibles, absents du fichier touche par touche.</param>
 public sealed record ExportOutcome(string Outcome, string? Folder, IReadOnlyList<string> Files, int Unreadable = 0);
 
@@ -83,23 +83,17 @@ public static class ExportApi
                 {
                     detail = KeystrokeExport.Write(db, session, clock, plan.Filter.Range, folder);
                     if (detail is null) return new ExportOutcome("locked", null, []);
+                    if (detail.Left) return Left(folder, detail.Name);
                 }
                 IReadOnlyList<string> files;
                 try
                 {
                     files = plan.Tables == CsvTables.None ? [] : CsvExport.Write(db, clock, plan.Filter, plan.Tables, folder);
                 }
-                catch (Exception) when (detail is not null)
+                catch when (detail is not null)
                 {
                     // Le détail en clair ne reste pas à l'insu de l'utilisateur : effacé, ou nommé dans la réponse.
-                    try
-                    {
-                        File.Delete(System.IO.Path.Combine(folder, detail.Name));
-                    }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                    {
-                        return new ExportOutcome("failed", System.IO.Path.GetFullPath(folder), [detail.Name]);
-                    }
+                    if (!KeystrokeExport.TryErase(System.IO.Path.Combine(folder, detail.Name))) return Left(folder, detail.Name);
                     throw;
                 }
                 return new ExportOutcome("done", System.IO.Path.GetFullPath(folder),
@@ -112,6 +106,9 @@ public static class ExportApi
             return new ExportOutcome("failed", null, []);
         }
     }
+
+    /// <summary>Échec dont le détail en clair n'a pas pu être effacé : la réponse le nomme.</summary>
+    private static ExportOutcome Left(string folder, string name) => new("failed", System.IO.Path.GetFullPath(folder), [name]);
 
     private static int? Day(string? iso) =>
         DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)

@@ -136,6 +136,19 @@ public sealed class KeystrokeExportTests : IDisposable
     }
 
     [Fact]
+    public void Effacement_refuse_le_fichier_laisse_est_nomme()
+    {
+        Write(Key(1_000, EventKind.KeyDown, E));
+
+        var left = new KeystrokeFile("keystats-frappes-2026-11-02_2026-11-02.csv", 0, 0, Left: true);
+
+        Assert.Equal(left, KeystrokeExport.Write(_tmp.Db, _ => null, _clock, new DayRange(Day, Day), _folder, erase: _ => false));
+        _key.Dispose();
+        Assert.Equal(left, KeystrokeExport.Write(_tmp.Db, use => use(_key), _clock, new DayRange(Day, Day), _folder, erase: _ => false));
+        Assert.Equal([left.Name], Directory.GetFiles(_folder).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public void Session_verrouillee_rien_n_est_ecrit()
     {
         Write(Key(1_000, EventKind.KeyDown, E));

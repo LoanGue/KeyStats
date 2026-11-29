@@ -12,7 +12,8 @@ namespace KeyStats.Core.Stats;
 /// <param name="Name">Nom du fichier écrit dans le dossier choisi.</param>
 /// <param name="Rows">Événements clavier écrits.</param>
 /// <param name="Unreadable">Blocs du brut qui n'ont pas pu être déchiffrés (époque perdue, bloc altéré), laissés de côté.</param>
-public sealed record KeystrokeFile(string Name, long Rows, int Unreadable);
+/// <param name="Left">Export interrompu (échec, verrouillage) dont le fichier partiel n'a pas pu être effacé : il reste à nommer.</param>
+public sealed record KeystrokeFile(string Name, long Rows, int Unreadable, bool Left = false);
 
 /// <summary>
 /// Export CSV touche par touche, déchiffré depuis le brut : la seule écriture en clair de ce qui a été tapé, sur
@@ -27,7 +28,10 @@ public static class KeystrokeExport
     public const string Prefix = "keystats-frappes-";
     private const long DayMs = 86_400_000;
 
-    /// <summary>Écrit le fichier de la période dans <paramref name="folder"/> ; un export de la même période remplace le précédent.</summary>
+    /// <summary>
+    /// Écrit le fichier de la période dans <paramref name="folder"/> ; un export de la même période remplace le précédent.
+    /// Un échec efface le fichier et remonte, ou rend <see cref="KeystrokeFile.Left"/> si le système refuse l'effacement.
+    /// </summary>
     public static KeystrokeFile Write(KeyStatsDb db, MasterKey key, LocalDayClock clock, DayRange range, string folder)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -36,7 +40,8 @@ public static class KeystrokeExport
 
     /// <summary>
     /// Comme l'autre surcharge, la clé prise sous le verrou de <paramref name="session"/> un jour à la fois ;
-    /// <c>null</c> si la session se verrouille en cours de route : le fichier commencé est alors effacé.
+    /// <c>null</c> si la session se verrouille en cours de route : le fichier commencé est alors effacé, ou rendu
+    /// avec <see cref="KeystrokeFile.Left"/> si l'effacement est refusé.
     /// </summary>
     public static KeystrokeFile? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder)
     {
@@ -45,9 +50,11 @@ public static class KeystrokeExport
     }
 
     /// <param name="withKey">Appelle la fonction reçue avec la clé, ou rend <c>null</c> si la clé n'est plus disponible.</param>
+    /// <param name="erase">Effacement d'un fichier interrompu, faux s'il est refusé ; <see cref="TryErase"/> par défaut.</param>
     internal static KeystrokeFile? Write(KeyStatsDb db, Func<Func<MasterKey, Totals>, Totals?> withKey, LocalDayClock clock,
-        DayRange range, string folder)
+        DayRange range, string folder, Func<string, bool>? erase = null)
     {
+        erase ??= TryErase;
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
         string name = $"{Prefix}{StatsFilter.Iso(range.FromDay)}_{StatsFilter.Iso(range.ToDay)}.csv";
@@ -63,17 +70,27 @@ public static class KeystrokeExport
         }
         catch
         {
-            // Un fichier à moitié écrit ne reste pas sur le disque.
-            File.Delete(path);
+            // Un fichier à moitié écrit ne reste pas sur le disque, ou pas à l'insu de l'utilisateur.
+            if (!erase(path)) return new KeystrokeFile(name, 0, 0, Left: true);
             throw;
         }
-        if (totals is null)
-        {
-            // Verrouillé en cours de route : rien de la période ne reste en clair.
-            File.Delete(path);
-            return null;
-        }
+        // Verrouillé en cours de route : rien de la période ne reste en clair, ou le fichier est nommé.
+        if (totals is null) return erase(path) ? null : new KeystrokeFile(name, 0, 0, Left: true);
         return new KeystrokeFile(name, totals.Rows, totals.Unreadable);
+    }
+
+    /// <summary>Efface le fichier ; faux si le système le refuse (fichier ouvert ailleurs, droits).</summary>
+    internal static bool TryErase(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Lignes écrites et blocs illisibles, cumulés d'un jour à l'autre.</summary>
