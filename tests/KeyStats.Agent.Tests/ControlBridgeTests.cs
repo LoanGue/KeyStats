@@ -1,5 +1,7 @@
 using System.IO.Pipes;
+using KeyStats.Agent.Interop;
 using KeyStats.Agent.Lifecycle;
+using KeyStats.Core.Control;
 
 namespace KeyStats.Agent.Tests;
 
@@ -54,6 +56,28 @@ public sealed class ControlBridgeTests : IDisposable
         Assert.False(bridge.Listening);
         // Le nom reste libre : un autre serveur peut le prendre.
         using var other = new NamedPipeServerStream(_pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.FirstPipeInstance);
+    }
+
+    [Fact]
+    public async Task Tube_perdu_le_bridge_ecoute_de_nouveau_au_nouvel_essai()
+    {
+        var pipes = new List<NamedPipeServerStream>();
+        NamedPipeServerStream Create(string name)
+        {
+            var pipe = PipeApi.Create(name);
+            lock (pipes) pipes.Add(pipe);
+            return pipe;
+        }
+        using var bridge = new ControlBridge(0, _pipe, LogPath, TimeSpan.FromMilliseconds(50), Create);
+        Assert.True(bridge.Listening);
+
+        // Tube fermé sous la boucle, comme un tube perdu que Reset n'a pas pu recréer : la boucle s'arrête.
+        lock (pipes) pipes[0].Dispose();
+        Assert.True(Eventually(() => { lock (pipes) return pipes.Count >= 2; }));
+        Assert.True(Eventually(() => bridge.Listening));
+        // Le nouveau serveur répond (la fenêtre 0 n'existe pas : la commande échoue, mais une réponse part).
+        Assert.NotNull(await ControlClient.SendAsync(_pipe, AgentCommand.Flush, TimeSpan.FromSeconds(5)));
+        Assert.False(File.Exists(LogPath));
     }
 
     private static bool Eventually(Func<bool> condition)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
 using KeyStats.Agent.Diagnostics;
 using KeyStats.Agent.Interop;
 using KeyStats.Core.Control;
@@ -23,6 +24,7 @@ internal sealed class ControlBridge : IDisposable
 
     private readonly nint _hwnd;
     private readonly string _pipeName;
+    private readonly Func<string, NamedPipeServerStream> _createPipe;
     private readonly Lock _gate = new();
     private readonly Timer _retry;
 
@@ -32,10 +34,13 @@ internal sealed class ControlBridge : IDisposable
     private bool _closed;
 
     /// <param name="logPath">Journal de diagnostic : code d'erreur au premier échec, nombre d'essais à l'ouverture.</param>
-    internal ControlBridge(nint hwnd, string pipeName, string? logPath, TimeSpan retryPeriod)
+    /// <param name="createPipe">Création du tube, <see cref="PipeApi.Create"/> par défaut ; les tests y gardent la main.</param>
+    internal ControlBridge(nint hwnd, string pipeName, string? logPath, TimeSpan retryPeriod,
+        Func<string, NamedPipeServerStream>? createPipe = null)
     {
         _hwnd = hwnd;
         _pipeName = pipeName;
+        _createPipe = createPipe ?? PipeApi.Create;
         _outage = new Outage(logPath, "pipe-unavailable", "pipe-open");
         lock (_gate)
         {
@@ -92,7 +97,7 @@ internal sealed class ControlBridge : IDisposable
         ControlServer? server = null;
         try
         {
-            server = new ControlServer(_pipeName, Forward, PipeApi.Create);
+            server = new ControlServer(_pipeName, Forward, _createPipe);
             server.Start();
             _server = server;
             _outage.Succeeded();
