@@ -340,6 +340,42 @@ public sealed class RecorderTests
     }
 
     [Fact]
+    public void Base_en_faute_les_statistiques_en_attente_sont_abandonnees_au_premier_refus()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        var typist = new Typist(Typist.Start + 10).Type(Text);
+        foreach (var e in typist.Events) rec.OnEvent(e);
+        tmp.Db.MarkFaultedForTests();
+
+        Assert.True(rec.IsFaulted);
+        Assert.False(rec.Flush(typist.Ms));
+        Assert.Equal(1, rec.Counters.StatsDropped);
+        Assert.Equal(typist.Events.Count, rec.Counters.RawDropped);
+        Assert.True(rec.Analyzer.Stats.IsEmpty);
+    }
+
+    [Fact]
+    public void Horloge_revenue_en_arriere_le_delai_avant_abandon_repart_de_l_heure_actuelle()
+    {
+        using var tmp = new TempDb();
+        var rec = Recorder(tmp, null);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        long end = Feed(rec, Text, Typist.Start + 10);
+        Fail(tmp, "minute_total");
+        long late = end + Recording.Recorder.MaxFailingMs;
+        Assert.False(rec.Flush(late));
+        Assert.False(rec.Flush(end));
+        Assert.False(rec.Flush(late - 1));
+        Assert.Equal(0, rec.Counters.StatsDropped);
+        Assert.False(rec.Flush(late));
+
+        Assert.Equal(1, rec.Counters.StatsDropped);
+    }
+
+    [Fact]
     public void Ecriture_reussie_le_delai_avant_abandon_repart_de_zero()
     {
         using var tmp = new TempDb();
