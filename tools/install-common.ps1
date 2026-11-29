@@ -94,7 +94,7 @@ function Wait-KeyStatsExit($Processes, [int] $Seconds) {
 # True when a dashboard command line works in the data folder of DbPath, whose webview\ profile it
 # shares (Program.cs keeps the profile next to the database): '--db <path>' as Program.cs reads it, or
 # no argument for the default database. A relative path depends on the process' folder and counts as a match.
-function Test-KeyStatsCommandLineOnDb([string] $CommandLine, [string] $DbPath) {
+function Test-KeyStatsCommandLineInDataFolder([string] $CommandLine, [string] $DbPath) {
     if ($CommandLine -match '\s--db\s+(?:"([^"]+)"|(\S+))') {
         $given = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
         if (-not [IO.Path]::IsPathRooted($given)) { return $true }
@@ -107,10 +107,10 @@ function Test-KeyStatsCommandLineOnDb([string] $CommandLine, [string] $DbPath) {
 }
 
 # Dashboards of this Windows session still open in the data folder of DbPath, wherever they were started from.
-function Get-KeyStatsDashboardOnDb([string] $DbPath) {
+function Get-KeyStatsDashboardInDataFolder([string] $DbPath) {
     $session = (Get-Process -Id $PID).SessionId
     @(Get-CimInstance Win32_Process -Filter "Name='$($script:DashboardExe)'" |
-        Where-Object { $_.SessionId -eq $session -and $_.CommandLine -and (Test-KeyStatsCommandLineOnDb $_.CommandLine $DbPath) })
+        Where-Object { $_.SessionId -eq $session -and $_.CommandLine -and (Test-KeyStatsCommandLineInDataFolder $_.CommandLine $DbPath) })
 }
 
 # WebView2 processes of the dashboard's profile outlive a dashboard that was stopped and keep the
@@ -123,7 +123,7 @@ function Stop-KeyStatsWebView([string] $WebViewDir, [string] $DbPath) {
         $engines = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
             Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($WebViewDir, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
         if ($engines.Count -eq 0) { return }
-        if (@(Get-KeyStatsDashboardOnDb $DbPath).Count -gt 0) {
+        if (@(Get-KeyStatsDashboardInDataFolder $DbPath).Count -gt 0) {
             Write-Warning 'A dashboard started from another folder still uses this data folder; close it to release its WebView2 profile.'
             return
         }
