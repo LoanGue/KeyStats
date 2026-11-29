@@ -144,13 +144,11 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
     public AgentReply OnControl(AgentCommand command)
     {
         if (_shutDown) return AgentReply.Failed;
+        var action = ControlRouting.TrayAction(command);
+        if (action != TrayCommand.None) return _tray.Execute(action) ? AgentReply.Ok : AgentReply.Failed;
         bool done;
         switch (command)
         {
-            case AgentCommand.Snooze: done = _tray.Execute(TrayCommand.Snooze); break;
-            case AgentCommand.PauseUntilResumed: done = _tray.Execute(TrayCommand.SnoozeUntilResumed); break;
-            case AgentCommand.Resume: done = _tray.Execute(TrayCommand.ResumeNow); break;
-            case AgentCommand.Quit: done = _tray.Execute(TrayCommand.Quit); break;
             case AgentCommand.Flush:
                 // Un autre échec pendant l'attente compte aussi : la réponse reste prudente.
                 long failed = _commands.Failed;
