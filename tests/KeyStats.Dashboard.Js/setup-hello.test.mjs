@@ -11,7 +11,7 @@ const { helloStep } =
 
 /** Étape montée ; rend son alerte et ses boutons. */
 function mount() {
-  installDocument();
+  doc.body.replaceChildren();
   const step = helloStep(
     () => {},
     () => {},

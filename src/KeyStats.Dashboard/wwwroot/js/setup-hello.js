@@ -94,11 +94,11 @@ export function helloStep(back, submit) {
   const foot = el("div", "setup-foot");
   foot.append(retour, right);
 
-  /**
-   * choice : avant l'envoi ; prompt : invite de Windows ouverte ; failed : Hello refusé, ou indisponible
-   * (unavailable vrai) ; text remplace alors le message.
-   */
-  function show(state, text, unavailable = false) {
+  /** Message d'échec : le titre en gras, puis la marche à suivre. */
+  const message = (title, how) => [el("strong", null, title), how];
+
+  /** choice : avant l'envoi ; prompt : invite de Windows ouverte ; failed : échec, décrit par words. */
+  function show(state, words = []) {
     const busy = state === "prompt";
     box.disabled = busy;
     retour.disabled = busy;
@@ -106,15 +106,9 @@ export function helloStep(back, submit) {
     wait.hidden = !busy;
     alert.hidden = state !== "failed";
     if (state === "failed") {
-      const words = el("span");
-      if (text) words.append(text);
-      else if (unavailable)
-        words.append(
-          el("strong", null, texts.unavailable),
-          texts.unavailableHow,
-        );
-      else words.append(el("strong", null, texts.failed), texts.failedHow);
-      alert.replaceChildren(icon("error"), words);
+      const line = el("span");
+      line.append(...words);
+      alert.replaceChildren(icon("error"), line);
     }
     right.replaceChildren(
       ...(busy
@@ -139,12 +133,12 @@ export function helloStep(back, submit) {
     },
     /** Hello refusé (text absent) ou envoi impossible (text). Le focus va au bouton principal. */
     failed(text) {
-      show("failed", text);
+      show("failed", text ? [text] : message(texts.failed, texts.failedHow));
       retry.focus();
     },
     /** Hello pas configuré sur la machine : aucune invite ne s'est ouverte, le message dit quoi configurer. */
     unavailable() {
-      show("failed", undefined, true);
+      show("failed", message(texts.unavailable, texts.unavailableHow));
       retry.focus();
     },
     reset: () => show("choice"),
