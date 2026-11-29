@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Cryptography;
 using KeyStats.Agent.Interop;
+using Microsoft.Data.Sqlite;
 using KeyStats.Core.Crypto;
 using KeyStats.Core.Storage;
 
@@ -12,6 +13,8 @@ namespace KeyStats.Agent.Recording;
 /// </summary>
 internal sealed class AgentStorage : IDisposable
 {
+    private bool _disposed;
+
     private AgentStorage(KeyStatsDb db, RawArchiveWriter? archive, bool titleKeyReplaced)
     {
         Db = db;
@@ -55,6 +58,24 @@ internal sealed class AgentStorage : IDisposable
     }
 
     /// <summary>
+    /// Base en faute : elle est fermée d'abord, car sa transaction restée ouverte garde le verrou
+    /// d'écriture, puis rouverte. Si l'ouverture lève, <paramref name="faulted"/> reste fermée.
+    /// </summary>
+    public static AgentStorage Reopen(AgentStorage faulted, string path)
+    {
+        ArgumentNullException.ThrowIfNull(faulted);
+        try
+        {
+            faulted.Dispose();
+        }
+        catch (SqliteException)
+        {
+            // Connexion déjà en erreur : elle est abandonnée.
+        }
+        return Open(path);
+    }
+
+    /// <summary>
     /// Clé créée une fois puis gardée sous DPAPI. Si elle est illisible, les titres déjà stockés ne
     /// seront plus reconnus : ils seront ajoutés une seconde fois, ce qui ne perd rien.
     /// </summary>
@@ -79,8 +100,11 @@ internal sealed class AgentStorage : IDisposable
         return fresh;
     }
 
+    /// <summary>Une seconde fois (après <see cref="Reopen"/> raté, à l'arrêt), rien.</summary>
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         Archive?.Dispose();
         Db.Dispose();
     }

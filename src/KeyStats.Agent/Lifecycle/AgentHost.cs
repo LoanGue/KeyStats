@@ -11,7 +11,6 @@ using KeyStats.Core.Input;
 using KeyStats.Core.Recording;
 using KeyStats.Core.Settings;
 using KeyStats.Core.Storage;
-using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Agent.Lifecycle;
 
@@ -186,24 +185,11 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
 
     private long Now() => _capture.Clock.PeekMs();
 
-    /// <summary>
-    /// Thread d'analyse, base en faute : une base neuve est ouverte, puis l'ancienne fermée. Le compteur
-    /// en direct et le fuseau sont repris ; la clé publique et la clé des titres sont relues.
-    /// </summary>
+    /// <summary>Thread d'analyse, base en faute : compteur en direct, fuseau et seuils repris.</summary>
     private Recorder ReopenRecorder(long nowMs)
     {
-        var next = AgentStorage.Open(_dbPath);
-        var old = _storage;
-        _storage = next;
-        try
-        {
-            old.Dispose();
-        }
-        catch (SqliteException)
-        {
-            // Connexion déjà en erreur : elle est abandonnée, la base neuve prend le relais.
-        }
-        return new Recorder(next.Db, next.Archive, _dayClock, nowMs, _analysis, _live);
+        _storage = AgentStorage.Reopen(_storage, _dbPath);
+        return new Recorder(_storage.Db, _storage.Archive, _dayClock, nowMs, _analysis, _live);
     }
 
     /// <summary>Statistiques et compteur, depuis le menu de l'icône. Le compteur change tout de suite, même si le fichier refuse le choix.</summary>
