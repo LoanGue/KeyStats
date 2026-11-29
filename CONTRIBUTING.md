@@ -26,7 +26,15 @@ The pure helpers of `src/KeyStats.Dashboard/wwwroot/js` (no DOM: filters, route 
 node --test "tests/KeyStats.Dashboard.Js/*.test.mjs"
 ```
 
-A change to a tested module runs its suite. Anything that draws or reads the page is checked in a browser on a static copy of `wwwroot` with sample `/api/*` JSON.
+A change to a tested module runs its suite. Anything that draws or reads the page is checked in a browser against sample data, without the WebView2 host:
+
+```powershell
+node tools/sample-site/serve.mjs        # http://127.0.0.1:8500/, optional port argument
+```
+
+The script serves `wwwroot` as it stands on disk, so an edit shows on reload. Each `GET /api/<route>` answers `tools/sample-site/api/<route>.json`. The query string is ignored, so every period, filter, session or application gets the same answer. Write routes (`POST`) answer 501. The script listens on `127.0.0.1` only. It is a development tool: the dashboard itself still opens no port.
+
+The sample is synthetic. Its states are switched by editing a file: for example, `"unlocked": true` in `key.json` opens the Détail page and the window titles. A change to a route's JSON shape updates its sample file in the same PR.
 
 ### What `pr-gate` checks
 

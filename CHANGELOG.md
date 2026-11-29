@@ -39,6 +39,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `tools/sample-site`: synthetic `/api/*` JSON for every page and a
+  `serve.mjs` script (Node, `127.0.0.1` only) that serves `wwwroot` with it,
+  so the dashboard pages can be checked in a browser without the WebView2
+  host (#171). `CONTRIBUTING.md` describes it.
 - `KeyStats.Core`: `LocalDayClock.IsZoneChange` holds the rule that tells a
   time-zone change (new id, or same id with revised daylight saving rules)
   from a plain clock correction, with unit tests (#49).
