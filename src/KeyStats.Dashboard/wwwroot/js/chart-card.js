@@ -6,6 +6,10 @@ import { el } from "./states.js";
 export const chartsMissing =
   "Le graphique n'a pas pu être affiché : le fichier vendor/echarts/echarts.min.js est introuvable.";
 
+/** Note d'une carte bâtie sur les tables par jour, qui ignorent l'application, la nature et le clavier choisis. */
+export const unfilteredKeys =
+  "Le filtre d'application, de nature ou de clavier ne s'applique pas à cette carte.";
+
 let serial = 0;
 
 /** Donne à node le rôle voulu (img par défaut), décrit par un tableau masqué à placer à côté de lui. */

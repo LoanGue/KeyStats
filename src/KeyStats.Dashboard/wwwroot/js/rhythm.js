@@ -1,13 +1,12 @@
 // Page Rythme : enchaînements qui ralentissent, durées d'appui, doigté AZERTY indicatif (/api/rhythm).
 
 import { getJson } from "./api.js";
-import { chartCard, drawCharts } from "./chart-card.js";
+import { chartCard, drawCharts, unfilteredKeys } from "./chart-card.js";
 import { bigramsCard } from "./rhythm-bigrams.js";
 import { fingersCard, flowSection } from "./rhythm-hands.js";
 import { holdCard } from "./rhythm-hold.js";
 import { regularityCard } from "./rhythm-regularity.js";
 import { el, showEmptyPeriod } from "./states.js";
-import { unfilteredKeys } from "./typos.js";
 
 /** Rien à montrer : ni appui de caractère, ni enchaînement, ni durée d'appui, ni rythme mesuré. */
 const isEmpty = (data) =>

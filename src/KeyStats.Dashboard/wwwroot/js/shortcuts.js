@@ -1,12 +1,11 @@
 // Page Raccourcis : raccourcis les plus utilisés, chevauchements et touches tenues ensemble (/api/shortcuts).
 
 import { getJson } from "./api.js";
-import { chartCard, drawCharts } from "./chart-card.js";
+import { chartCard, drawCharts, unfilteredKeys } from "./chart-card.js";
 import { nf } from "./format.js";
 import { combosCard } from "./shortcuts-combos.js";
 import { keycap, overlapCard } from "./shortcuts-overlap.js";
 import { el, showEmptyPeriod } from "./states.js";
-import { unfilteredKeys } from "./typos.js";
 
 /** Rien à montrer : ni appui compté, ni raccourci, ni chevauchement. */
 const isEmpty = (data) =>
