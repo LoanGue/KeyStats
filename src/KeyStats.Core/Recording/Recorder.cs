@@ -156,9 +156,17 @@ public sealed class Recorder
     /// <summary>Verrouillage, veille : le lot est écrit, puis la clé d'époque oubliée.</summary>
     public void DropEpoch(long nowMs)
     {
-        // Base refusée : le brut en clair ne reste pas en mémoire pendant le verrouillage.
-        if (!Flush(nowMs)) DropRaw();
-        _archive?.DropEpoch();
+        bool ok = false;
+        try
+        {
+            ok = Flush(nowMs);
+        }
+        finally
+        {
+            // Base refusée, ou exception imprévue : le brut en clair ne reste pas en mémoire pendant le verrouillage.
+            if (!ok) DropRaw();
+            _archive?.DropEpoch();
+        }
     }
 
     /// <summary>Changement de fuseau (<c>WM_TIMECHANGE</c>) : les frappes suivantes vont dans le nouveau jour local.</summary>
