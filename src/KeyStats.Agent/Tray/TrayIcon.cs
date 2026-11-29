@@ -13,16 +13,29 @@ internal sealed unsafe class TrayIcon : IDisposable
     public static readonly uint TaskbarCreated = TrayApi.RegisterWindowMessage("TaskbarCreated");
 
     private readonly nint _hwnd;
-    private readonly nint _activeIcon, _pausedIcon;
+    private readonly IconScale _scale = new(SizeForPrimary);
+    private nint _activeIcon, _pausedIcon;
     private bool _added, _paused;
     private string _tip = "KeyStats";
 
     public TrayIcon(nint hwnd)
     {
         _hwnd = hwnd;
-        int size = Math.Max(16, TrayApi.GetSystemMetrics(TrayApi.SM_CXSMICON));
-        _activeIcon = IconArt.Create(size, paused: false);
-        _pausedIcon = IconArt.Create(size, paused: true);
+        _ = Rescale();
+    }
+
+    /// <summary>
+    /// Écran principal passé à une autre échelle (ou autre écran principal) : l'icône est redessinée
+    /// en pixels réels, sinon l'Explorateur l'étirerait et elle serait floue.
+    /// </summary>
+    /// <param name="notify">Faux quand l'icône va de toute façon être reposée.</param>
+    public void OnScaleChange(bool notify = true)
+    {
+        if (Rescale() && notify && _added)
+        {
+            var data = Data(TrayApi.NIF_ICON);
+            _ = TrayApi.Shell_NotifyIcon(TrayApi.NIM_MODIFY, &data);
+        }
     }
 
     /// <summary>Met à jour l'icône et l'infobulle ; sans effet si rien n'a changé.</summary>
@@ -69,8 +82,36 @@ internal sealed unsafe class TrayIcon : IDisposable
             _ = TrayApi.Shell_NotifyIcon(TrayApi.NIM_DELETE, &data);
             _added = false;
         }
-        _ = TrayApi.DestroyIcon(_activeIcon);
-        _ = TrayApi.DestroyIcon(_pausedIcon);
+        DestroyIcons();
+    }
+
+    /// <summary>Petite icône à l'échelle de l'écran principal, celui de la zone de notification.</summary>
+    public static int SizeForPrimary()
+    {
+        nint monitor = TrayApi.MonitorFromPoint(default, TrayApi.MONITOR_DEFAULTTOPRIMARY);
+        uint dpi = 0, unused = 0;
+        bool read = monitor != 0 && OverlayApi.GetDpiForMonitor(monitor, OverlayApi.MDT_EFFECTIVE_DPI, &dpi, &unused) == 0;
+        return SizeFor(read ? dpi : 96);
+    }
+
+    /// <summary>Côté de la petite icône du système à cette densité, 16 px au moins.</summary>
+    public static int SizeFor(uint dpi) => Math.Max(16, TrayApi.GetSystemMetricsForDpi(TrayApi.SM_CXSMICON, dpi));
+
+    /// <returns>Vrai si les icônes ont été redessinées à une nouvelle taille.</returns>
+    private bool Rescale()
+    {
+        if (!_scale.Update()) return false;
+        DestroyIcons();
+        _activeIcon = IconArt.Create(_scale.Size, paused: false);
+        _pausedIcon = IconArt.Create(_scale.Size, paused: true);
+        return true;
+    }
+
+    private void DestroyIcons()
+    {
+        if (_activeIcon != 0) _ = TrayApi.DestroyIcon(_activeIcon);
+        if (_pausedIcon != 0) _ = TrayApi.DestroyIcon(_pausedIcon);
+        _activeIcon = _pausedIcon = 0;
     }
 
     private NOTIFYICONDATAW Data(uint flags)

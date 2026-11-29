@@ -46,7 +46,14 @@ internal sealed class TrayController(PauseSources pauses, Func<long> now, Func<T
 
     public void OnTick() => Changed(pauses.Tick(now()));
 
-    public void OnTaskbarCreated() => _icon?.Recreate();
+    public void OnTaskbarCreated()
+    {
+        // L'Explorateur relancé l'est souvent après un changement d'écran : l'échelle d'abord.
+        _icon?.OnScaleChange(notify: false);
+        _icon?.Recreate();
+    }
+
+    public void OnScaleChange() => _icon?.OnScaleChange();
 
     /// <summary>Après tout changement de pause, d'où qu'il vienne (verrouillage compris).</summary>
     public void Refresh()

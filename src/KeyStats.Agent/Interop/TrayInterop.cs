@@ -14,6 +14,9 @@ internal static unsafe partial class TrayApi
     public const uint MF_STRING = 0, MF_GRAYED = 0x1, MF_SEPARATOR = 0x800;
     public const uint TPM_RIGHTBUTTON = 0x2, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100;
     public const int SM_CXSMICON = 49;
+    /// <summary>Changements qui peuvent toucher l'échelle de l'écran principal, où vit la zone de notification.</summary>
+    public const uint WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0;
+    public const uint MONITOR_DEFAULTTOPRIMARY = 1;
 
     [LibraryImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]
     public static partial int Shell_NotifyIcon(uint message, NOTIFYICONDATAW* data);
@@ -31,7 +34,9 @@ internal static unsafe partial class TrayApi
     [LibraryImport("user32.dll")]
     public static partial int SetForegroundWindow(nint hwnd);
     [LibraryImport("user32.dll")]
-    public static partial int GetSystemMetrics(int index);
+    public static partial int GetSystemMetricsForDpi(int index, uint dpi);
+    [LibraryImport("user32.dll")]
+    public static partial nint MonitorFromPoint(POINT point, uint flags);
 
     [LibraryImport("user32.dll", SetLastError = true)]
     public static partial nint CreateIconIndirect(ICONINFO* info);

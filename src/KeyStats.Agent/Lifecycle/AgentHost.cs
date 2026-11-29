@@ -141,6 +141,11 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
 
     public void OnTaskbarCreated() => _tray.OnTaskbarCreated();
 
+    public void OnDisplayChange()
+    {
+        if (!_shutDown) _tray.OnScaleChange();
+    }
+
     public AgentReply OnControl(AgentCommand command)
     {
         if (_shutDown) return AgentReply.Failed;
