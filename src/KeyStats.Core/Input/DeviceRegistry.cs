@@ -14,10 +14,13 @@ public sealed record DeviceInfo(byte[] HwHash, string Label, int Kind);
 /// <param name="db">Base en cours, relue à chaque appareil nouveau : elle peut avoir été rouverte entre-temps.</param>
 public sealed class DeviceRegistry(Func<KeyStatsDb> db)
 {
+    /// <summary>Après un appareil non résolu (base qui refuse, identité absente), délai avant un nouvel essai.</summary>
+    public const long RetryMs = 5_000;
     private readonly Lock _gate = new();
     private readonly Dictionary<ushort, DeviceInfo> _published = [];
     // Thread d'analyse seul : numéro de la capture vers id de la table, 0 tant que non résolu.
     private ushort[] _ids = new ushort[8];
+    private long _nextTryMs = long.MinValue;
 
     /// <summary>Thread de capture, à la première frappe d'un appareil.</summary>
     public void Publish(ushort captureId, DeviceInfo info)
@@ -26,16 +29,23 @@ public sealed class DeviceRegistry(Func<KeyStatsDb> db)
         lock (_gate) _published[captureId] = info;
     }
 
-    /// <summary>Thread d'analyse : id de la table <c>device</c>, ou 0 si l'appareil est inconnu ou pas encore enregistré.</summary>
-    public ushort Resolve(ushort captureId)
+    /// <summary>
+    /// Thread d'analyse : id de la table <c>device</c>, ou 0 si l'appareil est inconnu ou pas encore enregistré.
+    /// Un échec n'est retenté qu'après <see cref="RetryMs"/>, pour ne pas reprendre la base à chaque frappe.
+    /// </summary>
+    public ushort Resolve(ushort captureId, long nowMs)
     {
         if (captureId == 0) return 0;
         if (captureId < _ids.Length && _ids[captureId] != 0) return _ids[captureId];
+        if (nowMs < _nextTryMs) return 0;
         DeviceInfo? info;
         lock (_gate) _published.TryGetValue(captureId, out info);
-        if (info is null) return 0;
-        int id = Add(db(), info);
-        if (id is <= 0 or > ushort.MaxValue) return 0;
+        int id = info is null ? 0 : Add(db(), info);
+        if (id is <= 0 or > ushort.MaxValue)
+        {
+            _nextTryMs = nowMs + RetryMs;
+            return 0;
+        }
         if (captureId >= _ids.Length) Array.Resize(ref _ids, Math.Max(captureId + 1, _ids.Length * 2));
         return _ids[captureId] = (ushort)id;
     }
@@ -44,7 +54,7 @@ public sealed class DeviceRegistry(Func<KeyStatsDb> db)
     public InputEvent Persist(in InputEvent e)
     {
         var persisted = e;
-        persisted.Device = Resolve(e.Device);
+        persisted.Device = Resolve(e.Device, e.Ms);
         return persisted;
     }
 
@@ -54,6 +64,7 @@ public sealed class DeviceRegistry(Func<KeyStatsDb> db)
         if (db.IsFaulted) return 0;
         try
         {
+            db.AdoptUnknownDevices();
             return db.GetOrAddDevice(info.HwHash, info.Label, info.Kind);
         }
         catch (SqliteException)
