@@ -508,6 +508,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: the accuracy axis of Â« Vitesse en fonction de la
+  prÃ©cision Â» on the Vitesse page stops at 100 % instead of rounding up to
+  102 % (#551).
+
 - `KeyStats.Core`, `KeyStats.Dashboard`: a WAL truncation refused after a key
   change (the agent was reading) is now retried when the dashboard locks and
   before each manual backup, not only when the dashboard exits, so the old key

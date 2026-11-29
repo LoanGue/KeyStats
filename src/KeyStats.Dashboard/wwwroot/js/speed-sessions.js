@@ -176,7 +176,9 @@ export function accuracyCard(sessions) {
           verticalAlign: "top",
           padding: [26, 0, 0, 0],
         },
+        // Début automatique ; la fin arrondie à la graduation suivante afficherait 102 %.
         scale: true,
+        max: 100,
         splitLine: { show: false },
       }),
       yAxis: valueAxis({ name: "mots/min", scale: true }),
