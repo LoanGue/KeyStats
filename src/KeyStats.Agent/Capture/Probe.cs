@@ -85,7 +85,7 @@ internal static class Probe
         return $"""
             encrypted={storage.Archive is not null} title_key_replaced={storage.TitleKeyReplaced} loop_stopped={stopped} closed={loop.Closed}
             loop_events={l.Events} loop_errors={l.Errors} tick_errors={loop.TickErrors} unknown_markers={l.UnknownMarkers}
-            batches={r.Batches} write_errors={r.WriteErrors} raw_dropped={r.RawDropped}
+            batches={r.Batches} write_errors={r.WriteErrors} raw_dropped={r.RawDropped} stats_dropped={r.StatsDropped}
             """;
     }
 
