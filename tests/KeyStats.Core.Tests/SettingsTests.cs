@@ -220,11 +220,12 @@ public sealed class SettingsTests : IDisposable
             // L'agent enregistre son choix pendant que le tableau de bord tient le fichier lu.
             tray = Task.Run(() => SettingsStore.Update(Path_, t =>
             {
+                // Lu seulement après l'écriture du tableau de bord.
+                Assert.Equal(["Signal.exe"], t.ExcludedApps!);
                 t.LiveCounter.Enabled = false;
                 return true;
             }), TestContext.Current.CancellationToken);
             Thread.Sleep(150);
-            Assert.False(tray.IsCompleted);
             s.ExcludedApps = ["Signal.exe"];
             return true;
         });

@@ -82,7 +82,8 @@ public static class SettingsStore
         || new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
 
     /// <summary>
-    /// Écrit <paramref name="settings"/> en entier, sous le verrou des écrivains (voir <see cref="Update"/>).
+    /// Écrit <paramref name="settings"/> en entier, sous le verrou des écrivains, sans relire le fichier : les
+    /// écrivains de l'application passent par <see cref="Update"/>, qui garde les modifications de l'autre.
     /// Écrit dans un fichier temporaire puis le met à la place : un lecteur, ou le disque après une coupure, voit l'ancien fichier ou le nouveau, jamais un fichier tronqué.
     /// En cas d'échec, le temporaire est supprimé.
     /// Le remplacement est refusé tant qu'un lecteur tient le fichier ouvert (l'agent sur <c>reload</c>) :

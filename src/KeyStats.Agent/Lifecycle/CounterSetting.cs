@@ -11,10 +11,15 @@ namespace KeyStats.Agent.Lifecycle;
 /// </summary>
 internal static class CounterSetting
 {
+    /// <summary>
+    /// Bloque le thread du menu jusqu'à une seconde et demie quand le tableau de bord écrit au même moment
+    /// (attente du verrou, puis du remplacement).
+    /// </summary>
     /// <returns>Vrai si le choix est enregistré.</returns>
     public static bool Store(string dbPath, bool enabled)
     {
-        // Refus propres à l'agent (dossier de sauvegarde qui serait celui des données), notés dans le journal.
+        // Refus propres à l'agent (dossier de sauvegarde qui serait celui des données), notés dans le journal. Vérifié
+        // hors verrou : le tableau de bord refuse déjà d'enregistrer un tel dossier.
         if (AgentSettings.Load(dbPath, "counter").Status == SettingsStatus.Invalid) return false;
         try
         {

@@ -232,4 +232,34 @@ public sealed class SettingsApiTests : IDisposable
         // Une relecture ne peut pas arrêter l'agent.
         Assert.False((await Post("""{ "liveCounter": { "enabled": false } }""")).GetProperty("agentStopped").GetBoolean());
     }
+
+    [Fact]
+    public async Task Enregistrement_garde_le_choix_fait_entre_temps_dans_le_menu()
+    {
+        File.WriteAllText(Path_, "{}");
+        // L'agent tient le verrou, écrit son choix puis le rend.
+        var held = new FileStream(Path_ + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        var agent = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            File.WriteAllText(Path_, """{ "liveCounter": { "enabled": false } }""");
+            held.Dispose();
+        }, TestContext.Current.CancellationToken);
+        var (outcome, _, view) = SettingsApi.Save(Path_, Patch(apps: ["Signal.exe"]));
+        await agent;
+        Assert.Equal(SettingsOutcome.Saved, outcome);
+        Assert.False(view.LiveCounter.Enabled);
+        var load = SettingsStore.Load(Path_);
+        Assert.False(load.Settings.LiveCounter.Enabled);
+        Assert.Equal(["Signal.exe"], load.Settings.ExcludedApps!);
+    }
+
+    [Fact]
+    public void Verrou_tenu_par_l_agent_repond_failed_sans_ecrire()
+    {
+        File.WriteAllText(Path_, "{}");
+        using (new FileStream(Path_ + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            Assert.Equal(SettingsOutcome.Failed, SettingsApi.Save(Path_, Patch(apps: ["Signal.exe"])).Outcome);
+        Assert.Equal("{}", File.ReadAllText(Path_));
+    }
 }
