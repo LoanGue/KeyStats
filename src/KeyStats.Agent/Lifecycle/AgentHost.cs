@@ -1,4 +1,5 @@
 using KeyStats.Agent.Capture;
+using KeyStats.Agent.Interop;
 using KeyStats.Agent.Overlay;
 using KeyStats.Agent.Recording;
 using KeyStats.Agent.Tray;
@@ -115,9 +116,14 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
 
     public void OnEndSession() => Shutdown();
 
-    public void OnCreated(nint hwnd)
+    public void OnCreated(nint hwnd, bool lockEvents)
     {
         _tray.Attach(hwnd);
+        // Lancé dans une session déjà verrouillée (redémarrage après un plantage, lancement par le bureau
+        // à distance) : en pause jusqu'au déverrouillage. Lu après l'inscription aux notifications, pour
+        // qu'un déverrouillage entre les deux ne soit pas manqué. Sans ces notifications, la pause ne se
+        // lèverait jamais : l'agent enregistre alors comme avant.
+        if (Session.StartsPaused(lockEvents, lockEvents ? Session.IsLocked() : null)) OnLock();
         _control = ControlBridge.Start(hwnd, _dbPath);
         // En dernier : un compteur impossible à créer ne prive l'agent ni de l'icône ni du tube.
         _overlay.Create();

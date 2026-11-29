@@ -16,8 +16,9 @@ internal interface ISessionEvents
     void OnTimeChange();
     /// <summary>Fin de session Windows : tout doit être écrit avant le retour.</summary>
     void OnEndSession();
-    /// <summary>Fenêtre créée : l'icône de notification peut s'y poser.</summary>
-    void OnCreated(nint hwnd);
+    /// <summary>Fenêtre créée : l'icône de notification peut s'y poser. <paramref name="lockEvents"/> dit si
+    /// le verrouillage et le déverrouillage seront notifiés.</summary>
+    void OnCreated(nint hwnd, bool lockEvents);
     /// <summary>Fenêtre détruite : dernière occasion de retirer l'icône.</summary>
     void OnDestroyed();
     void OnIconMessage(nint wParam, nint lParam);
@@ -62,7 +63,8 @@ internal sealed unsafe class SessionWindow
                 // Sans notification, le verrouillage passe inaperçu ; la veille et l'heure restent suivies.
                 _registered = Session.Register(_hwnd);
                 nint hwnd = _hwnd;
-                Handle(e => e.OnCreated(hwnd));
+                bool lockEvents = _registered;
+                Handle(e => e.OnCreated(hwnd, lockEvents));
                 MSG msg;
                 while (User32.GetMessage(&msg, 0, 0, 0) > 0) User32.DispatchMessage(&msg);
             }
