@@ -508,6 +508,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: in a session that spans midnight, typo pairs and bigram
+  typos are counted on the day the wrong key was typed (`ErrorRecord.Ms`),
+  like the characters they are divided by, instead of the session's start day
+  (#503). Per-letter typo rates and the accent table no longer mix two days.
+  Session typo counts (`day_metric`) stay on the session's start day, with the
+  other session metrics. Older days change only after a recompute from the raw
+  data.
 - `KeyStats.Core`, `KeyStats.Dashboard`: a WAL truncation refused after a key
   change (the agent was reading) is now retried when the dashboard locks and
   before each manual backup, not only when the dashboard exits, so the old key
@@ -517,7 +524,6 @@ All notable changes to this project are documented here. The format follows
   reaches the raw stream even when the focus row of the next window fails to
   write or a pause is active then (#482). The change is kept until the next
   recorded window, so a recompute from the raw stream matches the live run.
-
 - `KeyStats.Dashboard`: the Vitesse page buckets sessions per hour with the
   `localHour` of `/api/speed`, the hour in the time zone in force when the
   session was typed, so a time-zone change no longer moves older sessions
