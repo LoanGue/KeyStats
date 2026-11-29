@@ -2,9 +2,9 @@
 // couvre toute la fenêtre tant que le chiffrement n'est pas configuré. Les phrases ne vivent que dans les champs,
 // vidés dès la configuration faite.
 
-import { postJson } from "./api.js";
+import { getJson, postJson } from "./api.js";
 import { el } from "./states.js";
-import { done } from "./setup-done.js";
+import { confirmation, done } from "./setup-done.js";
 import { helloStep } from "./setup-hello.js";
 import { MinLength } from "./passphrase.js";
 import { phraseStep } from "./setup-phrase.js";
@@ -66,6 +66,9 @@ export function openSetup(onDone) {
       ? `La configuration a échoué (erreur ${error.status}). Réessayez.`
       : "Le tableau de bord n'a pas répondu. Réessayez.";
 
+  // Une demande restée sans réponse a pu aboutir : « already » ensuite se vérifie sur /api/key.
+  let lost = false;
+
   // Étape 3 : la phrase saisie à l'étape 2 part avec le choix de Windows Hello.
   async function submit(hello) {
     hello3.prompt();
@@ -76,6 +79,7 @@ export function openSetup(onDone) {
         hello,
       });
     } catch (error) {
+      lost = true;
       return hello3.failed(failure(error));
     }
     if (result.outcome === "hello") return hello3.failed();
@@ -85,11 +89,15 @@ export function openSetup(onDone) {
       return phrase.fail(`Trop courte : ${MinLength} caractères minimum.`);
     }
     phrase.clear();
-    // « already » : configuré entre-temps (autre fenêtre) ; l'assistant n'a plus rien à faire.
-    if (result.outcome !== "done") return finish(null);
+    const key =
+      result.outcome === "already" && lost
+        ? await getJson("/api/key").catch(() => null)
+        : null;
+    const shown = confirmation(result, { hello, lost, key });
+    // « already » sans réponse perdue : configuré entre-temps (autre fenêtre) ; rien à confirmer.
+    if (!shown) return finish(null);
     // Sans Windows Hello, son étape ne doit pas paraître faite.
-    const card = done({ hello, restarted: result.agentRestarted }, finish);
-    show(4, card, hello ? [] : [3]);
+    show(4, done(shown, finish), shown.hello ? [] : [3]);
   }
 
   const first = welcome(() => show(2, phrase));

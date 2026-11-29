@@ -480,6 +480,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: when the answer to the setup wizard's request is lost
+  and "Réessayer" then finds encryption already set up, the wizard reads the
+  key state again and shows the confirmation with the real Windows Hello
+  state, instead of closing without saying what was configured (#385).
 - `KeyStats.Core`, `KeyStats.Dashboard`: a backup folder that already holds
   another `keystats.db` (another profile's data, a database that is not a
   mirror) is refused with a message in the backup card, instead of having its
