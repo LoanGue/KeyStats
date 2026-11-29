@@ -16,6 +16,11 @@ internal sealed class PauseLog
 
     public bool External => _external != 0;
 
+    /// <summary>Pause extérieure en cours, 0 sans pause.</summary>
+    public PauseReason ExternalReason => _external;
+
+    public long ExternalStart => _externalStart;
+
     public bool HasDone => _done.Count > 0;
 
     /// <summary>Motif lié à la nouvelle fenêtre active, 0 si elle est observée normalement.</summary>
@@ -48,6 +53,9 @@ internal sealed class PauseLog
         End(ms);
         SetFocusReason(ms, 0);
     }
+
+    /// <summary>Période déjà terminée, venue d'ailleurs (exécution précédente de l'agent).</summary>
+    public void Add(PendingPause pause) => Close(pause.Reason, pause.StartMs, pause.EndMs);
 
     public void Write(KeyStatsDb db)
     {

@@ -44,6 +44,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Core`, `KeyStats.Agent`: the agent records the time it was not
+  running as `Stopped` pauses (#332). Each batch rewrites a pulse in `meta`
+  (`agent_pulse`: last alive time, plus the external pause in progress); at
+  start, the gap since the last pulse becomes a `Stopped` row, and a pause
+  that was still running is closed at that pulse. The day timeline of
+  `/api/activity/day` also counts as unobserved a pause in progress and, once
+  the pulse is older than 150 s or marks a clean stop, the time since then.
+  The legend names the paused case.
+
 - `KeyStats.Agent`: the tray menu gains « Ouvrir les statistiques », which
   brings the open dashboard forward or starts it from the agent's folder on
   the same database, and « Compteur en direct », a check mark that shows or
