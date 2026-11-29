@@ -64,6 +64,31 @@ public static class ControlProtocol
             ? []
             : ["--db", dbPath];
 
+    /// <summary>
+    /// Vrai si un agent lancé avec ces arguments (sans le nom du programme) tient cette base : aucun
+    /// argument pour la base par défaut, <c>--db</c> et le chemin sinon. Une sonde ou des arguments
+    /// inconnus ne sont l'agent d'aucune base. Un chemin relatif se lit depuis le dossier courant de
+    /// l'appelant, qui n'est pas forcément celui de l'agent.
+    /// </summary>
+    public static bool RunsOn(IReadOnlyList<string> arguments, string dbPath, string defaultDbPath)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        string? path = arguments switch
+        {
+            [] => defaultDbPath,
+            ["--db", var p] when !string.IsNullOrWhiteSpace(p) => p,
+            _ => null,
+        };
+        try
+        {
+            return path is not null && InstanceKey(path) == InstanceKey(dbPath);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
     public static byte[] Encode(AgentCommand command) => Line(Commands, (int)command);
 
     public static byte[] Encode(AgentReply reply) => Line(Replies, (int)reply);
