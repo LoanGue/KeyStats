@@ -508,6 +508,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`, `KeyStats.Core`: keyboards and mice are recorded in the
+  `device` table, so the keyboard filter of the dashboard header shows up
+  (#547). At the first keystroke of a Raw Input handle, the agent reads its
+  device path, keeps only its SHA-256 hash and a label (`Clavier intégré`,
+  `Clavier USB 046D:C31C`…), and the analysis thread maps the run-local
+  number to the `device` row: sessions, `key_minute` and the raw stream now
+  carry an id that stays the same across restarts. Data recorded before keeps
+  `device_id = 1` with no matching row.
 - `KeyStats.Core`: in a session that spans midnight, typo pairs and bigram
   typos are counted on the day the wrong key was typed (`ErrorRecord.Ms`),
   like the characters they are divided by, instead of the session's start day
