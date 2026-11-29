@@ -11,6 +11,7 @@ class FakeNode {
     this.textContent = "";
     this.hidden = false;
     this.classList = { toggle() {} };
+    this.style = {};
   }
 
   get isConnected() {
