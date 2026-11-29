@@ -115,6 +115,19 @@
   font-size: 12px;
   color: var(--muted);
 }
+.shortcuts-detail {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 13px;
+  color: var(--text);
+}
+.shortcuts-matrix td:focus-visible {
+  outline: none;
+}
+.shortcuts-matrix td:focus-visible .shortcuts-tile {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 
 /* Touches enfoncées ensemble : matrice et touches tenues par appui. */
 .shortcuts-combos {

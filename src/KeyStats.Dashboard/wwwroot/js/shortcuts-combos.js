@@ -26,7 +26,62 @@ function cellText(modifier, group, c) {
 /** Nom affiché d'une ligne : Ctrl + Alt réunit aussi AltGr, que Windows envoie ainsi. */
 const rowName = (m) => (m === "Ctrl + Alt" ? "Ctrl + Alt, AltGr" : m);
 
-function matrix(groups, combos) {
+/** Case visée par une touche de navigation depuis [row, col], ou null pour une autre touche. */
+export function moveCell([row, col], key, rows, cols) {
+  const to = {
+    ArrowLeft: [row, col - 1],
+    ArrowRight: [row, col + 1],
+    ArrowUp: [row - 1, col],
+    ArrowDown: [row + 1, col],
+    Home: [row, 0],
+    End: [row, cols - 1],
+  }[key];
+  if (!to) return null;
+  return [
+    Math.min(rows - 1, Math.max(0, to[0])),
+    Math.min(cols - 1, Math.max(0, to[1])),
+  ];
+}
+
+const detailHint =
+  "Survol d'une case, ou Tab puis les flèches : nombre de fois et dernier usage.";
+
+/**
+ * Une seule case de la matrice est dans l'ordre de tabulation ; les flèches, Début et Fin
+ * déplacent le focus. La ligne de détail suit la case survolée ou focalisée.
+ */
+function navigable(cells, detail) {
+  let at = cells[0][0];
+  const hint = () => (detail.textContent = detailHint);
+  cells.forEach((row, r) =>
+    row.forEach((td, c) => {
+      td.tabIndex = td === at ? 0 : -1;
+      td.addEventListener("focus", () => {
+        // Clic ou flèche : la case focalisée devient celle que Tab retrouvera.
+        at.tabIndex = -1;
+        at = td;
+        td.tabIndex = 0;
+        detail.textContent = td.dataset.detail;
+      });
+      td.addEventListener("blur", hint);
+      td.addEventListener(
+        "mouseenter",
+        () => (detail.textContent = td.dataset.detail),
+      );
+      td.addEventListener("mouseleave", () => {
+        if (document.activeElement !== td) hint();
+      });
+      td.addEventListener("keydown", (event) => {
+        const next = moveCell([r, c], event.key, cells.length, row.length);
+        if (!next) return;
+        event.preventDefault();
+        cells[next[0]][next[1]].focus();
+      });
+    }),
+  );
+}
+
+function matrix(groups, combos, detail) {
   const max = Math.max(
     1,
     ...combos.flatMap((r) => r.cells.map((c) => c.count)),
@@ -37,26 +92,30 @@ function matrix(groups, combos) {
   const thead = el("thead");
   thead.append(head);
   const body = el("tbody");
+  const cells = [];
   for (const row of combos) {
     const tr = el("tr");
     const th = el("th", null, rowName(row.modifier));
     th.scope = "row";
     tr.append(th);
+    cells.push([]);
     row.cells.forEach((c, i) => {
       const text = cellText(rowName(row.modifier), groups[i], c);
       const td = el("td");
+      td.dataset.detail = text;
       const tile = el("span", `shortcuts-tile l${level(c.count, max)}`);
       tile.title = text;
       td.append(tile, el("span", "sr-only", text));
       tr.append(td);
+      cells.at(-1).push(td);
     });
     body.append(tr);
   }
   const table = el("table", "shortcuts-matrix");
   table.append(thead, body);
-  // Zone défilante sur fenêtre étroite : atteignable au clavier pour la faire défiler.
+  if (cells.length && cells[0].length) navigable(cells, detail);
+  // Zone défilante sur fenêtre étroite : le focus d'une case la fait défiler.
   const scroll = el("div", "shortcuts-scroll");
-  scroll.tabIndex = 0;
   scroll.setAttribute("role", "region");
   scroll.setAttribute("aria-label", "Combinaisons de touches");
   scroll.append(table);
@@ -100,12 +159,16 @@ function chordShares(chords) {
 
 export function combosCard(groups, combos, chords) {
   const body = el("div", "shortcuts-combos");
+  // Déjà lue par les lecteurs d'écran dans la case focalisée.
+  const detail = el("p", "shortcuts-detail", detailHint);
+  detail.setAttribute("aria-hidden", "true");
   body.append(
-    matrix(groups, combos),
+    matrix(groups, combos, detail),
+    detail,
     el(
       "p",
       "shortcuts-help",
-      "Une case grise : combinaison jamais observée sur la période. Survol d'une case : nombre de fois et dernier usage.",
+      "Une case grise : combinaison jamais observée sur la période.",
     ),
   );
   if (chords.length) body.append(chordShares(chords));
