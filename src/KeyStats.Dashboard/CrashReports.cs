@@ -57,9 +57,10 @@ internal static class CrashReports
     private static void DenyWrites(string folder)
     {
         if (string.IsNullOrEmpty(folder)) return;
+        // Hors du bloc : un disque plein ou un dossier en lecture seule n'est pas un volume sans droits d'accès.
+        var dir = Directory.CreateDirectory(folder);
         try
         {
-            var dir = Directory.CreateDirectory(folder);
             var acl = dir.GetAccessControl();
             acl.AddAccessRule(new FileSystemAccessRule(CurrentUser, FileSystemRights.WriteData | FileSystemRights.AppendData,
                 InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
