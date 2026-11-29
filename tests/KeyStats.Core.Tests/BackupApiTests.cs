@@ -145,6 +145,17 @@ public sealed class BackupApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Sauvegarde_appelle_beforeRun_avant_la_copie()
+    {
+        int calls = 0;
+        var router = new WebRouter(Path.GetTempPath());
+        BackupApi.Register(router, _tmp.DbPath, _picker, _agent, () => 42_000, () => calls++);
+        var response = await router.HandleAsync("POST", WebRouter.Origin + BackupApi.RunPath, "{}"u8.ToArray());
+        Assert.Equal("done", JsonDocument.Parse(response.Body).RootElement.GetProperty("outcome").GetString());
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
     public async Task Second_clic_pendant_une_sauvegarde_repond_busy()
     {
         using var entered = new ManualResetEventSlim();

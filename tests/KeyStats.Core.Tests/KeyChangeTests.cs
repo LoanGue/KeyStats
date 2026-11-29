@@ -141,6 +141,35 @@ public sealed class KeyChangeTests : IDisposable
     }
 
     [Fact]
+    public async Task Journal_refuse_retente_au_verrouillage_du_tableau_de_bord()
+    {
+        SetUp(withHello: false);
+        Assert.True(_session.TryUnlockWithPassphrase(_temp.Db, Phrase));
+        _temp.Db.Exec("PRAGMA busy_timeout = 100");
+        string wal = _temp.DbPath + "-wal";
+        var router = new WebRouter(Path.GetTempPath());
+        KeyApi.Register(router, _temp.Db, _session, _hello);
+        string lockUrl = WebRouter.Origin + KeyApi.Path + "/lock";
+
+        using var agent = KeyStatsDb.Open(_temp.DbPath);
+        agent.Exec("BEGIN");
+        Assert.Equal(1L, agent.Scalar("SELECT count(*) FROM key_store"));
+        Rewrap(KeyStoreKind.Passphrase);
+        // L'agent lit encore : le verrouillage retente, essuie un second refus et le compte.
+        Assert.Equal(200, (await router.HandleAsync("POST", lockUrl, [])).Status);
+        Assert.True(_temp.Db.WalTruncatePending);
+        Assert.Equal(2, _temp.Db.WalTruncateRefusals);
+        agent.Exec("COMMIT");
+
+        // L'agent garde la base ouverte, le tableau de bord aussi : le verrouillage suivant vide le journal.
+        Assert.Equal(200, (await router.HandleAsync("POST", lockUrl, [])).Status);
+        Assert.False(_temp.Db.WalTruncatePending);
+        Assert.Equal(0, new FileInfo(wal).Length);
+        Assert.Equal(2, _temp.Db.WalTruncateRefusals);
+        Assert.True(_temp.Db.RetryWalTruncate()); // plus rien en attente : sans effet
+    }
+
+    [Fact]
     public void Journal_vide_du_premier_coup_ne_laisse_rien_en_attente()
     {
         SetUp(withHello: false);
