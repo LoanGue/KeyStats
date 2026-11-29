@@ -1,4 +1,3 @@
-using System.Globalization;
 using KeyStats.Agent.Capture;
 using KeyStats.Agent.Diagnostics;
 using KeyStats.Agent.Interop;
@@ -195,8 +194,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         var lost = _loop.RecorderCounters;
         _storage = AgentStorage.Reopen(_storage, _dbPath);
         var next = new Recorder(_storage.Db, _storage.Archive, _dayClock, nowMs, _analysis, _live);
-        DiagnosticLog.Append(DiagnosticLog.PathFor(_dbPath), "db-reopened", string.Create(CultureInfo.InvariantCulture,
-            $"write_errors={lost.WriteErrors} raw_dropped={lost.RawDropped} stats_dropped={lost.StatsDropped}"));
+        DiagnosticLog.Append(DiagnosticLog.PathFor(_dbPath), ReopenLog.EventName, ReopenLog.Detail(lost));
         return next;
     }
 
