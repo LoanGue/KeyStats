@@ -57,10 +57,16 @@ public static class SettingsStore
         return load.Settings.BackupFolder is { } folder && IsDataFolder(dbPath, folder) ? Invalid() : load;
     }
 
+    /// <remarks>
+    /// Un dossier réseau (UNC ou lecteur réseau) n'est pas sondé : hors ligne, l'accès attendrait le délai du réseau
+    /// sur le thread de l'agent, avant le début de la capture. <see cref="BackupMirror.Run"/>, sur le thread de la
+    /// sauvegarde, refuse encore d'y écrire si c'est la base.
+    /// </remarks>
     private static bool IsDataFolder(string dbPath, string folder)
     {
         try
         {
+            if (IsRemote(folder)) return false;
             return BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, folder));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -69,6 +75,11 @@ public static class SettingsStore
             return false;
         }
     }
+
+    /// <summary>Type du lecteur lu dans la table des lecteurs, sans accès au dossier lui-même.</summary>
+    private static bool IsRemote(string folder) =>
+        folder.StartsWith(@"\\", StringComparison.Ordinal)
+        || new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
 
     /// <summary>
     /// Écrit dans un fichier temporaire puis le met à la place : un lecteur, ou le disque après une coupure, voit l'ancien fichier ou le nouveau, jamais un fichier tronqué.

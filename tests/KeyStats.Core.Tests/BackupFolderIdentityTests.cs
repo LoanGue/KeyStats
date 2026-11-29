@@ -82,6 +82,18 @@ public sealed class BackupFolderIdentityTests : IDisposable
     }
 
     [Fact]
+    public void Agent_ne_sonde_pas_un_partage_reseau()
+    {
+        // Adresse de documentation (RFC 5737), jamais joignable : un sondage attendrait le délai du réseau.
+        SettingsStore.Save(SettingsPath, new KeyStatsSettings { BackupFolder = @"\\192.0.2.1\partage" });
+        var watch = Stopwatch.StartNew();
+        var load = SettingsStore.LoadFor(_tmp.DbPath);
+        watch.Stop();
+        Assert.Equal(SettingsStatus.Loaded, load.Status);
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 2000);
+    }
+
+    [Fact]
     public void Agent_accepte_un_autre_dossier()
     {
         SettingsStore.Save(SettingsPath, new KeyStatsSettings { BackupFolder = _elsewhere });
