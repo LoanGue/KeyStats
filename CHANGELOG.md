@@ -465,6 +465,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Agent`: a backup folder that leads to the data
+  folder by another path (junction, symbolic link, 8.3 short name) is
+  recognised as the data folder: `BackupMirror` refuses to copy the database
+  onto itself, `POST /api/backup/folder` answers `invalid`, and the agent
+  refuses a `settings.json` whose `backupFolder` points there, keeping the
+  defaults at start and the current settings on `reload` (#358, #83). The
+  check drops a probe file in the folder and looks for it in the data folder,
+  without any Win32 call in Core.
 - `KeyStats.Core`: `SettingsStore.Save` retries the replacement of
   `settings.json` for up to half a second when the agent holds the file open,
   instead of failing the save at once (#89).

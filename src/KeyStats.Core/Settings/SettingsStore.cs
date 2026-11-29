@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using KeyStats.Core.Analysis;
+using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Settings;
 
@@ -42,6 +43,30 @@ public static class SettingsStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             return Invalid();
+        }
+    }
+
+    /// <summary>
+    /// Réglages de l'agent de <paramref name="dbPath"/> : comme <see cref="Load"/>, et un <c>backupFolder</c> où le
+    /// miroir serait la base elle-même (le dossier des données, même par une jonction ou un nom court) refuse le
+    /// fichier. Le tableau de bord lit avec <see cref="Load"/>, pour pouvoir y choisir un autre dossier.
+    /// </summary>
+    public static SettingsLoad LoadFor(string dbPath)
+    {
+        var load = Load(PathFor(dbPath));
+        return load.Settings.BackupFolder is { } folder && IsDataFolder(dbPath, folder) ? Invalid() : load;
+    }
+
+    private static bool IsDataFolder(string dbPath, string folder)
+    {
+        try
+        {
+            return BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, folder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Chemin que le système refuse : le miroir y échouerait, sans jamais toucher à la base.
+            return false;
         }
     }
 
