@@ -1,3 +1,4 @@
+using KeyStats.Agent.Diagnostics;
 using KeyStats.Core.Storage;
 
 namespace KeyStats.Agent.Recording;
@@ -5,7 +6,8 @@ namespace KeyStats.Agent.Recording;
 /// <summary>
 /// Sauvegarde nocturne : vérifie toutes les 10 minutes si elle est due (<see cref="BackupPlan"/>),
 /// et met alors à jour le miroir sur un thread du pool, avec ses propres connexions. La capture et
-/// l'analyse continuent pendant ce temps (WAL). Un échec est réessayé une heure plus tard.
+/// l'analyse continuent pendant ce temps (WAL). Un échec est réessayé une heure plus tard ; la panne est notée
+/// dans <c>agent.log</c> (type d'exception au premier échec, nombre d'échecs au retour).
 /// </summary>
 internal sealed class BackupScheduler : IDisposable
 {
@@ -15,13 +17,16 @@ internal sealed class BackupScheduler : IDisposable
     private readonly string _source;
     private readonly Func<TimeZoneInfo> _zone;
     private readonly Timer _timer;
+    private readonly Outage _outage;
     private Target _target;
     private int _running;
     private volatile bool _disposed;
 
     /// <param name="folder">Dossier du miroir ; <c>null</c> pour <c>backup\</c> à côté de la base.</param>
-    public BackupScheduler(string sourcePath, string? folder, Func<TimeZoneInfo> zone)
+    /// <param name="logPath">Journal de diagnostic ; <c>null</c> pour n'en tenir aucun.</param>
+    public BackupScheduler(string sourcePath, string? folder, Func<TimeZoneInfo> zone, string? logPath)
     {
+        _outage = new Outage(logPath, "backup-failed", "backup-ok");
         _source = sourcePath;
         _zone = zone;
         _target = new Target(BackupMirror.PathFor(sourcePath, folder));
@@ -52,7 +57,7 @@ internal sealed class BackupScheduler : IDisposable
         _timer.Dispose();
     }
 
-    private void Check()
+    internal void Check()
     {
         if (_disposed || Interlocked.Exchange(ref _running, 1) != 0) return;
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -63,10 +68,12 @@ internal sealed class BackupScheduler : IDisposable
             if (_disposed || !target.Plan.ShouldRun(now, Environment.TickCount64, _zone())) return;
             BackupMirror.Run(_source, target.Mirror, now);
             target.Plan.Succeeded(now);
+            _outage.Succeeded();
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            // Le message pourrait citer un chemin : rien n'est gardé. L'heure d'attente part de l'échec,
+            _outage.Failed(e.GetType().Name);
+            // Le message pourrait citer un chemin : seul le type est gardé. L'heure d'attente part de l'échec,
             // pas du début d'une copie qui a pu durer.
             (target.Plan ??= new BackupPlan(null)).Failed(Environment.TickCount64);
         }

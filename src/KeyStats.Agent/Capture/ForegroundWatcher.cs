@@ -52,15 +52,23 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
 
     /// <summary>
     /// Sur le thread de capture. La fenêtre active est relue comme si elle venait d'un autre processus :
-    /// une appli nouvellement exclue l'est dès maintenant, sans attendre un changement de fenêtre.
+    /// une appli nouvellement exclue l'est dès maintenant, sans attendre un changement de fenêtre. Un échec
+    /// de cette relecture compte avec le suivi de la fenêtre active, pas avec la capture des frappes.
     /// </summary>
     public void SetExclusions(ExclusionList exclusions)
     {
         _tracker.Exclusions = exclusions;
         _pid = uint.MaxValue;
-        // La fenêtre active d'abord : la dernière vue a pu être détruite depuis.
-        nint hwnd = WinEvents.GetForegroundWindow();
-        Observe(hwnd != 0 ? hwnd : _window);
+        try
+        {
+            // La fenêtre active d'abord : la dernière vue a pu être détruite depuis.
+            nint hwnd = WinEvents.GetForegroundWindow();
+            Observe(hwnd != 0 ? hwnd : _window);
+        }
+        catch (Exception)
+        {
+            _counters.CallbackErrors++;
+        }
     }
 
     /// <summary>Sur le thread de capture, avant la fin de sa boucle de messages.</summary>
