@@ -460,6 +460,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: `SettingsStore.Save` retries the replacement of
+  `settings.json` for up to half a second when the agent holds the file open,
+  instead of failing the save at once (#89).
+
 - `KeyStats.Dashboard`: a page none of whose cards carries a chart no longer
   loads ECharts (#261), for example a Rythme page with bigrams but no hold
   duration.
