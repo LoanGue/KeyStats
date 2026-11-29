@@ -460,6 +460,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: a page none of whose cards carries a chart no longer
+  loads ECharts (#261), for example a Rythme page with bigrams but no hold
+  duration.
+
 - `KeyStats.Core`: when focus leaves an excluded app or a password field, the
   recorder writes the Caps Lock and Num Lock state into the raw stream, so a
   recompute from the raw data reads capitals and numpad digits as the live
