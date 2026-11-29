@@ -1,5 +1,6 @@
 using KeyStats.Core.Analysis;
 using KeyStats.Core.Crypto;
+using KeyStats.Core.Input;
 using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Recording;
@@ -22,7 +23,10 @@ public enum DayReplay
     /// </summary>
     TooWide,
 
-    /// <summary>Le groupe touche un jour que l'agent écrit encore (aujourd'hui) : rien n'est rejoué.</summary>
+    /// <summary>
+    /// Le groupe touche un jour que l'agent écrit encore (aujourd'hui), ou finit la veille sur une session que
+    /// l'agent n'a pas encore écrite : rien n'est rejoué.
+    /// </summary>
     Current,
 }
 
@@ -88,11 +92,13 @@ public sealed class HistoryReplay
         using var tx = _db.BeginTransaction();
         long fromMs = Midnight(fromDay, 0), toMs = Midnight(toDay, 1);
         long keys = Keys(fromMs, toMs);
+        var (lastStartMs, lastEndMs) = LastSession(toMs);
         var writer = new StatsWriter(_db);
         writer.DeleteDays(fromDay, toDay, _clock);
         var analyzer = new Analyzer(new StatsAccumulator(_clock), _settings);
         var focus = _db.GetFocus(fromMs - BlockMarginMs, toMs);
         int next = 0;
+        long lastDownMs = 0;
         using (var reader = new RawArchiveReader(_db, master))
         {
             foreach (var block in _db.GetRawBlocks(fromMs - BlockMarginMs, toMs))
@@ -103,9 +109,19 @@ public sealed class HistoryReplay
                     analyzer.SetFocus(Info(focus[next++]));
                 foreach (var e in reader.ReadBlock(block))
                 {
-                    if (e.Ms >= fromMs && e.Ms < toMs) analyzer.Process(e);
+                    if (e.Ms < fromMs || e.Ms >= toMs) continue;
+                    analyzer.Process(e);
+                    if (e.Kind == EventKind.KeyDown) lastDownMs = Math.Max(lastDownMs, e.Ms);
                 }
             }
+            // Une session compte dans le jour où elle a commencé. Si la dernière frappe de la veille n'est couverte par
+            // aucune session enregistrée, et que le brut écrit ne montre pas encore le silence de SessionGapMs qui
+            // clôt sa session (en la suivant après minuit), l'agent peut la tenir encore et l'écrira entière : la
+            // rejouer la compterait deux fois. Rejeu annulé, comme pour le jour en cours.
+            long lastTextMs = analyzer.LastTextMs;
+            if (toDay + 1 >= beforeDay && lastTextMs > 0 && (lastTextMs < lastStartMs || lastTextMs > lastEndMs)
+                && !SilenceWritten(reader, Math.Max(lastDownMs, lastTextMs), toMs))
+                return new(DayReplay.Current, fromDay, toDay);
         }
         while (next < focus.Count) analyzer.SetFocus(Info(focus[next++]));
         analyzer.Tick(toMs);
@@ -135,6 +151,39 @@ public sealed class HistoryReplay
     {
         using var cmd = _db.Command("SELECT 1 FROM session WHERE start_ms < $m AND end_ms > $m LIMIT 1", midnightMs);
         return cmd.ExecuteScalar() is not null;
+    }
+
+    /// <summary>Début et fin de la dernière session enregistrée avant minuit, lue avant l'effacement du groupe.</summary>
+    private (long StartMs, long EndMs) LastSession(long toMs)
+    {
+        using var cmd = _db.Command("SELECT start_ms, end_ms FROM session WHERE start_ms < $m ORDER BY start_ms DESC LIMIT 1", toMs);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetInt64(0), r.GetInt64(1)) : (long.MaxValue, long.MinValue);
+    }
+
+    /// <summary>
+    /// Vrai si le brut déjà écrit montre, après <paramref name="lastDownMs"/>, un appui séparé du précédent par plus
+    /// de SessionGapMs : la session de la veille était close quand l'agent a écrit ce brut.
+    /// </summary>
+    private bool SilenceWritten(RawArchiveReader reader, long lastDownMs, long toMs)
+    {
+        const long StepMs = 10 * 60_000;
+        if (_db.Scalar("SELECT max(start_ms) FROM raw_block") is not long lastBlockMs) return false;
+        long previous = lastDownMs;
+        long endMs = Math.Min(lastBlockMs, toMs + 86_400_000); // borne un saut d'horloge vers le futur
+        for (long t = toMs - BlockMarginMs; t <= endMs; t += StepMs)
+        {
+            foreach (var block in _db.GetRawBlocks(t, t + StepMs))
+            {
+                foreach (var e in reader.ReadBlock(block))
+                {
+                    if (e.Kind != EventKind.KeyDown || e.Ms <= previous) continue;
+                    if (e.Ms - previous > _settings.SessionGapMs) return true;
+                    previous = e.Ms;
+                }
+            }
+        }
+        return false;
     }
 
     private long Keys(long fromMs, long toMs)
