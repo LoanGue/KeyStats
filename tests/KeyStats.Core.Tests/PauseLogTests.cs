@@ -21,13 +21,13 @@ public sealed class PauseLogTests
         using var tmp = new TempDb();
         var log = new PauseLog();
         log.SetFocusReason(100, PauseReason.Elevated);
-        Assert.False(log.HasDone);
+        Assert.False(log.HasPending);
 
         log.SetFocusReason(500, 0);
-        Assert.True(log.HasDone);
+        Assert.True(log.HasPending);
         log.Write(tmp.Db);
         log.Clear();
-        Assert.False(log.HasDone);
+        Assert.False(log.HasPending);
         Assert.Equal([(100L, 500L, (long)PauseReason.Elevated)], Rows(tmp));
     }
 

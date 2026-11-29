@@ -11,7 +11,7 @@ namespace KeyStats.Core.Recording;
 internal sealed class PauseLog
 {
     private readonly List<(long Start, long End, PauseReason Reason)> _done = [];
-    // Rattrapées au démarrage : jamais abandonnées, le pouls réécrit ensuite les effacerait pour de bon.
+    // Rattrapées au démarrage : jamais abandonnées sur un refus, le pouls réécrit ensuite les effacerait pour de bon.
     private readonly List<PendingPause> _recovered = [];
     private PauseReason _focus, _external;
     private long _focusStart, _externalStart;
@@ -23,7 +23,7 @@ internal sealed class PauseLog
 
     public long ExternalStart => _externalStart;
 
-    public bool HasDone => _done.Count > 0 || _recovered.Count > 0;
+    public bool HasPending => _done.Count > 0 || _recovered.Count > 0;
 
     /// <summary>Motif lié à la nouvelle fenêtre active, 0 si elle est observée normalement.</summary>
     public void SetFocusReason(long ms, PauseReason reason)
