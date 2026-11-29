@@ -1,0 +1,150 @@
+{
+  "from": "2026-11-21",
+  "to": "2026-11-27",
+  "dayTablesUnfiltered": true,
+  "top": [
+    {
+      "keys": ["Ctrl", "C"],
+      "count": 412
+    },
+    {
+      "keys": ["Ctrl", "V"],
+      "count": 388
+    },
+    {
+      "keys": ["Ctrl", "S"],
+      "count": 241
+    },
+    {
+      "keys": ["Alt", "Tab"],
+      "count": 176
+    },
+    {
+      "keys": ["Ctrl", "Z"],
+      "count": 158
+    },
+    {
+      "keys": ["Ctrl", "Gauche"],
+      "count": 97
+    },
+    {
+      "keys": ["Win"],
+      "count": 64
+    },
+    {
+      "keys": ["Ctrl", "Maj", "T"],
+      "count": 21
+    }
+  ],
+  "chords": [
+    {"keys": 1, "presses": 48210},
+    {"keys": 2, "presses": 5120},
+    {"keys": 3, "presses": 402},
+    {"keys": 4, "presses": 31},
+    {"keys": 5, "presses": 3}
+  ],
+  "overlap": {"rolls": 3870, "shiftHeld": 1190, "shortcuts": 1612},
+  "durations": {
+    "medianMs": 31.6,
+    "bins": [
+      {"fromMs": 0, "toMs": 5.9, "count": 1},
+      {"fromMs": 5.9, "toMs": 6.963, "count": 33},
+      {"fromMs": 6.963, "toMs": 8.217, "count": 77},
+      {"fromMs": 8.217, "toMs": 9.696, "count": 162},
+      {"fromMs": 9.696, "toMs": 11.442, "count": 311},
+      {"fromMs": 11.442, "toMs": 13.502, "count": 547},
+      {"fromMs": 13.502, "toMs": 15.934, "count": 877},
+      {"fromMs": 15.934, "toMs": 18.803, "count": 1285},
+      {"fromMs": 18.803, "toMs": 22.189, "count": 1720},
+      {"fromMs": 22.189, "toMs": 26.184, "count": 2101},
+      {"fromMs": 26.184, "toMs": 30.899, "count": 2345},
+      {"fromMs": 30.899, "toMs": 36.463, "count": 2390},
+      {"fromMs": 36.463, "toMs": 43.029, "count": 2226},
+      {"fromMs": 43.029, "toMs": 50.777, "count": 1892},
+      {"fromMs": 50.777, "toMs": 59.921, "count": 1470},
+      {"fromMs": 59.921, "toMs": 70.711, "count": 1042},
+      {"fromMs": 70.711, "toMs": 83.443, "count": 675},
+      {"fromMs": 83.443, "toMs": 98.469, "count": 399},
+      {"fromMs": 98.469, "toMs": 116.2, "count": 216},
+      {"fromMs": 116.2, "toMs": 137.124, "count": 106},
+      {"fromMs": 137.124, "toMs": 161.816, "count": 48},
+      {"fromMs": 161.816, "toMs": 190.954, "count": 19},
+      {"fromMs": 190.954, "toMs": 225.338, "count": 7},
+      {"fromMs": 225.338, "toMs": 265.915, "count": 2},
+      {"fromMs": 265.915, "toMs": 313.798, "count": 0},
+      {"fromMs": 313.798, "toMs": 370.303, "count": 0},
+      {"fromMs": 370.303, "toMs": 436.983, "count": 0},
+      {"fromMs": 436.983, "toMs": 515.669, "count": 0},
+      {"fromMs": 515.669, "toMs": 608.525, "count": 0},
+      {"fromMs": 608.525, "toMs": 718.101, "count": 0},
+      {"fromMs": 718.101, "toMs": 847.408, "count": 0},
+      {"fromMs": 847.408, "toMs": null, "count": 0}
+    ]
+  },
+  "pairs": [
+    {"first": "E", "second": "S", "count": 214, "medianMs": 34.2},
+    {"first": "O", "second": "U", "count": 171, "medianMs": 29.8},
+    {"first": "Q", "second": "U", "count": 133, "medianMs": 41.0},
+    {"first": "N", "second": "T", "count": 96, "medianMs": 26.5},
+    {"first": "A", "second": "I", "count": 58, "medianMs": 22.1}
+  ],
+  "groups": ["Lettres", "Chiffres", "Flèches", "F1 – F12", "Retour arr.", "Suppr", "Entrée", "Tab", "Espace"],
+  "combos": [
+    {
+      "modifier": "Ctrl",
+      "cells": [
+        {"count": 1310, "lastDay": "2026-11-27"},
+        {"count": 4, "lastDay": "2026-11-26"},
+        {"count": 97, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null},
+        {"count": 86, "lastDay": "2026-11-27"},
+        {"count": 12, "lastDay": "2026-11-25"},
+        {"count": 3, "lastDay": "2026-11-26"},
+        {"count": 18, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null}
+      ]
+    },
+    {
+      "modifier": "Alt",
+      "cells": [
+        {"count": 2, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 1, "lastDay": "2026-11-24"},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 176, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null}
+      ]
+    },
+    {
+      "modifier": "Ctrl + Alt",
+      "cells": [
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 1, "lastDay": "2026-11-25"},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null}
+      ]
+    },
+    {
+      "modifier": "Win",
+      "cells": [
+        {"count": 14, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null},
+        {"count": 9, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 0, "lastDay": null},
+        {"count": 2, "lastDay": "2026-11-27"},
+        {"count": 0, "lastDay": null}
+      ]
+    }
+  ]
+}

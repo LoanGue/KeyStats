@@ -1,0 +1,13 @@
+{
+  "apps": [
+    {"id": 1, "name": "Code.exe"},
+    {"id": 2, "name": "firefox.exe"},
+    {"id": 3, "name": "WINWORD.EXE"}
+  ],
+  "devices": [
+    {"id": 1, "name": "Clavier du portable"},
+    {"id": 2, "name": "Clavier USB"}
+  ],
+  "firstDay": "2026-09-01",
+  "today": "2026-11-27"
+}
