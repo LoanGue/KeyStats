@@ -478,6 +478,13 @@ All notable changes to this project are documented here. The format follows
   title-only change is kept until the title has held 2 s; a new window or a
   change of exclusion or elevation still goes through at once.
   `--probe` prints `titles_held`.
+- `KeyStats.Dashboard`: on a data folder whose volume cannot hold access
+  rules (FAT, some network shares picked through `--db`), the dashboard still
+  refuses to start, since a crash dump could then stay on disk, and now says
+  why instead of the generic start error (#129). The current user's
+  `WindowsIdentity` is read once and disposed. The README and `uninstall.ps1`
+  state that the WebView2 profile, with its write-denying rule, stays in the
+  kept data folder.
 - `KeyStats.Core`: each session stores the UTC offset of the time zone in
   force when it started (schema version 3, `session.utc_offset_min`), and
   `/api/speed` returns its `localHour`, the hour in the zone where it was

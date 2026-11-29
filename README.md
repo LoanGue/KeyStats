@@ -8,7 +8,7 @@ KeyStats mesure la frappe réelle au clavier sous Windows (disposition AZERTY) :
 - Le texte tapé et les titres de fenêtres ne sont jamais écrits en clair, ni dans la base, ni dans un journal ou un fichier temporaire, sauf export touche par touche demandé explicitement (voir plus bas). Ils sont chiffrés (AES-256-GCM, clé dérivée par ECDH). L'agent ne détient que la clé publique : il peut chiffrer, jamais relire. La clé privée n'existe en clair que dans la mémoire du tableau de bord, après Windows Hello ou la phrase de secours, et elle est effacée au verrouillage et à la fermeture.
 - Les statistiques agrégées (vitesses, compteurs par touche, fautes par paire de lettres) sont stockées en clair : ce sont des compteurs et des durées, pas le texte.
 - Les frappes injectées par un logiciel sont ignorées. Les gestionnaires de mots de passe (KeePass, KeePassXC, Bitwarden, 1Password), le bureau à distance et les invites d'identifiants de Windows sont exclus par défaut, applis du Store comprises (jugées sur l'appli hébergée, pas sur `ApplicationFrameHost.exe`), et les champs de mot de passe détectés : seul le nombre de touches y est compté, sans contenu ni analyse.
-- Un vidage mémoire du moteur de la page peut contenir la phrase saisie ou du texte déchiffré. Ces rapports ne sont pas envoyés à Microsoft, le tableau de bord interdit leur écriture dans son profil WebView2 et supprime ce qui y serait quand même arrivé. Reste hors de portée un vidage du tableau de bord lui-même par le rapport d'erreurs de Windows.
+- Un vidage mémoire du moteur de la page peut contenir la phrase saisie ou du texte déchiffré. Ces rapports ne sont pas envoyés à Microsoft, le tableau de bord interdit leur écriture dans son profil WebView2 et supprime ce qui y serait quand même arrivé. Sur un volume qui ne gère pas les droits d'accès (FAT, certains partages réseau choisis par `--db`), cette interdiction est impossible : le tableau de bord refuse alors de démarrer. Reste hors de portée un vidage du tableau de bord lui-même par le rapport d'erreurs de Windows.
 
 ## Configuration requise
 
@@ -37,7 +37,7 @@ Relancer le même script met à jour l'installation. Une compilation ratée lais
 powershell -ExecutionPolicy Bypass -File tools\uninstall.ps1
 ```
 
-Le script arrête l'agent et le tableau de bord, retire l'entrée de démarrage, le raccourci et le dossier `%LOCALAPPDATA%\Programs\KeyStats\`. Les données sont conservées dans `%LOCALAPPDATA%\KeyStats\`, ce que le script rappelle : une réinstallation retrouve tout l'historique. Pour les supprimer aussi, après confirmation (`-Force` saute la confirmation) :
+Le script arrête l'agent et le tableau de bord, retire l'entrée de démarrage, le raccourci et le dossier `%LOCALAPPDATA%\Programs\KeyStats\`. Les données sont conservées dans `%LOCALAPPDATA%\KeyStats\`, ce que le script rappelle : une réinstallation retrouve tout l'historique. Le profil WebView2 (`webview\`) y reste aussi, avec la règle qui refuse au compte l'écriture dans ses dossiers de rapports de plantage ; elle disparaît avec le dossier. Pour les supprimer aussi, après confirmation (`-Force` saute la confirmation) :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\uninstall.ps1 -RemoveData
