@@ -18,6 +18,21 @@ const texts = {
   setup: "Le chiffrement n'est pas encore configuré.",
 };
 
+const known = {
+  done: texts.done,
+  locked: texts.locked,
+  setup: texts.setup,
+};
+
+/**
+ * Message de la carte après /api/key/hello, et s'il signale un problème. Hello absent de la machine :
+ * aucune invite ne s'est ouverte, le message dit quoi configurer ; toute autre issue inconnue est un refus.
+ */
+export function helloMessage(outcome) {
+  if (Object.hasOwn(known, outcome)) return [known[outcome], false];
+  return [outcome === "unavailable" ? texts.unavailable : texts.refused, true];
+}
+
 const failure = (error) =>
   error.status
     ? `La demande a échoué (erreur ${error.status}). Réessayez.`
@@ -101,18 +116,7 @@ export function keyCard(ctx) {
     }
     const outcome = result.outcome;
     if (outcome === "locked") ctx.unlock();
-    const known = {
-      done: texts.done,
-      locked: texts.locked,
-      setup: texts.setup,
-    };
-    // Hello absent de la machine : aucune invite ne s'est ouverte, le message dit quoi configurer.
-    const message = Object.hasOwn(known, outcome)
-      ? known[outcome]
-      : outcome === "unavailable"
-        ? texts.unavailable
-        : texts.refused;
-    status.show(message, !Object.hasOwn(known, outcome));
+    status.show(...helloMessage(outcome));
     adopt(result.key);
     // Le bouton a été redessiné : le focus le suit. Avec locked, le dialogue de déverrouillage l'a pris.
     if (outcome === "done") status.node.focus();
