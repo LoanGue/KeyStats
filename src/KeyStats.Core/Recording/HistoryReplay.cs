@@ -170,7 +170,8 @@ public sealed class HistoryReplay
         const long StepMs = 10 * 60_000;
         if (_db.Scalar("SELECT max(start_ms) FROM raw_block") is not long lastBlockMs) return false;
         long previous = lastDownMs;
-        for (long t = toMs - BlockMarginMs; t <= lastBlockMs; t += StepMs)
+        long endMs = Math.Min(lastBlockMs, toMs + 86_400_000); // borne un saut d'horloge vers le futur
+        for (long t = toMs - BlockMarginMs; t <= endMs; t += StepMs)
         {
             foreach (var block in _db.GetRawBlocks(t, t + StepMs))
             {
