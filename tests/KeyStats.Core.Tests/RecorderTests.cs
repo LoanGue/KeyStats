@@ -332,6 +332,27 @@ public sealed class RecorderTests
     }
 
     [Fact]
+    public void Oubli_de_l_epoque_ecriture_qui_leve_le_brut_est_efface_et_l_epoque_change()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        rec.OnFocus(Focus(Typist.Start, "winword.exe"));
+        long end = Feed(rec, Text, Typist.Start + 10);
+        Assert.True(rec.Flush(end));
+        var typist = new Typist(end + 100).Type(Text);
+        foreach (var e in typist.Events) rec.OnEvent(e);
+        // Transaction imbriquée : une exception hors du filtre de Write, que Flush laisse passer.
+        using (tmp.Db.BeginTransaction())
+            Assert.Throws<InvalidOperationException>(() => rec.DropEpoch(typist.Ms));
+
+        Assert.Equal(typist.Events.Count, rec.Counters.RawDropped);
+        Assert.True(rec.Close(Feed(rec, Text, typist.Ms + 100)));
+        Assert.Equal(2, tmp.Count("SELECT COUNT(*) FROM raw_block"));
+        Assert.Equal(2, tmp.Count("SELECT COUNT(DISTINCT epoch_id) FROM raw_block"));
+    }
+
+    [Fact]
     public void Base_refusee_trop_longtemps_les_statistiques_en_attente_sont_abandonnees()
     {
         using var tmp = new TempDb();
