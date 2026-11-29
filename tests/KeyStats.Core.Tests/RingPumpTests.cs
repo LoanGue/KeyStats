@@ -2,6 +2,7 @@ using KeyStats.Core.Analysis;
 using KeyStats.Core.Focus;
 using KeyStats.Core.Input;
 using KeyStats.Core.Recording;
+using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Tests;
 
@@ -174,5 +175,74 @@ public sealed class RingPumpTests
         pump.Tick(Typist.Start);
         pump.Tick(Typist.Start + Recorder.FlushIntervalMs);
         Assert.Equal(batches + 1, rec.Counters.Batches);
+    }
+
+    private sealed class Reopener(TempDb tmp, LocalDayClock clock) : IDisposable
+    {
+        private readonly List<KeyStatsDb> _opened = [];
+        public int Calls;
+        public bool Fail;
+
+        public Recorder Open(long nowMs)
+        {
+            Calls++;
+            if (Fail) throw new IOException();
+            var db = KeyStatsDb.Open(tmp.DbPath);
+            _opened.Add(db);
+            return new Recorder(db, null, clock, nowMs);
+        }
+
+        public void Dispose() => _opened.ForEach(db => db.Dispose());
+    }
+
+    [Fact]
+    public void Base_en_faute_rouverte_avec_la_fenetre_et_la_pause_en_cours()
+    {
+        using var tmp = new TempDb();
+        var clock = new LocalDayClock(TimeZoneInfo.Utc);
+        using var reopener = new Reopener(tmp, clock);
+        var ring = new EventRing(512);
+        var channel = new FocusChannel();
+        var rec = new Recorder(tmp.Db, null, clock, Typist.Start);
+        var pump = new RingPump(ring, channel, rec, reopen: reopener.Open);
+        channel.Publish(Focus(Typist.Start, "winword.exe"), ring);
+        pump.Drain();
+        rec.BeginPause(PauseReason.Snooze, Typist.Start + 10);
+        tmp.Db.MarkFaultedForTests();
+        long now = Typist.Start + RingPump.TickLagMs + 1000;
+        pump.Tick(now);
+
+        Assert.Equal(1, reopener.Calls);
+        Assert.NotSame(rec, pump.Recorder);
+        Assert.False(pump.Recorder.IsFaulted);
+        Assert.Equal(PauseReason.Snooze, AgentPulse.Read(tmp.Db)?.PauseReason);
+        pump.Recorder.EndPause(now + 10);
+        long end = Write(ring, Text, now + 20);
+        pump.Drain();
+        Assert.True(pump.Close(end + 1000));
+        Assert.Equal(2, tmp.Count("SELECT COUNT(*) FROM focus"));
+        Assert.Equal(1, tmp.Count("SELECT COUNT(*) FROM session"));
+    }
+
+    [Fact]
+    public void Reouverture_ratee_comptee_puis_retentee_une_minute_plus_tard()
+    {
+        using var tmp = new TempDb();
+        var clock = new LocalDayClock(TimeZoneInfo.Utc);
+        using var reopener = new Reopener(tmp, clock) { Fail = true };
+        var rec = new Recorder(tmp.Db, null, clock, Typist.Start);
+        var pump = new RingPump(new EventRing(16), new FocusChannel(), rec, reopen: reopener.Open);
+        tmp.Db.MarkFaultedForTests();
+        long now = Typist.Start + RingPump.TickLagMs;
+        pump.Tick(now);
+        pump.Tick(now + RingPump.ReopenIntervalMs - 1);
+        Assert.Equal(1, reopener.Calls);
+        Assert.Equal(1, pump.Counters.Errors);
+        Assert.Same(rec, pump.Recorder);
+
+        reopener.Fail = false;
+        pump.Tick(now + RingPump.ReopenIntervalMs);
+        Assert.Equal(2, reopener.Calls);
+        Assert.NotSame(rec, pump.Recorder);
     }
 }
