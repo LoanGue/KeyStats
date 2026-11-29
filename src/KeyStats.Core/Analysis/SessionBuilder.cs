@@ -159,8 +159,8 @@ public sealed class SessionBuilder : ICorrectionSink
 
         char prev = isolated ? '\0' : _prev;
         long latency = ms - _prevMs;
-        short lat = prev != '\0' && latency >= 0 && latency <= Math.Min(_s.BigramMaxLatencyMs, short.MaxValue) ? (short)latency : (short)-1;
-        short gap = prev != '\0' && latency >= 0 && latency <= Math.Min(_s.ActiveGapMs, short.MaxValue) ? (short)latency : (short)-1;
+        short lat = prev != '\0' ? Bounded(latency, _s.BigramMaxLatencyMs) : (short)-1;
+        short gap = prev != '\0' ? Bounded(latency, _s.ActiveGapMs) : (short)-1;
         _chars.Add(new CharObservation(c, prev, lat, gap));
         _prev = isolated ? '\0' : c;
         _prevMs = ms;
@@ -168,6 +168,10 @@ public sealed class SessionBuilder : ICorrectionSink
         if (CharClass.IsWordLetter(c)) _wordLen++;
         else FinishWord();
     }
+
+    /// <summary>La latence si elle tient dans [0, <paramref name="max"/>] et dans un short, -1 sinon.</summary>
+    private static short Bounded(long latency, int max) =>
+        latency >= 0 && latency <= Math.Min(max, short.MaxValue) ? (short)latency : (short)-1;
 
     /// <summary><paramref name="deleted"/> caractères effacés (1 pour un retour arrière).</summary>
     public void Backspace(long ms, int deleted)
