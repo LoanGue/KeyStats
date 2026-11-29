@@ -25,6 +25,7 @@ internal static class Program
         var router = new WebRouter(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
         var agent = new AgentControl(dbPath);
         router.Get(StatusApi.Path, () => StatusApi.Respond(db, agent.IsRunning));
+        AgentApi.Register(router, () => agent.IsRunning, agent.StartAsync);
         SettingsApi.Register(router, SettingsStore.PathFor(dbPath), agent);
         var folderPicker = new FolderPicker();
         using var session = new KeySession();

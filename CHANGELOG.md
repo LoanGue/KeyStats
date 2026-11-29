@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Dashboard: a Relancer button next to the « Agent arrêté » header pill starts
+  the agent through the new internal route `POST /api/agent/start` (served by
+  `WebResourceRequested`, no port); an agent already running is not started
+  a second time, and a failed start offers to try again (#152).
 - `KeyStats.Agent`: the tray menu gains « Ouvrir les statistiques », which
   brings the open dashboard forward or starts it from the agent's folder on
   the same database, and « Compteur en direct », a check mark that shows or

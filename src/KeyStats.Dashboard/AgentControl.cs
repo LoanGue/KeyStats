@@ -57,6 +57,24 @@ internal sealed class AgentControl(string dbPath) : IAgentControl
     }
 
     /// <summary>
+    /// Bouton Relancer : lance l'agent de cette base s'il ne tourne pas, avec l'exécutable installé à côté du
+    /// tableau de bord ; vrai si un agent tourne ensuite.
+    /// </summary>
+    public async Task<bool> StartAsync()
+    {
+        await Restart.WaitAsync().ConfigureAwait(true);
+        try
+        {
+            if (IsRunning) return true;
+            return AgentPath() is { } exe && Start(exe) && await WaitAsync(running: true, StartTimeout).ConfigureAwait(true);
+        }
+        finally
+        {
+            Restart.Release();
+        }
+    }
+
+    /// <summary>
     /// Exécutable d'un agent qui tourne dans cette session, sinon celui posé à côté du tableau de bord une
     /// fois installé ; null si aucun n'existe. Le processus n'est pas rapporté à sa base : avec un agent de
     /// développement (<c>--db</c>) à côté de l'agent installé, le premier trouvé fournit l'exécutable.

@@ -57,7 +57,7 @@ Windows 11 range les nouvelles icônes dans le menu déroulant de la zone de not
 
 ### Tableau de bord
 
-Le raccourci « KeyStats » du menu Démarrer ouvre le tableau de bord : vue d'ensemble, vitesse, fautes, clavier, rythme, lettres et mots, raccourcis, activité et origine, réglages. Les statistiques s'affichent sans déverrouillage.
+Le raccourci « KeyStats » du menu Démarrer ouvre le tableau de bord : vue d'ensemble, vitesse, fautes, clavier, rythme, lettres et mots, raccourcis, activité et origine, réglages. Les statistiques s'affichent sans déverrouillage. Quand l'agent est arrêté, l'en-tête l'indique et le bouton « Relancer » démarre l'agent installé sur la même base, sans en lancer un second s'il tourne déjà.
 
 La page Rythme mesure aussi la régularité de la frappe : un accroc est un arrêt au milieu d'un mot au moins trois fois plus long que l'intervalle médian de la session (400 ms au minimum), une hésitation le même arrêt avant un mot ; les arrêts plus longs que le seuil de pause des réglages (`thresholds.activeGapMs`, 2 secondes par défaut) ne comptent pas. Seules les sessions de prose sont mesurées : le code et les sessions mixtes, où symboles et auto-complétion coupent les mots, n'entrent pas dans la mesure, pas plus que l'écart qui mène à une lettre composée avec une touche morte (ê = ^ puis e), qui couvre deux appuis. L'écart habituel indique de combien les intervalles s'éloignent d'ordinaire de la médiane. Les jours enregistrés avant cette mesure se remplissent par un recalcul de l'historique, qui aligne aussi sur cette règle les jours mesurés avant elle.
 
