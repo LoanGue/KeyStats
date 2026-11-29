@@ -17,12 +17,14 @@ public sealed class ExportApiTests : IDisposable
     private readonly FakePicker _picker = new();
     private readonly KeySession _session = new();
     private readonly WebRouter _router = new(Path.GetTempPath());
+    private readonly StatsContext _stats;
 
     public ExportApiTests()
     {
         _tmp.Db.Exec("INSERT INTO day_metric VALUES (20261101, 0, 1)");
         _picker.Answer = _folder;
-        ExportApi.Register(_router, new StatsContext(_tmp.Db, () => Now, TimeZoneInfo.Utc), _tmp.DbPath, _session, _picker, @"C:\Documents");
+        _stats = new StatsContext(_tmp.Db, () => Now, TimeZoneInfo.Utc);
+        ExportApi.Register(_router, _stats, _tmp.DbPath, _session, _picker, @"C:\Documents");
     }
 
     public void Dispose()
@@ -175,5 +177,21 @@ public sealed class ExportApiTests : IDisposable
         var outcome = await Export("""{"filters":"period=all","days":true,"detail":true}""");
         Assert.Equal("failed", outcome.GetProperty("outcome").GetString());
         Assert.Equal([blocker], Directory.GetFileSystemEntries(_folder));
+    }
+
+    [Fact]
+    public async Task Echec_des_statistiques_detail_non_efface_nomme_avec_son_dossier()
+    {
+        Record();
+        Assert.True(_session.TryUnlockWithPassphrase(_tmp.Db, Phrase));
+        Directory.CreateDirectory(Path.Combine(_folder, "keystats-jours-2026-11-01_2026-11-27.csv.tmp"));
+        var plan = ExportApi.Plan(_stats, new ExportRequest("period=all", null, null, Days: true, Sessions: false, Keys: false, Detail: true))!;
+
+        var outcome = await ExportApi.WriteAsync(_tmp.DbPath, _stats.Clock, plan.Value, _session, _folder, erase: _ => false);
+
+        const string Detail = "keystats-frappes-2026-11-01_2026-11-27.csv";
+        Assert.Equal(("failed", Path.GetFullPath(_folder)), (outcome.Outcome, outcome.Folder));
+        Assert.Equal([Detail], outcome.Files);
+        Assert.True(File.Exists(Path.Combine(_folder, Detail)));
     }
 }

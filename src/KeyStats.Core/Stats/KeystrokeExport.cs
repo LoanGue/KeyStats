@@ -9,11 +9,16 @@ using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Stats;
 
-/// <param name="Name">Nom du fichier écrit dans le dossier choisi.</param>
+/// <summary>Issue d'un export touche par touche : fichier écrit, ou fichier partiel laissé.</summary>
+/// <param name="Name">Nom du fichier dans le dossier choisi.</param>
+public abstract record KeystrokeResult(string Name);
+
 /// <param name="Rows">Événements clavier écrits.</param>
 /// <param name="Unreadable">Blocs du brut qui n'ont pas pu être déchiffrés (époque perdue, bloc altéré), laissés de côté.</param>
-/// <param name="Left">Export interrompu (échec, verrouillage) dont le fichier partiel n'a pas pu être effacé : il reste à nommer.</param>
-public sealed record KeystrokeFile(string Name, long Rows, int Unreadable, bool Left = false);
+public sealed record KeystrokeFile(string Name, long Rows, int Unreadable) : KeystrokeResult(Name);
+
+/// <summary>Export interrompu (échec, verrouillage) dont le fichier partiel n'a pas pu être effacé : il reste à nommer.</summary>
+public sealed record KeystrokeLeft(string Name) : KeystrokeResult(Name);
 
 /// <summary>
 /// Export CSV touche par touche, déchiffré depuis le brut : la seule écriture en clair de ce qui a été tapé, sur
@@ -30,9 +35,9 @@ public static class KeystrokeExport
 
     /// <summary>
     /// Écrit le fichier de la période dans <paramref name="folder"/> ; un export de la même période remplace le précédent.
-    /// Un échec efface le fichier et remonte, ou rend <see cref="KeystrokeFile.Left"/> si le système refuse l'effacement.
+    /// Un échec efface le fichier et remonte, ou rend <see cref="KeystrokeLeft"/> si le système refuse l'effacement.
     /// </summary>
-    public static KeystrokeFile Write(KeyStatsDb db, MasterKey key, LocalDayClock clock, DayRange range, string folder)
+    public static KeystrokeResult Write(KeyStatsDb db, MasterKey key, LocalDayClock clock, DayRange range, string folder)
     {
         ArgumentNullException.ThrowIfNull(key);
         return Write(db, use => use(key), clock, range, folder)!;
@@ -41,9 +46,9 @@ public static class KeystrokeExport
     /// <summary>
     /// Comme l'autre surcharge, la clé prise sous le verrou de <paramref name="session"/> un jour à la fois ;
     /// <c>null</c> si la session se verrouille en cours de route : le fichier commencé est alors effacé, ou rendu
-    /// avec <see cref="KeystrokeFile.Left"/> si l'effacement est refusé.
+    /// avec <see cref="KeystrokeLeft"/> si l'effacement est refusé.
     /// </summary>
-    public static KeystrokeFile? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder)
+    public static KeystrokeResult? Write(KeyStatsDb db, KeySession session, LocalDayClock clock, DayRange range, string folder)
     {
         ArgumentNullException.ThrowIfNull(session);
         return Write(db, session.TryUse<Totals>, clock, range, folder);
@@ -51,7 +56,7 @@ public static class KeystrokeExport
 
     /// <param name="withKey">Appelle la fonction reçue avec la clé, ou rend <c>null</c> si la clé n'est plus disponible.</param>
     /// <param name="erase">Effacement d'un fichier interrompu, faux s'il est refusé ; <see cref="TryErase"/> par défaut.</param>
-    internal static KeystrokeFile? Write(KeyStatsDb db, Func<Func<MasterKey, Totals>, Totals?> withKey, LocalDayClock clock,
+    internal static KeystrokeResult? Write(KeyStatsDb db, Func<Func<MasterKey, Totals>, Totals?> withKey, LocalDayClock clock,
         DayRange range, string folder, Func<string, bool>? erase = null)
     {
         erase ??= TryErase;
@@ -62,20 +67,23 @@ public static class KeystrokeExport
         long fromMs = clock.MidnightUtcMs(LocalDayClock.DateOf(range.FromDay));
         long toMs = clock.MidnightUtcMs(LocalDayClock.DateOf(range.ToDay).AddDays(1));
         Totals? totals;
+        // Ouvert hors du bloc gardé : un fichier du même nom ouvert ailleurs fait échouer l'export sans que ce fichier,
+        // qui n'est pas le sien, soit effacé ni nommé comme laissé par lui.
+        var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
         try
         {
-            using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-            using var writer = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            totals = Rows(db, withKey, clock, fromMs, toMs, writer);
+            using (file)
+            using (var writer = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)))
+                totals = Rows(db, withKey, clock, fromMs, toMs, writer);
         }
         catch
         {
             // Un fichier à moitié écrit ne reste pas sur le disque, ou pas à l'insu de l'utilisateur.
-            if (!erase(path)) return new KeystrokeFile(name, 0, 0, Left: true);
+            if (!erase(path)) return new KeystrokeLeft(name);
             throw;
         }
         // Verrouillé en cours de route : rien de la période ne reste en clair, ou le fichier est nommé.
-        if (totals is null) return erase(path) ? null : new KeystrokeFile(name, 0, 0, Left: true);
+        if (totals is null) return erase(path) ? null : new KeystrokeLeft(name);
         return new KeystrokeFile(name, totals.Rows, totals.Unreadable);
     }
 
