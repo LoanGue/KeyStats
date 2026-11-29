@@ -509,7 +509,7 @@ All notable changes to this project are documented here. The format follows
   starting it again, the Relancer button starts the executable of the agent
   that was stopped (a development `--db` agent, or one without installation),
   and falls back to the agent installed next to the dashboard only if that
-  executable no longer starts (#523). `AgentControl` reaches the system through
+  executable no longer starts or does not take the database within 10 s (#523). `AgentControl` reaches the system through
   `IAgentProcess`, so its outcomes are covered by `tests/KeyStats.Dashboard.Tests`.
 - `KeyStats.Dashboard`: a threshold change restarts the agent of this database
   with the executable of the agent process whose command line names this
