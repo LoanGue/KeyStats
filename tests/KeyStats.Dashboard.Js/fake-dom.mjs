@@ -12,6 +12,7 @@ class FakeNode {
     this.hidden = false;
     this.classList = { toggle() {} };
     this.style = {};
+    this.dataset = {};
   }
 
   get isConnected() {
