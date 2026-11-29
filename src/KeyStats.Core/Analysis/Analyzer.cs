@@ -55,6 +55,9 @@ public sealed class Analyzer
 
     public LayoutTable Layout => _layout;
 
+    /// <summary>Verrous tels que l'analyse les suit, appuis des fenêtres exclues compris.</summary>
+    public LockKeys Locks => _keys.Locks;
+
     /// <summary>Changement de fenêtre active, de titre ou de disposition, dans l'ordre des événements.</summary>
     public void SetFocus(in FocusInfo f)
     {
@@ -148,6 +151,7 @@ public sealed class Analyzer
                 ClearKeyState((LockKeys)e.Flags);
                 _live?.Reset();
                 break;
+            case EventKind.Locks: _keys.SetLocks((LockKeys)e.Flags); break;
         }
     }
 

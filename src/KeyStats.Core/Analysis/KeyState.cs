@@ -99,6 +99,15 @@ internal sealed class KeyState
         LastTextUpMs = long.MinValue;
     }
 
+    public LockKeys Locks => (CapsLock ? LockKeys.CapsLock : LockKeys.None) | (NumLock ? LockKeys.NumLock : LockKeys.None);
+
+    /// <summary>Verrous relus, sans toucher aux touches tenues.</summary>
+    public void SetLocks(LockKeys locks)
+    {
+        CapsLock = (locks & LockKeys.CapsLock) != 0;
+        NumLock = (locks & LockKeys.NumLock) != 0;
+    }
+
     /// <summary>Réinitialisation (verrouillage, veille, débordement) : plus rien n'est tenu, verrous relus.</summary>
     public void Clear(LockKeys locks)
     {
@@ -107,7 +116,6 @@ internal sealed class KeyState
         Array.Clear(_textDown);
         DownCount = TextDownCount = 0;
         LastTextUpMs = long.MinValue;
-        CapsLock = (locks & LockKeys.CapsLock) != 0;
-        NumLock = (locks & LockKeys.NumLock) != 0;
+        SetLocks(locks);
     }
 }

@@ -23,9 +23,15 @@ public enum EventKind : byte
     /// <see cref="InputEvent.Key"/> porte les 16 bits bas de son numéro.
     /// </summary>
     Focus = 7,
+    /// <summary>
+    /// État des verrous au retour d'une fenêtre exclue ou d'un champ de mot de passe, où Verr. Maj et
+    /// Verr. Num ont pu changer sans laisser de frappe dans le brut. <see cref="InputEvent.Flags"/> porte
+    /// les verrous (<see cref="LockKeys"/>) ; rien d'autre de l'état des touches ne change.
+    /// </summary>
+    Locks = 8,
 }
 
-/// <summary>État des verrous clavier, porté par les événements <see cref="EventKind.Reset"/>.</summary>
+/// <summary>État des verrous clavier, porté par les événements <see cref="EventKind.Reset"/> et <see cref="EventKind.Locks"/>.</summary>
 [Flags]
 public enum LockKeys : byte
 {

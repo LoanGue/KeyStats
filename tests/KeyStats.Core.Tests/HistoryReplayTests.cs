@@ -71,6 +71,27 @@ public sealed class HistoryReplayTests
         Assert.Equal(excluded, tmp.Count("SELECT SUM(excluded_keys) FROM minute_total"));
     }
 
+    [Fact]
+    public void Verr_Maj_appuye_dans_une_appli_exclue_rejoue_comme_en_direct()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var rec = Recorder(tmp, master);
+        long end = RecordTwoPhrases(rec, Typist.Start);
+        rec.OnFocus(Focus(end + 100, "keepass.exe", FocusState.NewWindow | FocusState.Excluded));
+        var caps = new Typist(end + 200).Key(Input.KeyCode.CapsLock);
+        foreach (var e in caps.Events) rec.OnEvent(e);
+        rec.OnFocus(Focus(caps.Ms + 100, "winword.exe"));
+        Assert.True(rec.Close(Feed(rec, Text, caps.Ms + 200)));
+        string capitals = $"SELECT coalesce(SUM(value), 0) FROM day_metric WHERE metric = {(int)DayMetric.CapsLockCapitals}";
+        long live = tmp.Count(capitals);
+        Assert.True(live > 0);
+
+        Assert.Equal(DayReplay.Done, new HistoryReplay(tmp.Db, Clock, AnalysisSettings.Default).Replay(Day, master).Outcome);
+
+        Assert.Equal(live, tmp.Count(capitals));
+    }
+
     /// <summary>Par jour : sessions, caractères des sessions, caractères du jour et touches par minute.</summary>
     private static string Snapshot(TempDb tmp, long midnight) =>
         $"{tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261102")} {tmp.Count("SELECT COUNT(*) FROM session WHERE day = 20261103")}"
