@@ -55,9 +55,8 @@ internal static class KeyboardTables
         return LayoutTable.FrenchAzerty.HasSingleKey(c) && LayoutTable.FrenchAzerty.TryFindKey(c, out key, out _);
     }
 
-    /// <summary>Durée d'appui médiane par touche (<c>day_hist</c>, sous-clé = code de touche).</summary>
-    public static Dictionary<int, double> HoldMedians(KeyStatsDb db, DayScope scope) => Medians(db, scope, LogScale.Hold,
-        $"SELECT sub, data FROM day_hist WHERE {scope.Sql} AND hist = {(int)HistogramKind.HoldMs}", sub => sub);
+    /// <summary>Durée d'appui médiane par touche, sur les histogrammes de <see cref="DayHistograms.BySub"/> (sous-clé = code de touche).</summary>
+    public static Dictionary<int, double> HoldMedians(Dictionary<int, int[]> holds) => MediansOf(LogScale.Hold, holds);
 
     /// <summary>Délai médian avant la touche : latence des bigrammes (<c>day_bigram</c>) rangée par touche du second caractère.</summary>
     public static Dictionary<int, double> DelayMedians(KeyStatsDb db, DayScope scope) => Medians(db, scope, LogScale.BigramLatency,
@@ -78,9 +77,12 @@ internal static class KeyboardTables
                 HistogramCodec.AddTo(KeyStatsDb.Blob(r, 1), counts);
             }
         }
-        return sums.Select(kv => (kv.Key, Median: scale.Median(kv.Value))).Where(m => !double.IsNaN(m.Median))
-            .ToDictionary(m => m.Key, m => m.Median);
+        return MediansOf(scale, sums);
     }
+
+    private static Dictionary<int, double> MediansOf(LogScale scale, Dictionary<int, int[]> sums) =>
+        sums.Select(kv => (kv.Key, Median: scale.Median(kv.Value))).Where(m => !double.IsNaN(m.Median))
+            .ToDictionary(m => m.Key, m => m.Median);
 
     /// <summary>Chiffres de 0 à 9, selon la rangée du haut ou le pavé (compteurs journaliers).</summary>
     public static List<KeyboardDigit> Digits(KeyStatsDb db, DayScope scope)

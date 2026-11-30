@@ -69,7 +69,8 @@ public static class KeyboardApi
         var presses = KeyboardTables.Presses(db, filter.MinuteWhere(clock, range));
         var scope = filter.Where(range);
         var errors = KeyboardTables.ErrorRates(db, scope);
-        var holds = KeyboardTables.HoldMedians(db, scope);
+        var byKey = DayHistograms.BySub(db, scope, HistogramKind.HoldMs);
+        var holds = KeyboardTables.HoldMedians(byKey);
         var delays = KeyboardTables.DelayMedians(db, scope);
         var codes = new SortedSet<int>(presses.Keys);
         codes.UnionWith(errors.Keys);
@@ -78,7 +79,7 @@ public static class KeyboardApi
         var keys = codes.Select(c => new KeyboardKey(c, presses.GetValueOrDefault(c),
             errors.TryGetValue(c, out double e) ? e : null, holds.TryGetValue(c, out double h) ? h : null,
             delays.TryGetValue(c, out double d) ? d : null)).ToList();
-        var hold = KeyLoad.Hold(DayHistograms.BySub(db, scope, HistogramKind.HoldMs));
+        var hold = KeyLoad.Hold(byKey);
         return new Keyboard(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), presses.Values.Sum(), keys,
             KeyboardTables.Digits(db, scope), hold.Q1Ms, hold.Q3Ms);
     }
