@@ -1,7 +1,6 @@
 {
   "from": "2026-11-21",
   "to": "2026-11-27",
-  "dayTablesUnfiltered": false,
   "medianDelayMs": 142.0,
   "bigrams": [
     {"a": "c", "b": "e", "count": 1840, "medianMs": 203, "fastMs": 179, "gainMs": 44160, "slowness": 0.85, "errorRate": 0.041},

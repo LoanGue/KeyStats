@@ -13,7 +13,6 @@ public sealed record RhythmFinger(string Finger, long Presses);
 /// <param name="CapsLock">Majuscules faites sous Verr. Maj.</param>
 public sealed record RhythmCapitals(long Opposite, long SameSide, long CapsLock);
 
-/// <param name="DayTablesUnfiltered">Vrai avec un filtre d'appli, de nature ou de clavier : toute la page vient des tables par jour, qui l'ignorent.</param>
 /// <param name="MedianDelayMs">Délai médian entre deux caractères d'une session ; null sans enchaînement mesuré.</param>
 /// <param name="Bigrams">
 /// Enchaînements mesurés au moins <see cref="RhythmApi.MinCount"/> fois : les <see cref="RhythmApi.MaxBigrams"/> au plus fort gain
@@ -24,7 +23,7 @@ public sealed record RhythmCapitals(long Opposite, long SameSide, long CapsLock)
 /// <param name="Overlaps">Parmi eux, appuis faits avant le relâchement de la touche de caractère précédente.</param>
 /// <param name="Fingers">Les dix doigts, de l'auriculaire gauche à l'auriculaire droit.</param>
 public sealed record Rhythm(
-    string From, string To, bool DayTablesUnfiltered, double? MedianDelayMs, IReadOnlyList<RhythmBigram> Bigrams,
+    string From, string To, double? MedianDelayMs, IReadOnlyList<RhythmBigram> Bigrams,
     TimeDistribution Hold, long CharPresses, long Overlaps, IReadOnlyList<RhythmFinger> Fingers, RhythmFlow Flow, RhythmCapitals Capitals,
     RhythmRegularity Regularity);
 
@@ -50,14 +49,15 @@ public static class RhythmApi
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
-        var bigrams = BigramTable.Read(db, range);
-        var holds = DayHistograms.BySub(db, DayScope.Of(range), HistogramKind.HoldMs);
-        var m = TypoDayTables.Metrics(db, DayScope.Of(range));
-        return new Rhythm(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), filter.HasSessionFilter, bigrams.MedianMs,
+        var scope = filter.Where(range);
+        var bigrams = BigramTable.Read(db, scope);
+        var holds = DayHistograms.BySub(db, scope, HistogramKind.HoldMs);
+        var m = TypoDayTables.Metrics(db, scope);
+        return new Rhythm(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), bigrams.MedianMs,
             bigrams.Ranked(MinCount, MaxBigrams), KeyLoad.Hold(holds), m.GetValueOrDefault(DayMetric.CharPresses),
             m.GetValueOrDefault(DayMetric.Overlaps), KeyLoad.Fingers(holds), bigrams.Flow(),
             new RhythmCapitals(m.GetValueOrDefault(DayMetric.ShiftOppositeCapitals), m.GetValueOrDefault(DayMetric.ShiftSameSideCapitals),
                 m.GetValueOrDefault(DayMetric.CapsLockCapitals)),
-            RhythmRegularityTable.Read(db, range));
+            RhythmRegularityTable.Read(db, scope, range));
     }
 }

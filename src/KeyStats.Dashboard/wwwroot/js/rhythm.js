@@ -1,7 +1,7 @@
 // Page Rythme : enchaînements qui ralentissent, durées d'appui, doigté AZERTY indicatif (/api/rhythm).
 
 import { getJson } from "./api.js";
-import { chartCard, drawCharts, unfilteredKeys } from "./chart-card.js";
+import { chartCard, drawCharts } from "./chart-card.js";
 import { bigramsCard } from "./rhythm-bigrams.js";
 import { fingersCard, flowSection } from "./rhythm-hands.js";
 import { holdCard } from "./rhythm-hold.js";
@@ -26,25 +26,19 @@ export async function renderRhythm(view, ctx) {
     showEmptyPeriod(view, ctx);
     return;
   }
-  // Toute la page vient des tables par jour, qui ignorent l'application, la nature et le clavier.
-  const footnote = data.dayTablesUnfiltered ? unfilteredKeys : undefined;
   const cards = [
     bigramsCard(data.bigrams),
     holdCard(data.hold, data.charPresses, data.overlaps),
     fingersCard(data.fingers),
-  ].map((c) => chartCard({ ...c, footnote }));
+  ].map((c) => chartCard(c));
   // La régularité, pleine largeur, vient après la paire doigts / enchaînements pour ne pas la séparer.
-  const regularity = chartCard({
-    ...regularityCard(
-      data.regularity,
-      settings?.thresholds?.activeGapMs ?? null,
-    ),
-    footnote,
-  });
+  const regularity = chartCard(
+    regularityCard(data.regularity, settings?.thresholds?.activeGapMs ?? null),
+  );
   const grid = el("div", "chart-grid");
   grid.append(
     ...cards.map((c) => c.section),
-    flowSection(data.flow, data.capitals, footnote),
+    flowSection(data.flow, data.capitals),
     regularity.section,
   );
   cards.push(regularity);

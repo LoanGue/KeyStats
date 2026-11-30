@@ -98,7 +98,7 @@ function stat(title, value, text) {
 }
 
 /** Trois chiffres côte à côte, sans titre de carte : la maquette n'en a pas. */
-export function flowSection(flow, capitals, footnote) {
+export function flowSection(flow, capitals) {
   const capitalTotal =
     capitals.opposite + capitals.sameSide + capitals.capsLock;
   const section = el("section", "card wide rhythm-flow");
@@ -119,6 +119,5 @@ export function flowSection(flow, capitals, footnote) {
       "Majuscules faites avec la touche Maj de l'autre main que la lettre. Le reste : Maj du même côté, ou Verr. Maj.",
     ),
   );
-  if (footnote) section.append(el("p", "chart-footnote", footnote));
   return section;
 }

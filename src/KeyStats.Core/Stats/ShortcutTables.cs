@@ -11,11 +11,9 @@ internal readonly record struct ShortcutRow(ShortcutModifiers Mods, ushort Key, 
     public bool WinAlone => Key is KeyCode.LeftWin or KeyCode.RightWin;
 }
 
-/// <summary>Parties de <c>/api/shortcuts</c> lues dans les tables par jour, sans filtre de session.</summary>
+/// <summary>Parties de <c>/api/shortcuts</c> lues dans les tables par jour, sous la condition des filtres de l'en-tête.</summary>
 internal static class ShortcutTables
 {
-    private const string InRange = "day >= $from AND day <= $to";
-
     public static readonly string[] GroupNames =
         ["Lettres", "Chiffres", "Flèches", "F1 – F12", "Retour arr.", "Suppr", "Entrée", "Tab", "Espace"];
 
@@ -29,11 +27,10 @@ internal static class ShortcutTables
         ("Win", m => m.HasFlag(ShortcutModifiers.Win)),
     ];
 
-    public static List<ShortcutRow> Rows(KeyStatsDb db, DayRange range)
+    public static List<ShortcutRow> Rows(KeyStatsDb db, DayScope scope)
     {
         using var cmd = db.Command(
-            $"SELECT mods, key, TOTAL(n), MAX(day) FROM day_shortcut WHERE {InRange} AND n > 0 GROUP BY mods, key",
-            range.FromDay, range.ToDay);
+            $"SELECT mods, key, TOTAL(n), MAX(day) FROM day_shortcut WHERE {scope.Sql} AND n > 0 GROUP BY mods, key", scope.Values);
         using var r = cmd.ExecuteReader();
         var list = new List<ShortcutRow>();
         while (r.Read()) list.Add(new ShortcutRow((ShortcutModifiers)r.GetInt32(0), (ushort)r.GetInt32(1), (long)r.GetDouble(2), r.GetInt32(3)));
@@ -63,9 +60,9 @@ internal static class ShortcutTables
             .OrderByDescending(s => s.Count).ThenBy(s => string.Join('+', s.Keys), StringComparer.Ordinal)
             .Take(max)];
 
-    public static List<ChordCount> Chords(KeyStatsDb db, DayRange range)
+    public static List<ChordCount> Chords(KeyStatsDb db, DayScope scope)
     {
-        var counts = DayHistograms.Sum(db, DayScope.Of(range), HistogramKind.Chord);
+        var counts = DayHistograms.Sum(db, scope, HistogramKind.Chord);
         int last = counts.AsSpan().LastIndexOfAnyExcept(0);
         var list = new List<ChordCount>();
         for (int keys = 1; keys <= last; keys++) list.Add(new ChordCount(keys, counts[keys]));
@@ -134,10 +131,10 @@ internal static class ShortcutTables
     }
 
     /// <summary>Dernier jour de la période où <paramref name="metric"/> est non nul ; 0 si aucun.</summary>
-    public static int LastDay(KeyStatsDb db, DayRange range, DayMetric metric)
+    public static int LastDay(KeyStatsDb db, DayScope scope, DayMetric metric)
     {
-        using var cmd = db.Command($"SELECT MAX(day) FROM day_metric WHERE {InRange} AND metric = {(int)metric} AND value > 0",
-            range.FromDay, range.ToDay);
+        using var cmd = db.Command($"SELECT MAX(day) FROM day_metric WHERE {scope.Sql} AND metric = {(int)metric} AND value > 0",
+            scope.Values);
         return cmd.ExecuteScalar() is long day ? (int)day : 0;
     }
 }

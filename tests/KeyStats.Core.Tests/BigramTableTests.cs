@@ -30,7 +30,7 @@ public sealed class BigramTableTests : IDisposable
         _temp.Db.Exec($"INSERT INTO day_bigram(day, a, b, n, errors, lat) VALUES ({day}, {(int)a}, {(int)b}, {n}, {errors}, X'{blob}')");
     }
 
-    private BigramTable Read() => BigramTable.Read(_temp.Db, new DayRange(20261121, 20261127));
+    private BigramTable Read() => BigramTable.Read(_temp.Db, DayScope.Of(new DayRange(20261121, 20261127)));
 
     [Fact]
     public void Gain_lu_dans_les_seuls_delais_mesures()
@@ -61,7 +61,7 @@ public sealed class BigramTableTests : IDisposable
         AddOn(20261201, 'e', 's', 180, 0, (8, 20), (9, 20), (10, 20), (11, 20), (12, 20), (13, 20), (14, 20), (15, 20), (16, 20));
         // « le », rapide, fréquent et régulier, n'entre au tableau que par sa faute.
         AddOn(20261201, 'l', 'e', 500, 1, (0, 500)); // case ouverte, plus large que les autres
-        var ranked = BigramTable.Read(_temp.Db, new DayRange(20261201, 20261201)).Ranked(10, 20);
+        var ranked = BigramTable.Read(_temp.Db, DayScope.Of(new DayRange(20261201, 20261201))).Ranked(10, 20);
         Assert.Equal(["es", "le", "zy"], ranked.Select(b => b.A + b.B));
         // Réguliers, « le » et « zy » n'ont rien à gagner, malgré leur fréquence ou leur lenteur.
         Assert.True(ranked[0].GainMs > 0);
