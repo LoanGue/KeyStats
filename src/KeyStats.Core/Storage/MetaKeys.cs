@@ -14,4 +14,7 @@ public static class MetaKeys
 
     /// <summary>Pouls de l'agent (<see cref="Recording.AgentPulse"/>) : dernière heure où il tournait, pause en cours.</summary>
     public const string AgentPulse = "agent_pulse";
+
+    /// <summary>Dernier échec de la sauvegarde nocturne (<see cref="BackupFailure"/>) : heure et code, effacé par la réussite suivante.</summary>
+    public const string BackupFailure = "backup_failure";
 }

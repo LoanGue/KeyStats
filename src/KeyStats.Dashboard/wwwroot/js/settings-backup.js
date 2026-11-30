@@ -35,6 +35,21 @@ const texts = {
     "La sauvegarde a échoué. Vérifiez que le dossier est accessible, puis réessayez.",
 };
 
+// Cause du dernier échec de la sauvegarde nocturne, d'après le code noté par l'agent.
+const causes = {
+  access: "accès refusé au dossier",
+  missing: "dossier introuvable",
+  io: "fichier impossible à lire ou à écrire",
+  sqlite: "base ou copie refusée par SQLite",
+};
+
+/** Ligne « Dernier échec » de la carte, ou null s'il n'y en a pas eu depuis la dernière sauvegarde. */
+export function failureText(view) {
+  if (view.failedMs == null) return null;
+  const cause = causes[view.failureCode] ?? "erreur inattendue";
+  return `Dernier échec : ${when.format(new Date(view.failedMs))} (${cause})`;
+}
+
 const failure = (error) =>
   error.status
     ? `La demande a échoué (erreur ${error.status}). Réessayez.`
@@ -70,7 +85,8 @@ export function backupCard(backup, retry) {
   );
   const line = el("div", "settings-backup-line");
   line.append(last, now);
-  section.append(pick, line, status.node);
+  const failed = el("p", "settings-backup-failed");
+  section.append(pick, line, failed, status.node);
 
   function show(view) {
     path.textContent = path.title = view.folder;
@@ -82,6 +98,9 @@ export function backupCard(backup, retry) {
         view.lastMs == null ? "aucune" : when.format(new Date(view.lastMs)),
       ),
     );
+    const text = failureText(view);
+    failed.textContent = text ?? "";
+    failed.hidden = text == null;
   }
 
   // Une seule demande à la fois : la fenêtre de Windows et la copie se gênent l'une l'autre.

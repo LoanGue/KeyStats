@@ -1,4 +1,4 @@
-/* Carte Dossier de sauvegarde de la page Réglages : chemin du dossier, dernière sauvegarde. */
+/* Carte Dossier de sauvegarde de la page Réglages : chemin du dossier, dernière sauvegarde, dernier échec. */
 
 .settings-backup-pick,
 .settings-backup-line {
@@ -41,4 +41,9 @@
 }
 .settings-backup-last span {
   color: var(--muted-strong);
+}
+.settings-backup-failed {
+  margin: 0;
+  font-size: 13px;
+  color: var(--warn-text);
 }

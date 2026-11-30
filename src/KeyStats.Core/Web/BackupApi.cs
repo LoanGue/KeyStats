@@ -16,7 +16,9 @@ public interface IFolderPicker
 /// <param name="Folder">Dossier du miroir en vigueur, chemin complet.</param>
 /// <param name="Custom">Dossier choisi dans les réglages ; faux pour <c>backup\</c> à côté de la base.</param>
 /// <param name="LastMs">Dernière sauvegarde réussie dans ce dossier (ms UTC), nulle sans miroir lisible.</param>
-public sealed record BackupView(string Folder, bool Custom, long? LastMs);
+/// <param name="FailedMs">Dernier échec de la sauvegarde nocturne (ms UTC), nul s'il n'y en a pas eu depuis la dernière réussite.</param>
+/// <param name="FailureCode">Code de cet échec (<see cref="BackupFailure.Code"/>), jamais un message.</param>
+public sealed record BackupView(string Folder, bool Custom, long? LastMs, long? FailedMs = null, string? FailureCode = null);
 
 /// <param name="Outcome">
 /// Dossier : <c>saved</c>, <c>cancelled</c> (fenêtre fermée), <c>invalid</c> (dossier absent, ou celui de la base),
@@ -68,7 +70,10 @@ public static class BackupApi
     {
         string? folder = SettingsStore.Load(SettingsStore.PathFor(dbPath)).Settings.BackupFolder;
         string mirror = BackupMirror.PathFor(dbPath, folder);
-        return new BackupView(System.IO.Path.GetDirectoryName(mirror)!, folder is not null, LastRun(mirror));
+        long? last = LastRun(mirror);
+        // Une sauvegarde réussie depuis le tableau de bord, plus récente que l'échec, le rend caduc.
+        var failure = LastFailure(dbPath) is { } f && (last is null || f.FailedMs > last) ? f : (BackupFailure?)null;
+        return new BackupView(System.IO.Path.GetDirectoryName(mirror)!, folder is not null, last, failure?.FailedMs, failure?.Code);
     }
 
     /// <summary>
@@ -142,6 +147,20 @@ public static class BackupApi
         catch (Exception)
         {
             // Miroir illisible ou verrouillé : pas de date plutôt qu'une page en erreur.
+            return null;
+        }
+    }
+
+    private static BackupFailure? LastFailure(string dbPath)
+    {
+        try
+        {
+            using var db = KeyStatsDb.Open(dbPath, readOnly: true);
+            return BackupFailure.Read(db);
+        }
+        catch (Exception)
+        {
+            // Base verrouillée ou illisible : la carte montre la date de la dernière sauvegarde sans l'échec.
             return null;
         }
     }

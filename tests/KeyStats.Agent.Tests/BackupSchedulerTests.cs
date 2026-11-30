@@ -25,6 +25,26 @@ public sealed class BackupSchedulerTests : IDisposable
     }
 
     [Fact]
+    public void Echec_note_dans_la_base_sans_chemin_puis_efface_par_la_reussite()
+    {
+        string source = Source(null);
+        // Le « dossier » du miroir est un fichier : la copie ne peut pas s'y faire.
+        string notAFolder = Path.Combine(_folder, "occupé");
+        File.WriteAllText(notAFolder, "");
+        using var scheduler = new BackupScheduler(source, notAFolder, () => TimeZoneInfo.Utc, null);
+        scheduler.Check(Now, 0);
+        using (var db = KeyStatsDb.Open(source))
+        {
+            Assert.Equal(new BackupFailure(Now, "io"), BackupFailure.Read(db));
+        }
+
+        scheduler.SetFolder(Path.Combine(_folder, "backup"));
+        scheduler.Check(Now + 1, 1);
+        using (var db = KeyStatsDb.Open(source))
+            Assert.Null(BackupFailure.Read(db));
+    }
+
+    [Fact]
     public void Miroir_endommage_mis_de_cote_apres_trois_echecs_puis_refait()
     {
         string source = Path.Combine(_folder, "keystats.db"), backup = Path.Combine(_folder, "backup");

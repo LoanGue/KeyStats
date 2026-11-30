@@ -72,6 +72,36 @@ public sealed class BackupApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Echec_de_l_agent_montre_jusqu_a_une_sauvegarde_plus_recente()
+    {
+        BackupFailure.Write(_tmp.Db, new BackupFailure(41_000, "access"));
+        var view = await Get();
+        Assert.Equal(41_000, view.GetProperty("failedMs").GetInt64());
+        Assert.Equal("access", view.GetProperty("failureCode").GetString());
+
+        var after = (await Post(BackupApi.RunPath)).GetProperty("backup");
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("failedMs").ValueKind);
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("failureCode").ValueKind);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 1, 2, 3 })]
+    [InlineData(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 })]
+    [InlineData(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, (byte)'C', (byte)':' })]
+    public void Valeur_d_echec_hors_format_ignoree(byte[] value) => Assert.Null(BackupFailure.Decode(value));
+
+    [Fact]
+    public void Echec_relu_tel_qu_ecrit()
+    {
+        var failure = new BackupFailure(1_800_000_000_000, "missing");
+        Assert.Equal(failure, BackupFailure.Decode(failure.Encode()));
+        Assert.Equal("access", BackupFailure.CodeOf(new UnauthorizedAccessException()));
+        Assert.Equal("missing", BackupFailure.CodeOf(new DirectoryNotFoundException()));
+        Assert.Equal("io", BackupFailure.CodeOf(new IOException()));
+        Assert.Equal("other", BackupFailure.CodeOf(new InvalidOperationException()));
+    }
+
+    [Fact]
     public async Task Sauvegarder_maintenant_cree_le_miroir_et_donne_sa_date()
     {
         var result = await Post(BackupApi.RunPath);
@@ -141,7 +171,7 @@ public sealed class BackupApiTests : IDisposable
         var result = await Post(BackupApi.RunPath);
         Assert.Equal("failed", result.GetProperty("outcome").GetString());
         Assert.Equal(["outcome", "agentApplied", "backup"], result.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(["folder", "custom", "lastMs"], result.GetProperty("backup").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["folder", "custom", "lastMs", "failedMs", "failureCode"], result.GetProperty("backup").EnumerateObject().Select(p => p.Name));
     }
 
     [Fact]
