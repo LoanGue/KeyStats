@@ -73,3 +73,21 @@ test("the press count legend keeps its former wording", () => {
   assert.ok(legend.find("Nombre d'appuis"));
   assert.ok(legend.find("aucun appui"));
 });
+
+test("only the hold measure has a reading key, with the middle half of the writing presses", () => {
+  const key = measures.duree.key({ holdQ1Ms: 67.1, holdQ3Ms: 130.2 });
+  assert.equal(
+    key.spread,
+    `la moitié des appuis des touches qui écrivent entre ${measures.duree.text(67.1)} et ${measures.duree.text(130.2)}`,
+  );
+  assert.equal(
+    key.reference,
+    "116\u00a0±\u00a024\u00a0ms en moyenne par personne",
+  );
+  assert.equal(
+    measures.duree.key({ holdQ1Ms: null, holdQ3Ms: null }).spread,
+    null,
+  );
+  const keyed = Object.keys(measures).filter((id) => measures[id].key);
+  assert.deepEqual(keyed, ["duree"]);
+});

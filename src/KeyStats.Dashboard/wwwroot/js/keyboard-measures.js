@@ -1,6 +1,9 @@
 // Mesures de la carte de chaleur du clavier, calculées sur les données de /api/keyboard.
 
 import { nf, pct, shortDelay } from "./format.js";
+import { DHAKAL_2018 } from "./reading-key.js";
+
+const { holdMs } = DHAKAL_2018;
 
 /**
  * Appuis en dessous desquels un taux de faute, une durée ou une lenteur ne colore pas la touche : sur
@@ -52,6 +55,16 @@ export const measures = {
     help: "Temps médian entre l'enfoncement et le relâchement de la touche.",
     value: (k) => k.holdMs ?? null,
     text: shortDelay,
+    // Clé de lecture, comme la carte du rythme : quartiles des touches qui écrivent, modificateurs exclus ; le
+    // repère publié est une durée d'appui moyenne par personne, du même ordre que la médiane de ces touches.
+    key: (data) => ({
+      sense: "↓ un peu plus court chez les plus rapides",
+      spread:
+        data.holdQ1Ms == null
+          ? null
+          : `la moitié des appuis des touches qui écrivent entre ${shortDelay(data.holdQ1Ms)} et ${shortDelay(data.holdQ3Ms)}`,
+      reference: `${nf.format(Math.round(holdMs.mean))}\u00a0±\u00a0${nf.format(Math.round(holdMs.sd))}\u00a0ms en moyenne par personne`,
+    }),
   },
   lenteur: {
     label: "Lenteur",

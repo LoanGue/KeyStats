@@ -8,6 +8,7 @@ import { digitsCard } from "./keyboard-digits.js";
 import { heatLegend, heatmap } from "./keyboard-heatmap.js";
 import { keyName, keyOfCode } from "./keyboard-layout.js";
 import { measures, prepare } from "./keyboard-measures.js";
+import { readingKey } from "./reading-key.js";
 import { el, showEmptyPeriod } from "./states.js";
 
 /** Boutons des mesures ; ils restent en place, le focus ne se perd pas au changement. */
@@ -56,8 +57,10 @@ function heatCard(data, state, onPick) {
   note.setAttribute("aria-live", "polite");
   const body = el("div", "keyboard-body");
   const draw = () => {
-    note.textContent = measures[measure].help;
+    const m = measures[measure];
+    note.textContent = m.help;
     body.replaceChildren(heatmap(data, measure, onPick), heatLegend(measure));
+    if (m.key) body.append(readingKey(m.key(data)));
     markSelected(body, state.selected);
     picker.press(measure);
   };

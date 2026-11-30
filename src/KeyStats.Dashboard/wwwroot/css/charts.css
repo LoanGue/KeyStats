@@ -149,7 +149,8 @@
 
 /* Sous un graphique, les lignes se suivent quand la place le permet. */
 .chart-card > .reading-key,
-.progress > .reading-key {
+.progress > .reading-key,
+.keyboard-body > .reading-key {
   flex-flow: row wrap;
   column-gap: 16px;
 }
