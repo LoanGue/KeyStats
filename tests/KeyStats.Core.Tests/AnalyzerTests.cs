@@ -62,7 +62,7 @@ public sealed class AnalyzerTests
 
         Assert.Empty(stats.PendingSessions);
         Assert.Equal(5, Metric(stats, DayMetric.CharsTyped));
-        Assert.Equal(1, stats.Chars[(Day(Typist.Start), SessionKind.None, 'a')]);
+        Assert.Equal(1, stats.Chars[(Day(Typist.Start), default(StatsDims), 'a')]);
     }
 
     [Fact]
@@ -87,8 +87,8 @@ public sealed class AnalyzerTests
         Assert.Equal(1, s.Collateral);
         Assert.Equal(1, s.Corrections);
         int day = Day(Typist.Start);
-        Assert.Equal(1, stats.ErrorPairs[(day, 'q', 'a', ErrorType.Substitution)]);
-        Assert.Equal(1, stats.Bigrams[(day, 'h', 'a')].Errors);
+        Assert.Equal(1, stats.ErrorPairs[(day, default(StatsDims), 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(day, default(StatsDims), 'h', 'a')].Errors);
         Assert.Equal(1, Metric(stats, DayMetric.Typos));
         Assert.Equal(1, Metric(stats, DayMetric.Substitutions));
         Assert.Equal(2, Metric(stats, DayMetric.Backspaces));
@@ -105,8 +105,8 @@ public sealed class AnalyzerTests
         var s = Assert.Single(stats.PendingSessions);
         Assert.Equal(Day(midnight - 1), s.Day);
         int after = Day(midnight);
-        Assert.Equal(1, stats.ErrorPairs[(after, 'q', 'a', ErrorType.Substitution)]);
-        Assert.Equal(1, stats.Bigrams[(after, 'h', 'a')].Errors);
+        Assert.Equal(1, stats.ErrorPairs[(after, default(StatsDims), 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(after, default(StatsDims), 'h', 'a')].Errors);
         Assert.DoesNotContain(stats.ErrorPairs.Keys, k => k.Day != after);
     }
 
@@ -120,8 +120,8 @@ public sealed class AnalyzerTests
         var stats = typist.Type("at du salon depuis ce matin").Analyze();
 
         int before = Day(midnight - 1);
-        Assert.Equal(1, stats.ErrorPairs[(before, 'q', 'a', ErrorType.Substitution)]);
-        Assert.Equal(1, stats.Bigrams[(before, 'h', 'a')].Errors);
+        Assert.Equal(1, stats.ErrorPairs[(before, default(StatsDims), 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(before, default(StatsDims), 'h', 'a')].Errors);
         Assert.DoesNotContain(stats.ErrorPairs.Keys, k => k.Day != before);
     }
 
@@ -132,7 +132,7 @@ public sealed class AnalyzerTests
         var settings = new AnalysisSettings { ActiveGapMs = 100_000, SessionGapMs = 120_000, BigramMaxLatencyMs = 100_000 };
         var stats = new Typist().Type("le chat dort sur le ca").Wait(70_000).Type("napé du salon depuis ce matin").Analyze(settings);
 
-        var an = stats.Bigrams[(Day(Typist.Start), 'a', 'n')];
+        var an = stats.Bigrams[(Day(Typist.Start), default(StatsDims), 'a', 'n')];
         Assert.Equal(1, an.N);
         Assert.Null(an.Latency);
     }
@@ -202,7 +202,7 @@ public sealed class AnalyzerTests
     {
         var stats = new Typist().Combo(KeyCode.LeftCtrl, 0x2E).Analyze();
 
-        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), ShortcutModifiers.Ctrl, 0x2E)]);
+        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), default(StatsDims), ShortcutModifiers.Ctrl, 0x2E)]);
         Assert.Equal(0, CharCount(stats, 'c'));
         Assert.Contains(stats.KeyMinutes.Keys, k => k.Key == KeyCode.LeftCtrl);
     }
@@ -340,7 +340,7 @@ public sealed class AnalyzerTests
     public void Win_seul_ouvre_le_menu_demarrer()
     {
         var stats = new Typist().Key(KeyCode.LeftWin).Analyze();
-        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), ShortcutModifiers.Win, KeyCode.LeftWin)]);
+        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), default(StatsDims), ShortcutModifiers.Win, KeyCode.LeftWin)]);
     }
 
     [Fact]

@@ -480,6 +480,12 @@ All notable changes to this project are documented here. The format follows
   page and its title; charts that no render takes back are released once the
   new content is in place.
 
+- `KeyStats.Core`: `StatsAccumulator` keys every per-day row and `key_minute`
+  by app, session kind and keyboard, and `StatsWriter` writes and merges on
+  that full key, histogram re-reads included (#569, step 2 of #550). The
+  caller sets the current app and keyboard. Callers do not set dimensions
+  yet, so rows still land in the unknown bucket as before.
+
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
   and `key_minute` gain `app_id`, `kind` and `device_id` in their primary
