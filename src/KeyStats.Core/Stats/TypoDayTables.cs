@@ -38,10 +38,16 @@ internal static class TypoDayTables
         LayoutTable.FrenchAzerty.TryFindKey(a, out ushort ka, out _) && LayoutTable.FrenchAzerty.TryFindKey(b, out ushort kb, out _)
         && KeyboardGeometry.AreNeighbors(ka, kb);
 
+    /// <summary>
+    /// Caractères accentués tapés en prose et leurs fautes. Une ligne <c>day_char</c> d'avant le schéma v4 garde sa
+    /// nature mais pas l'appli ni le clavier, alors que les fautes du même jour sont passées sous la nature 0 : sous un
+    /// filtre, elle est écartée, sinon un filtre de nature compterait ses frappes sans leurs fautes.
+    /// </summary>
     public static List<TyposChar> Accents(KeyStatsDb db, DayScope scope)
     {
+        string dated = scope.Filtered ? " AND (app_id <> 0 OR device_id <> 0)" : "";
         var typed = CountByChar(db,
-            $"SELECT ch, TOTAL(n) FROM day_char WHERE {scope.Sql} AND kind = {(int)SessionKind.Prose} GROUP BY ch", scope);
+            $"SELECT ch, TOTAL(n) FROM day_char WHERE {scope.Sql} AND kind = {(int)SessionKind.Prose}{dated} GROUP BY ch", scope);
         var errors = CountByChar(db, $"SELECT wanted, TOTAL(n) FROM day_error_pair WHERE {scope.Sql} GROUP BY wanted", scope);
         return [.. TyposApi.AccentedChars.Select(c =>
             new TyposChar(c.ToString(), typed.GetValueOrDefault(c), errors.GetValueOrDefault(c)))];

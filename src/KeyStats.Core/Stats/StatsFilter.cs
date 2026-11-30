@@ -29,8 +29,9 @@ public readonly record struct DayRange(int FromDay, int ToDay)
 
 /// <summary>
 /// Filtres globaux de l'en-tête : période (et la précédente, pour les écarts), appli, nature du texte,
-/// clavier. Ils valent pour les sessions comme pour les tables par jour et <c>key_minute</c> ; une ligne d'avant
-/// le schéma v4, rangée sous l'appli, la nature et le clavier inconnus, n'en suit aucun.
+/// clavier. Ils valent pour les sessions comme pour les tables par jour et <c>key_minute</c>. Une ligne d'avant le
+/// schéma v4 n'a que la dimension que sa table portait déjà : la nature pour <c>day_char</c> et <c>day_wordlen</c>,
+/// le clavier pour <c>key_minute</c> ; elle est sous l'inconnu (0) pour les autres et sort de tout filtre sur elles.
 /// </summary>
 public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? Previous, int? AppId, SessionKind? Kind, int? DeviceId)
 {
@@ -95,7 +96,7 @@ public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? P
             sql.Append(" AND device_id = $device");
             values.Add(device);
         }
-        return new DayScope(sql.ToString(), [.. values]);
+        return new DayScope(sql.ToString(), [.. values]) { Filtered = HasSessionFilter };
     }
 
     private static bool TryPeriod(string? text, out StatsPeriod period)

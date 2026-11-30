@@ -489,8 +489,12 @@ All notable changes to this project are documented here. The format follows
   `dayTablesUnfiltered`; the Touches figure of the overview counts keystrokes
   in and out of sessions under every filter, and `keysInSessions` is gone. The
   per-key CSV follows all filters, and the Clavier page's presses too. Rows
-  written before schema v4 carry no app, kind or keyboard: a filter leaves
-  them out until a recompute from the raw.
+  written before schema v4 keep only the dimension their table already had
+  (kind for `day_char` and `day_wordlen`, keyboard for `key_minute`) and sit
+  under the unknown app, kind or keyboard otherwise, so a filter on a missing
+  dimension leaves them out until a recompute from the raw. The accented
+  characters card drops pre-v4 `day_char` rows under a filter, since their
+  errors lost the kind.
 
 - `KeyStats.Core`: the analyzer files per-day rows and `key_minute` under the
   focused app, the keyboard of each keystroke and the kind of the session the

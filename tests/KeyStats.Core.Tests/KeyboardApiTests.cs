@@ -107,6 +107,19 @@ public sealed class KeyboardApiTests : IDisposable
     }
 
     [Fact]
+    public void Filtre_d_appli_sur_les_appuis_et_les_minutes()
+    {
+        int word = _temp.Db.GetOrAddApp("winword.exe");
+        _temp.Db.Exec($"""
+            INSERT INTO key_minute(ts_min, app_id, kind, key, device_id, presses, repeats)
+            VALUES ({MinuteOf(20261126, 610)}, {word}, {(int)SessionKind.Prose}, {KeyE}, {_laptop}, 7, 0)
+            """);
+        // Les appuis du constructeur, d'avant le schéma v4, n'ont pas d'appli.
+        Assert.Equal(7, Read($"period=week&app={word}").Presses);
+        Assert.Equal([new KeyMinute(610, 7)], KeyboardApi.Minutes(_temp.Db, Clock, Filter($"period=week&app={word}"), KeyE).Minutes);
+    }
+
+    [Fact]
     public void Taux_de_faute_sur_la_prose_tapee_par_la_touche()
     {
         var k = Read("period=week");

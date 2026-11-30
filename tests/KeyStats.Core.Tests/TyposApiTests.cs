@@ -145,7 +145,7 @@ public sealed class TyposApiTests : IDisposable
     [Fact]
     public void Filtres_sur_les_sessions_et_les_tables_par_jour()
     {
-        // Les lignes du constructeur, sans dimension, datent d'avant le schéma v4 : aucun filtre ne les retient.
+        // Les lignes du constructeur, sans appli ni clavier, datent d'avant le schéma v4 ; day_char y garde sa nature.
         int prose = (int)SessionKind.Prose, substitution = (int)ErrorType.Substitution;
         _temp.Db.Exec($"""
             INSERT INTO day_error_pair(day, app_id, kind, device_id, typed, wanted, type, n) VALUES
@@ -165,6 +165,11 @@ public sealed class TyposApiTests : IDisposable
 
         var code = Read("period=week&kind=code");
         Assert.Equal((0, 0L), (code.Pairs.Count, code.Deletion.Presses));
+
+        // Le « é » d'avant v4 (100 en prose) garde sa nature, pas ses fautes : il est écarté avec elles.
+        var inProse = Read("period=week&kind=prose");
+        Assert.Equal(new TyposChar("é", 40, 0), inProse.Accents[0]);
+        Assert.Equal(140, Read("period=week").Accents[0].Typed);
     }
 
     [Fact]
