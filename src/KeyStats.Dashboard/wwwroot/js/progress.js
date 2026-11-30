@@ -15,6 +15,7 @@ const measures = {
     unit: "mots/min",
     legend: "Vitesse réelle en mots par minute, corrections déduites",
     of: (w) => (w.realWpm == null ? null : Math.round(w.realWpm * 10) / 10),
+    raw: (w) => w.realWpm,
     format: (v) => `${nf1.format(v)}\u00a0mots/min`,
     spread: (s) => `±\u00a0${nf1.format(s)}\u00a0mots/min`,
     reference: `${nf1.format(wpm.mean)}\u00a0±\u00a0${nf1.format(wpm.sd)}\u00a0mots/min`,
@@ -24,6 +25,7 @@ const measures = {
     unit: "% de frappes justes",
     legend: "Part des frappes qui ne sont pas effacées ensuite",
     of: (w) => (w.accuracy == null ? null : Math.round(w.accuracy * 1000) / 10),
+    raw: (w) => (w.accuracy == null ? null : w.accuracy * 100),
     format: (v) => `${nf1.format(v)}\u202f%`,
     // Pas de repère publié : l'étude de référence ne compte que les fautes laissées, pas les frappes effacées.
     spread: (s) => `±\u00a0${nf1.format(s)}\u00a0pt`,
@@ -141,15 +143,16 @@ export function chartOption(points, id, g) {
 
 /**
  * Clé de lecture sous la courbe : sens, écart type des points tracés et repère publié s'il y en a un.
- * Le point en cours, partiel, est laissé de côté ; chaque point pèse son temps d'écriture, comme dans les moyennes.
+ * Le point en cours, partiel, est laissé de côté ; chaque point pèse son temps d'écriture, comme dans les moyennes,
+ * et compte avant l'arrondi de la courbe.
  * null pour le temps d'écriture, qui n'a pas de sens meilleur.
  */
 export function progressKey(points, id, g) {
   const m = measures[id];
   if (!m.spread) return null;
-  const kept = points.filter((p) => !p.partial && m.of(p) != null);
+  const kept = points.filter((p) => !p.partial && m.raw(p) != null);
   const spread = sd(
-    kept.map((p) => m.of(p)),
+    kept.map((p) => m.raw(p)),
     kept.map((p) => p.writingMs),
   );
   return {
