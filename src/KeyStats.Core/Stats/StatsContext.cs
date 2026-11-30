@@ -43,7 +43,10 @@ public sealed class StatsContext(KeyStatsDb db, Func<long> nowMs, TimeZoneInfo? 
 /// <summary>Identifiant et nom affichable (appli, clavier).</summary>
 public sealed record NamedId(int Id, string Name);
 
-/// <param name="Apps">Applis qui ont des frappes enregistrées, exclues comprises (leurs touches sont comptées).</param>
+/// <param name="Apps">
+/// Applis qui ont des statistiques dans la période et sur le clavier choisis, exclues comprises (leurs touches sont
+/// comptées), plus l'appli choisie ; nom du produit, sinon nom de l'exécutable sans <c>.exe</c>.
+/// </param>
 /// <param name="Devices">Claviers vus par l'agent.</param>
 /// <param name="FirstDay">Premier jour enregistré (aaaa-mm-jj), null pour une base vide.</param>
 /// <param name="Today">Aujourd'hui (aaaa-mm-jj) dans le fuseau local.</param>
@@ -61,24 +64,44 @@ public static class FiltersApi
     {
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(stats);
-        router.Get(Path, () => WebResponse.Json(Read(stats), StatsJson.Default.FilterOptions));
+        router.Get(Path, q => stats.Respond(q, f => Read(stats, f), StatsJson.Default.FilterOptions));
     }
 
-    public static FilterOptions Read(StatsContext stats)
+    /// <summary>
+    /// Choix pour <paramref name="filter"/> : la liste des applis suit la période et le clavier, pas le filtre
+    /// d'appli lui-même, sinon elle se réduirait à l'appli choisie ; celle-ci y reste même sans données.
+    /// </summary>
+    public static FilterOptions Read(StatsContext stats, StatsFilter filter)
     {
         ArgumentNullException.ThrowIfNull(stats);
-        var apps = List(stats.Db, "SELECT id, exe FROM app WHERE id IN (SELECT DISTINCT app_id FROM app_hour) ORDER BY exe");
-        var devices = List(stats.Db, $"SELECT id, label FROM device WHERE kind = {KeyboardKind} ORDER BY label, id");
+        ArgumentNullException.ThrowIfNull(filter);
+        var apps = Apps(stats.Db, filter);
+        var devices = new List<NamedId>();
+        using (var cmd = stats.Db.Command($"SELECT id, label FROM device WHERE kind = {KeyboardKind} ORDER BY label, id"))
+        using (var r = cmd.ExecuteReader())
+            while (r.Read()) devices.Add(new NamedId(r.GetInt32(0), r.GetString(1)));
         return new FilterOptions(apps, devices, stats.FirstDay is { } first ? StatsFilter.Iso(first) : null, StatsFilter.Iso(stats.Today));
     }
 
-    private static List<NamedId> List(KeyStatsDb db, string sql)
+    private static List<NamedId> Apps(KeyStatsDb db, StatsFilter filter)
     {
-        var list = new List<NamedId>();
-        using var cmd = db.Command(sql);
+        var scope = (filter with { AppId = null }).Where(filter.Range);
+        var apps = new List<NamedId>();
+        using var cmd = db.Command(
+            $"SELECT id, exe, name FROM app WHERE id IN (SELECT DISTINCT app_id FROM day_metric WHERE {scope.Sql}) OR id = $selected",
+            [.. scope.Values, filter.AppId]);
         using var r = cmd.ExecuteReader();
-        while (r.Read()) list.Add(new NamedId(r.GetInt32(0), r.GetString(1)));
-        return list;
+        while (r.Read()) apps.Add(new NamedId(r.GetInt32(0), DisplayName(r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2))));
+        apps.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name) is var c && c != 0 ? c : a.Id.CompareTo(b.Id));
+        return apps;
+    }
+
+    /// <summary>Nom du produit, sinon nom de l'exécutable sans <c>.exe</c>.</summary>
+    public static string DisplayName(string exe, string? product)
+    {
+        ArgumentNullException.ThrowIfNull(exe);
+        if (product is { Length: > 0 }) return product;
+        return exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exe.Length > 4 ? exe[..^4] : exe;
     }
 }
 
