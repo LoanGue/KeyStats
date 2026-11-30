@@ -117,9 +117,16 @@ public sealed class BackupFolderIdentityTests : IDisposable
     [Theory]
     [InlineData("data")]
     [InlineData("junction")]
+    [InlineData("extended")]
     public void Agent_refuse_des_reglages_dont_le_miroir_serait_la_base(string kind)
     {
-        string folder = kind == "data" ? DataDir : JunctionToData();
+        string folder = kind switch
+        {
+            "data" => DataDir,
+            // Chemin local étendu : le préfixe \\?\ n'en fait pas un dossier réseau.
+            "extended" => @"\\?\" + DataDir,
+            _ => JunctionToData(),
+        };
         SettingsStore.Save(SettingsPath, new KeyStatsSettings { ExcludedApps = ["Signal.exe"], BackupFolder = folder });
         Assert.Equal(SettingsStatus.Loaded, SettingsStore.Load(SettingsPath).Status);
         var load = SettingsStore.LoadFor(_tmp.DbPath);
@@ -127,11 +134,13 @@ public sealed class BackupFolderIdentityTests : IDisposable
         Assert.Null(load.Settings.BackupFolder);
     }
 
-    [Fact]
-    public void Agent_ne_sonde_pas_un_partage_reseau()
+    [Theory]
+    [InlineData(@"\\192.0.2.1\partage")]
+    [InlineData(@"\\?\UNC\192.0.2.1\partage")]
+    public void Agent_ne_sonde_pas_un_partage_reseau(string share)
     {
         // Adresse de documentation (RFC 5737), jamais joignable : un sondage attendrait le délai du réseau.
-        SettingsStore.Save(SettingsPath, new KeyStatsSettings { BackupFolder = @"\\192.0.2.1\partage" });
+        SettingsStore.Save(SettingsPath, new KeyStatsSettings { BackupFolder = share });
         var watch = Stopwatch.StartNew();
         var load = SettingsStore.LoadFor(_tmp.DbPath);
         watch.Stop();
