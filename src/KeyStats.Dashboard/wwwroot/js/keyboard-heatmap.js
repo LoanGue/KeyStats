@@ -91,7 +91,10 @@ export function heatmap(data, measure, onPick) {
   const m = measures[measure];
   const values = valuesOf(data, m);
   const scaled = [...values.values()].filter((v) => v.scaled);
-  const level = leveller(scaled.map((v) => v.value), m.root);
+  const level = leveller(
+    scaled.map((v) => v.value),
+    m.root,
+  );
   const keyOf = (k) => {
     const v = k.code == null ? null : values.get(k.code);
     return keyNode(k, v, v?.scaled ? level(v.value) : 0, m, onPick);
@@ -129,9 +132,7 @@ export function heatLegend(measure) {
   noneBox.setAttribute("aria-hidden", "true");
   none.append(
     noneBox,
-    m.root
-      ? "aucun appui"
-      : `aucune mesure ou moins de ${minPresses} appuis`,
+    m.root ? "aucun appui" : `aucune mesure ou moins de ${minPresses} appuis`,
   );
   const scale = el("div", "heat-scale");
   scale.append(

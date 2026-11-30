@@ -56,7 +56,7 @@ export const measures = {
   lenteur: {
     label: "Lenteur",
     legend: "Lenteur",
-    help: "Délai médian avant cette touche, comparé à la moyenne des touches.",
+    help: `Délai médian avant cette touche, comparé à la moyenne des touches d'au moins ${minPresses} appuis.`,
     value: (k, data) =>
       k.delayMs != null && data.meanDelay ? k.delayMs / data.meanDelay : null,
     text: (r) => `${gap(r)} par rapport à la moyenne`,

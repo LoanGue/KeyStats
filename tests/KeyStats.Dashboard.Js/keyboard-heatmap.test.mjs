@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { installDocument } from "./fake-dom.mjs";
 
 installDocument();
-const { leveller, valuesOf } =
+const { heatLegend, leveller, valuesOf } =
   await import("../../src/KeyStats.Dashboard/wwwroot/js/keyboard-heatmap.js");
 const { measures, minPresses, prepare } =
   await import("../../src/KeyStats.Dashboard/wwwroot/js/keyboard-measures.js");
@@ -60,4 +60,16 @@ test("a rare key does not move the mean delay behind the slowness", () => {
     { code: 16, presses: minPresses, delayMs: 200 },
   ]);
   assert.equal(prepared.meanDelay, 200);
+});
+
+test("the legend names the log scale and the press threshold", () => {
+  const legend = heatLegend("faute");
+  assert.ok(legend.find("Taux de faute, échelle logarithmique"));
+  assert.ok(legend.find(`aucune mesure ou moins de ${minPresses} appuis`));
+});
+
+test("the press count legend keeps its former wording", () => {
+  const legend = heatLegend("appuis");
+  assert.ok(legend.find("Nombre d'appuis"));
+  assert.ok(legend.find("aucun appui"));
 });
