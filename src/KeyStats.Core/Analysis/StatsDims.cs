@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
 namespace KeyStats.Core.Analysis;
 
 /// <summary>
@@ -28,10 +31,20 @@ internal sealed class HistogramPool
         Array.Clear(a);
         (a.Length == StatsAccumulator.ChordBuckets ? _chord : _log).Push(a);
     }
+
+    /// <summary>Ajoute <paramref name="from"/> à <paramref name="to"/> (ou le reprend tel quel) ; renvoie l'histogramme gardé.</summary>
+    public int[]? Merge(int[]? to, int[]? from)
+    {
+        if (to is null || from is null) return to ?? from;
+        for (int i = 0; i < to.Length; i++) to[i] += from[i];
+        Return(from);
+        return to;
+    }
 }
 
 /// <summary>
-/// Tables alimentées frappe par frappe, dont la nature n'est connue qu'à la fin de la session.
+/// Tables alimentées frappe par frappe, dont la nature n'est connue qu'à la fin de la session : une instance pour les
+/// lignes prêtes à écrire, une autre pour celles d'une session encore ouverte, renommées d'un bloc à sa fermeture.
 /// </summary>
 internal sealed class ScopedTables
 {
@@ -46,6 +59,29 @@ internal sealed class ScopedTables
         KeyMinutes.Count == 0 && Bigrams.Count == 0 && Shortcuts.Count == 0 && ErrorPairs.Count == 0
         && Metrics.Count == 0 && Histograms.Count == 0;
 
+    /// <summary>Verse tout dans <paramref name="to"/> sous la nature <paramref name="kind"/>, puis se vide.</summary>
+    public void MoveTo(ScopedTables to, SessionKind kind, HistogramPool pool)
+    {
+        Move(KeyMinutes, to.KeyMinutes, kind, static (k, kind) => (k.Minute, k.Dims with { Kind = kind }, k.Key));
+        Move(Shortcuts, to.Shortcuts, kind, static (k, kind) => (k.Day, k.Dims with { Kind = kind }, k.Mods, k.Key));
+        Move(ErrorPairs, to.ErrorPairs, kind, static (k, kind) => (k.Day, k.Dims with { Kind = kind }, k.Typed, k.Wanted, k.Type));
+        Move(Metrics, to.Metrics, kind, static (k, kind) => (k.Day, k.Dims with { Kind = kind }, k.Metric));
+        foreach (var (k, t) in Bigrams)
+        {
+            ref BigramTotal b = ref CollectionsMarshal.GetValueRefOrAddDefault(to.Bigrams, (k.Day, k.Dims with { Kind = kind }, k.A, k.B), out _);
+            b.N += t.N;
+            b.Errors += t.Errors;
+            b.Latency = pool.Merge(b.Latency, t.Latency);
+        }
+        foreach (var (k, h) in Histograms)
+        {
+            ref int[]? m = ref CollectionsMarshal.GetValueRefOrAddDefault(to.Histograms, (k.Day, k.Dims with { Kind = kind }, k.Kind, k.Sub), out _);
+            m = pool.Merge(m, h);
+        }
+        Bigrams.Clear();
+        Histograms.Clear();
+    }
+
     /// <summary>Vide tout ; les histogrammes retournent au recyclage.</summary>
     public void Clear(HistogramPool pool)
     {
@@ -57,5 +93,18 @@ internal sealed class ScopedTables
         ErrorPairs.Clear();
         Metrics.Clear();
         Histograms.Clear();
+    }
+
+    private static void Move<TKey, TValue>(Dictionary<TKey, TValue> from, Dictionary<TKey, TValue> to, SessionKind kind,
+        Func<TKey, SessionKind, TKey> rekey)
+        where TKey : struct
+        where TValue : IAdditionOperators<TValue, TValue, TValue>
+    {
+        foreach (var (k, v) in from)
+        {
+            ref TValue? t = ref CollectionsMarshal.GetValueRefOrAddDefault(to, rekey(k, kind), out bool exists);
+            t = exists ? t! + v : v;
+        }
+        from.Clear();
     }
 }

@@ -486,6 +486,11 @@ All notable changes to this project are documented here. The format follows
   caller sets the current app and keyboard. Callers do not set dimensions
   yet, so rows still land in the unknown bucket as before.
 
+- `KeyStats.Core`: keystroke stats added while a session is open stay apart
+  in `StatsAccumulator`, are neither written nor cleared by a periodic save,
+  and take the session's kind when it closes (#582, step 2 of #550). Callers
+  do not open session scopes yet.
+
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
   and `key_minute` gain `app_id`, `kind` and `device_id` in their primary

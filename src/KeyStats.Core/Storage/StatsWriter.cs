@@ -9,6 +9,7 @@ namespace KeyStats.Core.Storage;
 /// (pas de fonction SQLite maison, pour rester compatible AOT).
 /// Les tables par jour et <c>key_minute</c> fusionnent sur leur clé entière, dimensions comprises
 /// (appli, nature, clavier). À appeler dans une transaction ouverte par l'appelant, avec le bloc brut de la même période.
+/// La part d'une session encore ouverte n'est pas écrite : elle le sera après sa fermeture.
 /// </summary>
 public sealed class StatsWriter
 {
