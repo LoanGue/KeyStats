@@ -43,7 +43,7 @@ public sealed class BackupFolderIdentityTests : IDisposable
     {
         string mirror = BackupMirror.PathFor(_tmp.DbPath, JunctionToData());
         Assert.NotEqual(_tmp.DbPath, mirror, StringComparer.OrdinalIgnoreCase);
-        Assert.True(BackupMirror.IsSource(_tmp.DbPath, mirror));
+        Assert.True(FolderIdentity.IsSameFile(_tmp.DbPath, mirror));
         long before = new FileInfo(_tmp.DbPath).Length;
         Assert.Throws<ArgumentException>(() => BackupMirror.Run(_tmp.DbPath, mirror, 1));
         Assert.Equal(before, new FileInfo(_tmp.DbPath).Length);
@@ -78,7 +78,7 @@ public sealed class BackupFolderIdentityTests : IDisposable
         BackupMirror.Run(_tmp.DbPath, source, 1);
         string mirror = BackupMirror.PathFor(source, shortDir);
         Assert.NotEqual(source, mirror, StringComparer.OrdinalIgnoreCase);
-        Assert.True(BackupMirror.IsSource(source, mirror));
+        Assert.True(FolderIdentity.IsSameFile(source, mirror));
         Assert.Throws<ArgumentException>(() => BackupMirror.Run(source, mirror, 2));
     }
 
@@ -89,7 +89,7 @@ public sealed class BackupFolderIdentityTests : IDisposable
         string share = $@"\\localhost\{DataDir[0]}$" + DataDir[2..];
         if (DataDir[1] != ':' || !Directory.Exists(share)) Assert.Skip("Partage administratif local inaccessible.");
         string mirror = BackupMirror.PathFor(_tmp.DbPath, share);
-        Assert.True(BackupMirror.IsSource(_tmp.DbPath, mirror));
+        Assert.True(FolderIdentity.IsSameFile(_tmp.DbPath, mirror));
         long before = new FileInfo(_tmp.DbPath).Length;
         Assert.Throws<ArgumentException>(() => BackupMirror.Run(_tmp.DbPath, mirror, 1));
         Assert.Equal(before, new FileInfo(_tmp.DbPath).Length);
@@ -100,10 +100,10 @@ public sealed class BackupFolderIdentityTests : IDisposable
     [Fact]
     public void Autre_dossier_n_est_pas_la_source()
     {
-        Assert.False(BackupMirror.IsSource(_tmp.DbPath, BackupMirror.PathFor(_tmp.DbPath, _elsewhere)));
+        Assert.False(FolderIdentity.IsSameFile(_tmp.DbPath, BackupMirror.PathFor(_tmp.DbPath, _elsewhere)));
         // Un miroir déjà là, sous le même nom, dans un vrai autre dossier.
         BackupMirror.Run(_tmp.DbPath, BackupMirror.PathFor(_tmp.DbPath, _elsewhere), 1);
-        Assert.False(BackupMirror.IsSource(_tmp.DbPath, BackupMirror.PathFor(_tmp.DbPath, _elsewhere)));
+        Assert.False(FolderIdentity.IsSameFile(_tmp.DbPath, BackupMirror.PathFor(_tmp.DbPath, _elsewhere)));
         Assert.Single(Directory.GetFiles(_elsewhere));
     }
 
