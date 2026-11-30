@@ -12,21 +12,21 @@ const measures = {
     unit: "mots/min",
     legend: "Vitesse réelle en mots par minute, corrections déduites",
     of: (w) => (w.realWpm == null ? null : Math.round(w.realWpm * 10) / 10),
-    format: (v) => `${nf1.format(v)} mots/min`,
+    format: (v) => `${nf1.format(v)}\u00a0mots/min`,
   },
   precision: {
     label: "Précision",
     unit: "% de frappes justes",
     legend: "Part des frappes qui ne sont pas effacées ensuite",
     of: (w) => (w.accuracy == null ? null : Math.round(w.accuracy * 1000) / 10),
-    format: (v) => `${nf1.format(v)} %`,
+    format: (v) => `${nf1.format(v)}\u202f%`,
   },
   temps: {
     label: "Temps d'écriture",
     unit: "heures",
     legend: "Temps passé à écrire, pauses exclues",
     of: (w) => Math.round((w.writingMs / 3600000) * 10) / 10,
-    format: (v) => `${nf1.format(v)} h`,
+    format: (v) => `${nf1.format(v)}\u00a0h`,
   },
 };
 let measure = "vitesse";
