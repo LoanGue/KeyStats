@@ -34,7 +34,7 @@ public sealed class StatsDimsTests
             foreach (int app in (int[])[5, 7])
             {
                 stats.SetDims(app, 2);
-                stats.AddKeyPress(Ms, 30, 3, repeat: false, appId: app);
+                stats.AddKeyPress(Ms, 30, repeat: false);
                 stats.AddChar(Day, SessionKind.Prose, 'a');
                 stats.AddWordLength(Day, SessionKind.Code, 4);
                 stats.AddShortcut(Day, ShortcutModifiers.Ctrl, 0x53);
@@ -47,7 +47,7 @@ public sealed class StatsDimsTests
 
         foreach (int app in (int[])[5, 7])
         {
-            Assert.Equal(2, tmp.Count($"SELECT presses FROM key_minute WHERE app_id = {app} AND kind = 0 AND device_id = 3 AND key = 30"));
+            Assert.Equal(2, tmp.Count($"SELECT presses FROM key_minute WHERE app_id = {app} AND kind = 0 AND device_id = 2 AND key = 30"));
             Assert.Equal(2, tmp.Count($"SELECT n FROM day_char WHERE app_id = {app} AND kind = 1 AND device_id = 2"));
             Assert.Equal(2, tmp.Count($"SELECT n FROM day_wordlen WHERE app_id = {app} AND kind = 3 AND device_id = 2"));
             Assert.Equal(2, tmp.Count($"SELECT n FROM day_shortcut WHERE app_id = {app} AND kind = 0 AND device_id = 2"));
@@ -71,7 +71,7 @@ public sealed class StatsDimsTests
         for (int i = 0; i < 2; i++)
         {
             stats.OpenSessionScope();
-            stats.AddKeyPress(Ms, 30, 2, repeat: false, appId: 5);
+            stats.AddKeyPress(Ms, 30, repeat: false);
             stats.AddShortcut(Day, ShortcutModifiers.Ctrl, 0x53);
             stats.AddBigram(Day, 'e', 's', 120);
             stats.AddBigramError(Day, 'e', 's');
