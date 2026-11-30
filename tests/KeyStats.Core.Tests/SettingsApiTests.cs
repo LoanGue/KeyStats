@@ -6,6 +6,7 @@ using KeyStats.Core.Web;
 
 namespace KeyStats.Core.Tests;
 
+[Collection(TimingSensitive.Name)]
 public sealed class SettingsApiTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("keystats-settings-api-").FullName;
@@ -239,12 +240,13 @@ public sealed class SettingsApiTests : IDisposable
         File.WriteAllText(Path_, "{}");
         // L'agent tient le verrou, écrit son choix puis le rend.
         var held = new FileStream(Path_ + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
-        var agent = Task.Run(async () =>
+        // Thread dédié : la charge du pool ne le retarde pas au-delà de l'attente du verrou (une seconde).
+        var agent = Task.Factory.StartNew(() =>
         {
-            await Task.Delay(150);
+            Thread.Sleep(150);
             File.WriteAllText(Path_, """{ "liveCounter": { "enabled": false } }""");
             held.Dispose();
-        }, TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var (outcome, _, view) = SettingsApi.Save(Path_, Patch(apps: ["Signal.exe"]));
         await agent;
         Assert.Equal(SettingsOutcome.Saved, outcome);

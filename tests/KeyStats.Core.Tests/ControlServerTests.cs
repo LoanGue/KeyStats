@@ -5,9 +5,17 @@ using KeyStats.Core.Control;
 
 namespace KeyStats.Core.Tests;
 
+[Collection(TimingSensitive.Name)]
 public sealed class ControlServerTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    /// <summary>Attente maximale d'une réponse ou d'un arrêt : large, elle ne coûte qu'en cas d'échec.</summary>
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Borne d'un arrêt qui n'attend pas le gestionnaire : sous <see cref="Timeout"/>, qu'une attente
+    /// complète atteindrait, mais assez large pour une machine chargée.
+    /// </summary>
+    private static readonly TimeSpan NoWait = TimeSpan.FromSeconds(3);
 
     private static string NewPipe() => "KeyStats.Tests." + Guid.NewGuid().ToString("N");
 
@@ -113,7 +121,7 @@ public sealed class ControlServerTests
         var watch = System.Diagnostics.Stopwatch.StartNew();
         server.Dispose();
         server.Dispose();
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.True(watch.Elapsed < NoWait);
         Assert.Equal(AgentReply.Ok, await send);
         Assert.True(await Stopped(server));
     }
@@ -143,7 +151,7 @@ public sealed class ControlServerTests
         Assert.True(entered.Wait(Timeout, TestContext.Current.CancellationToken));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         server.Close(TimeSpan.Zero);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.True(watch.Elapsed < NoWait);
         Assert.Equal(AgentReply.Ok, await send);
         // Plus aucun client servi : la boucle libère le tube en sortant.
         Assert.Null(await ControlClient.SendAsync(name, AgentCommand.Flush, TimeSpan.FromMilliseconds(300)));
