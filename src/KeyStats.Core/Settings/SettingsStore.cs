@@ -76,10 +76,21 @@ public static class SettingsStore
         }
     }
 
-    /// <summary>Type du lecteur lu dans la table des lecteurs, sans accès au dossier lui-même.</summary>
-    private static bool IsRemote(string folder) =>
-        folder.StartsWith(@"\\", StringComparison.Ordinal)
-        || new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
+    /// <summary>
+    /// Type du lecteur lu dans la table des lecteurs, sans accès au dossier lui-même. Un chemin étendu
+    /// (<c>\\?\C:\…</c>, <c>\\.\C:\…</c>) est local, sauf sous <c>UNC\</c>.
+    /// </summary>
+    private static bool IsRemote(string folder)
+    {
+        string full = Path.GetFullPath(folder);
+        if (full.StartsWith(@"\\?\", StringComparison.Ordinal) || full.StartsWith(@"\\.\", StringComparison.Ordinal))
+        {
+            full = full[4..];
+            if (full.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return full.StartsWith(@"\\", StringComparison.Ordinal)
+            || new DriveInfo(Path.GetPathRoot(full)!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
+    }
 
     /// <summary>
     /// Écrit <paramref name="settings"/> en entier, sous le verrou des écrivains, sans relire le fichier : les

@@ -611,6 +611,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: an extended local backup folder (`\\?\C:\...`) is no
+  longer taken for a network folder when the agent loads its settings, so
+  the check that refuses the data folder itself applies to it; the
+  identity checks shared by the backup and the settings live in
+  `FolderIdentity` (#564).
 - `KeyStats.Core`: a session opened while its keyboard could not be saved
   in the `device` table (database refusing writes) takes the first device
   that resolves, so the session detail finds its later keystrokes (#580).
