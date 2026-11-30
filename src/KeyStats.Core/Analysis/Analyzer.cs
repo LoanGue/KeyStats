@@ -24,6 +24,7 @@ public sealed class Analyzer
     private readonly OverlapTracker _overlaps;
 
     private int _appId;
+    private ushort _device;
     private long _titleId;
     private LayoutTable _layout = LayoutTable.FrenchAzerty;
     private bool _excluded;
@@ -88,6 +89,7 @@ public sealed class Analyzer
             if (excluded) _live?.Reset();
         }
         _appId = f.AppId;
+        _stats.SetDims(_appId, _device);
         _titleId = f.TitleId;
         if (f.Layout is not null) _layout = f.Layout;
         _excluded = excluded;
@@ -144,6 +146,9 @@ public sealed class Analyzer
     private void ProcessCore(in InputEvent e)
     {
         CheckGap(e.Ms);
+        // Après la fin éventuelle d'une session, qui range ses lignes sous ses propres dimensions.
+        if (e.IsKeyboard) _device = e.Device;
+        _stats.SetDims(_appId, _device);
         switch (e.Kind)
         {
             case EventKind.KeyDown: KeyDown(e); break;
@@ -168,6 +173,8 @@ public sealed class Analyzer
         // Les corrections en attente sont conclues avant la session, qui les compte.
         _corrections.Invalidate();
         _session.End();
+        // La session a rangé ses lignes sous son appli et son clavier ; la suite reprend ceux du dernier événement.
+        _stats.SetDims(_appId, _device);
     }
 
     /// <summary>
@@ -213,7 +220,10 @@ public sealed class Analyzer
             return;
         }
 
-        _stats.AddKeyPress(ms, k, e.Device, repeat, _appId);
+        // La touche qui ouvre une session lui appartient déjà : elle en prendra la nature.
+        TextAction action = KeyTranslator.Translate(_keys.Down, _layout, _keys.CapsLock, _keys.NumLock, k, out char c, out ShortcutModifiers mods);
+        if (OpensSession(action) && !_session.IsOpen) _session.Open(ms, _appId, _titleId, e.Device);
+        _stats.AddKeyPress(ms, k, repeat);
         if (!repeat)
         {
             _stats.AddHistogram(_stats.DayKey(ms), HistogramKind.Chord, 0, Math.Min(_keys.DownCount, StatsAccumulator.ChordBuckets - 1));
@@ -231,7 +241,6 @@ public sealed class Analyzer
             else _altAlone = _winAlone = false;
         }
 
-        TextAction action = KeyTranslator.Translate(_keys.Down, _layout, _keys.CapsLock, _keys.NumLock, k, out char c, out ShortcutModifiers mods);
         Dispatch(action, k, c, mods, ms, e.Device, repeat);
     }
 
@@ -292,6 +301,9 @@ public sealed class Analyzer
         _altAlone = _winAlone = false;
     }
 
+    private static bool OpensSession(TextAction action) =>
+        action is TextAction.Char or TextAction.DeadKey or TextAction.Backspace or TextAction.WordBackspace or TextAction.AltDigit;
+
     /// <summary>Alt qui n'est pas AltGr.</summary>
     private bool IsPlainAlt(ushort k) => k == KeyCode.LeftAlt || (k == KeyCode.RightAlt && !_layout.HasAltGr);
 
@@ -301,7 +313,7 @@ public sealed class Analyzer
         {
             case TextAction.Neutral:
                 return;
-            case TextAction.Char or TextAction.DeadKey or TextAction.Backspace or TextAction.WordBackspace or TextAction.AltDigit:
+            case var _ when OpensSession(action):
                 Text(action, k, c, ms, device, repeat);
                 return;
             default:
@@ -416,7 +428,7 @@ public sealed class Analyzer
 
     private void Emit(char c, long ms, bool isolated, bool composed = false)
     {
-        _stats.AddChars(ms, _appId, 1);
+        _stats.AddChars(ms, 1);
         _corrections.OnChar(c, ms);
         _session.OnChar(c, ms, isolated, composed);
         _live?.OnChar(ms, c);

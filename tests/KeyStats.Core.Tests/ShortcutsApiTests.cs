@@ -64,7 +64,7 @@ public sealed class ShortcutsApiTests : IDisposable
         AddHist(day, HistogramKind.OverlapMs, OverlapTracker.Sub(KeyOf(first), KeyOf(second)), counts);
     }
 
-    private Shortcuts Read(string query) => ShortcutsApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
+    private Shortcuts Read(string query) => ShortcutsApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20261101)!);
 
     [Fact]
     public void Raccourcis_les_plus_utilises_win_gauche_et_droite_reunis()

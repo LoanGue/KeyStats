@@ -41,7 +41,7 @@ public sealed class ActivityApiTests : IDisposable
             """);
 
     private Activity Read(string query, TimeZoneInfo? zone = null) =>
-        ActivityApi.Read(_temp.Db, zone ?? TimeZoneInfo.Utc, StatsFilter.Parse(WebQuery.Parse(query), Today, 20251101)!);
+        ActivityApi.Read(_temp.Db, zone ?? TimeZoneInfo.Utc, StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20251101)!);
 
     [Fact]
     public void Calendrier_des_53_dernieres_semaines_quelle_que_soit_la_periode()
@@ -147,7 +147,7 @@ public sealed class ActivityApiTests : IDisposable
             Add(20261125, At(20261125, 8, i), Minute, (20 - i) * 1000, _word, SessionKind.Prose, ids[i]);
         Add(20261125, At(20261125, 9, 0), Minute, 2000, _code, SessionKind.Code, ids[0]);
 
-        var list = ActivityTitles.Read(_temp.Db, master, StatsFilter.Parse(WebQuery.Parse("period=week"), Today, 20251101)!, _word);
+        var list = ActivityTitles.Read(_temp.Db, master, StatsFilter.Parse(WebQuery.Parse("period=week"), Today, () => 20251101)!, _word);
 
         Assert.Equal(_word, list.App);
         Assert.Equal(ActivityTitles.MaxTitles, list.Titles.Count);
@@ -167,7 +167,7 @@ public sealed class ActivityApiTests : IDisposable
         Add(20261127, At(20261127, 7, 0), Minute, 4000, _word, SessionKind.Prose, ids[1]);
         _temp.Db.Exec($"UPDATE window_title SET title_enc = zeroblob(length(title_enc)) WHERE id = {ids[0]}");
 
-        var list = ActivityTitles.Read(_temp.Db, master, StatsFilter.Parse(WebQuery.Parse("period=day"), Today, 20251101)!, _word);
+        var list = ActivityTitles.Read(_temp.Db, master, StatsFilter.Parse(WebQuery.Parse("period=day"), Today, () => 20251101)!, _word);
 
         Assert.Equal([new ActivityTitle("Notes.docx - Word", 4000)], list.Titles);
         Assert.Equal(5000, list.OtherMs);

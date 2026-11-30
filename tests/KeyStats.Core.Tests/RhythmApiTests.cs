@@ -56,7 +56,7 @@ public sealed class RhythmApiTests : IDisposable
     private void AddMetric(int day, DayMetric metric, long value) =>
         _temp.Db.Exec($"INSERT INTO day_metric(day, metric, value) VALUES ({day}, {(int)metric}, {value})");
 
-    private Rhythm Read(string query) => RhythmApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
+    private Rhythm Read(string query) => RhythmApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20261101)!);
 
     [Fact]
     public void Bigrammes_classes_par_gain_possible()

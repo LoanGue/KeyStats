@@ -465,6 +465,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: the lock report written to the raw stream after an
+  excluded window is tracked by `LockReport`, outside `Recorder`, with no
+  change in behaviour (#577).
 - Rythme page: bigrams rank by potential gain (#559) instead of cost against
   the global median, so hard but regular bigrams no longer lead the card.
   `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile; both read
@@ -479,6 +482,13 @@ All notable changes to this project are documented here. The format follows
   of drawing it again from nothing (#556). A card keeps its chart under the
   page and its title; charts that no render takes back are released once the
   new content is in place.
+
+- `KeyStats.Core`: the analyzer files per-day rows and `key_minute` under the
+  focused app, the keyboard of each keystroke and the kind of the session the
+  keystroke belongs to, its first key included; rows written at the end of a
+  session take the session's own app and keyboard (#585, step 3 of #550). New
+  keystrokes, and history recomputed from the raw, no longer land in the
+  unknown bucket. The pages do not filter these tables yet.
 
 - `KeyStats.Core`: `StatsAccumulator` keys every per-day row and `key_minute`
   by app, session kind and keyboard, and `StatsWriter` writes and merges on
@@ -553,6 +563,10 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Core`: a session opened while its keyboard could not be saved
   in the `device` table (database refusing writes) takes the first device
   that resolves, so the session detail finds its later keystrokes (#580).
+- `KeyStats.Core`: after a database reopen, the Caps Lock and Num Lock
+  state is always written to the raw stream at the next recorded window, so a
+  lock change lost with the faulted batch no longer makes a recompute differ
+  from the live stats (#578).
 - `KeyStats.Core`: identified keyboards and mice get ids from 1000 up, so
   none takes the run-local number that old raw events (mouse clicks among
   them) still carry (#570).

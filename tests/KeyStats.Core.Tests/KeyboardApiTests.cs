@@ -77,7 +77,7 @@ public sealed class KeyboardApiTests : IDisposable
     private void AddBigram(int day, char a, char b, int bucket, int n) =>
         Insert("INSERT INTO day_bigram(day, a, b, n, errors, lat) VALUES ($d, $a, $b, $n, 0, $lat)", day, (int)a, (int)b, n, Histogram(bucket, n));
 
-    private static StatsFilter Filter(string query) => StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!;
+    private static StatsFilter Filter(string query) => StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20261101)!;
 
     private Keyboard Read(string query) => KeyboardApi.Read(_temp.Db, Clock, Filter(query));
 
@@ -186,7 +186,7 @@ public sealed class KeyboardApiTests : IDisposable
         long midnight = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20261025)));
         _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({midnight + 210}, {keyD}, {_laptop}, 4, 0)");
 
-        var filter = StatsFilter.Parse(WebQuery.Parse("period=day"), 20261025, 20261001)!;
+        var filter = StatsFilter.Parse(WebQuery.Parse("period=day"), 20261025, () => 20261001)!;
         var m = KeyboardApi.Minutes(_temp.Db, paris, filter, keyD);
         Assert.Equal("2026-10-25", m.Day);
         Assert.Equal([new KeyMinute(210, 4)], m.Minutes);

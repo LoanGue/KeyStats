@@ -8,6 +8,9 @@ public sealed class AnalyzerTests
 {
     private const string Prose = "le chat dort sur le canapé du salon depuis ce matin";
 
+    /// <summary>Appli et clavier du <see cref="Typist"/>, hors session ou dans une session de prose.</summary>
+    private static readonly StatsDims Loose = new(1, SessionKind.None, 1), InProse = Loose with { Kind = SessionKind.Prose };
+
     private static int Day(long ms) => new LocalDayClock(TimeZoneInfo.Utc).DayKey(ms);
 
     private static int CharCount(StatsAccumulator stats, char c) =>
@@ -95,7 +98,7 @@ public sealed class AnalyzerTests
 
         Assert.Empty(stats.PendingSessions);
         Assert.Equal(5, Metric(stats, DayMetric.CharsTyped));
-        Assert.Equal(1, stats.Chars[(Day(Typist.Start), default(StatsDims), 'a')]);
+        Assert.Equal(1, stats.Chars[(Day(Typist.Start), Loose, 'a')]);
     }
 
     [Fact]
@@ -120,8 +123,8 @@ public sealed class AnalyzerTests
         Assert.Equal(1, s.Collateral);
         Assert.Equal(1, s.Corrections);
         int day = Day(Typist.Start);
-        Assert.Equal(1, stats.ErrorPairs[(day, default(StatsDims), 'q', 'a', ErrorType.Substitution)]);
-        Assert.Equal(1, stats.Bigrams[(day, default(StatsDims), 'h', 'a')].Errors);
+        Assert.Equal(1, stats.ErrorPairs[(day, InProse, 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(day, InProse, 'h', 'a')].Errors);
         Assert.Equal(1, Metric(stats, DayMetric.Typos));
         Assert.Equal(1, Metric(stats, DayMetric.Substitutions));
         Assert.Equal(2, Metric(stats, DayMetric.Backspaces));
@@ -138,8 +141,8 @@ public sealed class AnalyzerTests
         var s = Assert.Single(stats.PendingSessions);
         Assert.Equal(Day(midnight - 1), s.Day);
         int after = Day(midnight);
-        Assert.Equal(1, stats.ErrorPairs[(after, default(StatsDims), 'q', 'a', ErrorType.Substitution)]);
-        Assert.Equal(1, stats.Bigrams[(after, default(StatsDims), 'h', 'a')].Errors);
+        Assert.Equal(1, stats.ErrorPairs[(after, InProse, 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(after, InProse, 'h', 'a')].Errors);
         Assert.DoesNotContain(stats.ErrorPairs.Keys, k => k.Day != after);
     }
 
@@ -153,8 +156,8 @@ public sealed class AnalyzerTests
         var stats = typist.Type("at du salon depuis ce matin").Analyze();
 
         int before = Day(midnight - 1);
-        Assert.Equal(1, stats.ErrorPairs[(before, default(StatsDims), 'q', 'a', ErrorType.Substitution)]);
-        Assert.Equal(1, stats.Bigrams[(before, default(StatsDims), 'h', 'a')].Errors);
+        Assert.Equal(1, stats.ErrorPairs[(before, InProse, 'q', 'a', ErrorType.Substitution)]);
+        Assert.Equal(1, stats.Bigrams[(before, InProse, 'h', 'a')].Errors);
         Assert.DoesNotContain(stats.ErrorPairs.Keys, k => k.Day != before);
     }
 
@@ -165,7 +168,7 @@ public sealed class AnalyzerTests
         var settings = new AnalysisSettings { ActiveGapMs = 100_000, SessionGapMs = 120_000, BigramMaxLatencyMs = 100_000 };
         var stats = new Typist().Type("le chat dort sur le ca").Wait(70_000).Type("napé du salon depuis ce matin").Analyze(settings);
 
-        var an = stats.Bigrams[(Day(Typist.Start), default(StatsDims), 'a', 'n')];
+        var an = stats.Bigrams[(Day(Typist.Start), InProse, 'a', 'n')];
         Assert.Equal(1, an.N);
         Assert.Null(an.Latency);
     }
@@ -235,7 +238,7 @@ public sealed class AnalyzerTests
     {
         var stats = new Typist().Combo(KeyCode.LeftCtrl, 0x2E).Analyze();
 
-        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), default(StatsDims), ShortcutModifiers.Ctrl, 0x2E)]);
+        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), Loose, ShortcutModifiers.Ctrl, 0x2E)]);
         Assert.Equal(0, CharCount(stats, 'c'));
         Assert.Contains(stats.KeyMinutes.Keys, k => k.Key == KeyCode.LeftCtrl);
     }
@@ -373,7 +376,7 @@ public sealed class AnalyzerTests
     public void Win_seul_ouvre_le_menu_demarrer()
     {
         var stats = new Typist().Key(KeyCode.LeftWin).Analyze();
-        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), default(StatsDims), ShortcutModifiers.Win, KeyCode.LeftWin)]);
+        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), Loose, ShortcutModifiers.Win, KeyCode.LeftWin)]);
     }
 
     [Fact]
@@ -604,5 +607,79 @@ public sealed class AnalyzerTests
 
         Assert.Equal(a.Metrics.OrderBy(kv => kv.Key), b.Metrics.OrderBy(kv => kv.Key));
         Assert.Equal(a.Chars.OrderBy(kv => kv.Key), b.Chars.OrderBy(kv => kv.Key));
+    }
+
+    [Fact]
+    public void Frappes_d_une_session_rangees_sous_sa_nature_premiere_touche_comprise()
+    {
+        var stats = new Typist().Type(Prose).Wait(6000).Combo(KeyCode.LeftCtrl, 0x2E).Analyze();
+
+        Assert.Equal(SessionKind.Prose, Assert.Single(stats.PendingSessions).Kind);
+        int Presses(StatsDims dims) => stats.KeyMinutes.Where(kv => kv.Key.Dims == dims).Sum(kv => kv.Value.Presses);
+        Assert.Equal(Prose.Length, Presses(InProse));
+        Assert.Equal(2, Presses(Loose)); // Ctrl+C, après la session
+        Assert.Equal(Prose.Length + 2, stats.KeyMinutes.Values.Sum(v => v.Presses));
+        Assert.Equal(1, stats.Metrics[(Day(Typist.Start), InProse, DayMetric.Sessions)]);
+        Assert.Equal(1, stats.Shortcuts[(Day(Typist.Start), Loose, ShortcutModifiers.Ctrl, 0x2E)]);
+    }
+
+    [Fact]
+    public void Chaque_appli_et_chaque_clavier_ont_leurs_lignes()
+    {
+        var t = new Typist { Device = 3 }.Type(Prose);
+        var stats = new StatsAccumulator(new LocalDayClock(TimeZoneInfo.Utc));
+        var analyzer = new Analyzer(stats);
+        analyzer.SetFocus(new FocusInfo(Typist.Start - 1000, 1, 0, null, FocusState.NewWindow));
+        foreach (var e in t.Events) analyzer.Process(e);
+
+        int from = t.Events.Count;
+        analyzer.SetFocus(new FocusInfo(t.Ms, 2, 0, null, FocusState.NewWindow));
+        t.Device = 4;
+        t.Type(Prose);
+        for (int i = from; i < t.Events.Count; i++) analyzer.Process(t.Events[i]);
+        analyzer.EndAll();
+
+        int day = Day(Typist.Start);
+        foreach (var (app, device) in (ReadOnlySpan<(int, ushort)>)[(1, 3), (2, 4)])
+        {
+            var dims = new StatsDims(app, SessionKind.Prose, device);
+            Assert.Equal(1, stats.Metrics[(day, dims, DayMetric.Sessions)]);
+            Assert.Equal(Prose.Length, stats.Metrics[(day, dims, DayMetric.KeyPresses)]);
+            Assert.Equal(3, stats.Chars[(day, dims, 'l')]);
+        }
+        Assert.DoesNotContain(stats.KeyMinutes.Keys, k => k.Dims.App == 0 || k.Dims.Device is not (3 or 4));
+    }
+
+    [Fact]
+    public void Lignes_de_session_sous_son_clavier_frappes_sous_le_leur()
+    {
+        var t = new Typist { Device = 3 }.Type("le chat dort sur le ");
+        t.Device = 4;
+        t.Type("c");
+        t.Device = 3;
+        var stats = t.Type("anapé du salon depuis ce matin").Analyze();
+
+        int day = Day(Typist.Start);
+        StatsDims on3 = InProse with { Device = 3 }, on4 = InProse with { Device = 4 };
+        Assert.Single(stats.PendingSessions);
+        Assert.Equal(1, stats.Metrics[(day, on3, DayMetric.Sessions)]);
+        Assert.Equal(Prose.Length, stats.Chars.Where(kv => kv.Key.Dims == on3).Sum(kv => kv.Value));
+        Assert.Equal(1, stats.KeyMinutes.Where(kv => kv.Key.Dims == on4).Sum(kv => kv.Value.Presses));
+        Assert.Equal(1, stats.Metrics[(day, on4, DayMetric.KeyPresses)]);
+    }
+
+    [Fact]
+    public void Touche_qui_suit_une_session_close_par_la_pause_prend_son_propre_clavier()
+    {
+        var t = new Typist { Device = 3 }.Type(Prose).Wait(6000);
+        t.Device = 4;
+        var stats = t.Combo(KeyCode.LeftCtrl, 0x2E).Analyze();
+
+        int day = Day(Typist.Start);
+        var after = Loose with { Device = 4 };
+        Assert.Equal(1, stats.Metrics[(day, InProse with { Device = 3 }, DayMetric.Sessions)]);
+        Assert.Equal(1, stats.Shortcuts[(day, after, ShortcutModifiers.Ctrl, 0x2E)]);
+        Assert.Equal(2, stats.KeyMinutes.Where(kv => kv.Key.Dims == after).Sum(kv => kv.Value.Presses));
+        Assert.DoesNotContain(stats.KeyMinutes.Keys, k => k.Dims.Device == 4 && k.Dims.Kind != SessionKind.None);
     }
 }
