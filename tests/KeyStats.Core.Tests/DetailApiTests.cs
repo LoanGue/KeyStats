@@ -51,7 +51,7 @@ public sealed class DetailApiTests : IDisposable
         long newer = Add(20261127, At(20261127, 8, 0), 30_000, grossCpm: 250);
         Add(20261101, At(20261101, 8, 0), 30_000);
 
-        var list = DetailApi.Sessions(_temp.Db, StatsFilter.Parse(WebQuery.Parse("period=week"), Today, 20251101)!);
+        var list = DetailApi.Sessions(_temp.Db, StatsFilter.Parse(WebQuery.Parse("period=week"), Today, () => 20251101)!);
 
         Assert.Equal([newer, older], list.Sessions.Select(s => s.Id));
         Assert.Equal(new DetailSession(newer, At(20261127, 8, 0), _word, 30_000, 50), list.Sessions[0]);
@@ -67,7 +67,7 @@ public sealed class DetailApiTests : IDisposable
             tx.Commit();
         }
 
-        var list = DetailApi.Sessions(_temp.Db, StatsFilter.Parse(WebQuery.Parse("period=day"), Today, 20251101)!);
+        var list = DetailApi.Sessions(_temp.Db, StatsFilter.Parse(WebQuery.Parse("period=day"), Today, () => 20251101)!);
 
         Assert.Equal(DetailApi.MaxSessions, list.Sessions.Count);
         Assert.Equal(At(Today, 8, 0) + DetailApi.MaxSessions * 1000L, list.Sessions[0].StartMs);

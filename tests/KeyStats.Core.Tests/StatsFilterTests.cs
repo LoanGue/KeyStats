@@ -29,7 +29,7 @@ public sealed class StatsFilterTests : IDisposable
     [InlineData("period=year", StatsPeriod.Year, 20251128, 20241128, 20251127)]
     public void Periode_glissante_et_precedente(string query, StatsPeriod period, int from, int prevFrom, int prevTo)
     {
-        var f = StatsFilter.Parse(WebQuery.Parse(query), Today, 20200101)!;
+        var f = StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20200101)!;
         Assert.Equal(period, f.Period);
         Assert.Equal(new DayRange(from, Today), f.Range);
         Assert.Equal(new DayRange(prevFrom, prevTo), f.Previous);
@@ -52,10 +52,10 @@ public sealed class StatsFilterTests : IDisposable
     [Fact]
     public void Tout_part_du_premier_jour_sans_periode_precedente()
     {
-        var f = StatsFilter.Parse(WebQuery.Parse("period=all"), Today, 20260301)!;
+        var f = StatsFilter.Parse(WebQuery.Parse("period=all"), Today, () => 20260301)!;
         Assert.Equal(new DayRange(20260301, Today), f.Range);
         Assert.Null(f.Previous);
-        Assert.Equal(new DayRange(Today, Today), StatsFilter.Parse(WebQuery.Parse("period=all"), Today, (int?)null)!.Range);
+        Assert.Equal(new DayRange(Today, Today), StatsFilter.Parse(WebQuery.Parse("period=all"), Today, () => null)!.Range);
     }
 
     [Theory]
@@ -66,17 +66,17 @@ public sealed class StatsFilterTests : IDisposable
     [InlineData("device=1e3")]
     [InlineData("app=99999999999")]
     public void Parametre_invalide_refuse(string query) =>
-        Assert.Null(StatsFilter.Parse(WebQuery.Parse(query), Today, (int?)null));
+        Assert.Null(StatsFilter.Parse(WebQuery.Parse(query), Today, () => null));
 
     [Fact]
     public void Condition_sur_les_sessions()
     {
-        var f = StatsFilter.Parse(WebQuery.Parse("app=3&kind=code&device=2"), Today, (int?)null)!;
+        var f = StatsFilter.Parse(WebQuery.Parse("app=3&kind=code&device=2"), Today, () => null)!;
         Assert.True(f.HasSessionFilter);
         var (sql, values) = f.SessionWhere(f.Range);
         Assert.Equal("day >= $from AND day <= $to AND app_id = $app AND kind = $kind AND device_id = $device", sql);
         Assert.Equal([20261121, Today, 3, (int)SessionKind.Code, 2], values);
-        Assert.False(StatsFilter.Parse(WebQuery.Empty, Today, (int?)null)!.HasSessionFilter);
+        Assert.False(StatsFilter.Parse(WebQuery.Empty, Today, () => null)!.HasSessionFilter);
     }
 
     [Fact]

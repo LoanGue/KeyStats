@@ -32,7 +32,7 @@ public sealed class SpeedApiTests : IDisposable
                 {typos}, 0, 0, 0, 0, 0, 0, 1)
             """);
 
-    private Speed Read(string query, int today = Today) => SpeedApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), today, 20261101)!);
+    private Speed Read(string query, int today = Today) => SpeedApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), today, () => 20261101)!);
 
     [Fact]
     public void Sessions_de_la_periode_dans_l_ordre_en_mots_par_minute()
