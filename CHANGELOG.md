@@ -621,6 +621,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `tests/KeyStats.Core.Tests`: the backup test that holds a write
+  transaction in the source no longer bounds the run to 2 s; it asserts that
+  the run succeeds while the transaction stays open on the same thread, which
+  a wait on that lock could not do (#614). Timing the steps showed the slow
+  runs come from `ATTACH` under load, with or without an open transaction,
+  not from a wait on the agent's writer.
 - `KeyStats.Agent`: a backup file that was locked at the first check (antivirus,
   sync client) and became damaged later is now set aside at the next hourly try,
   without restarting the agent. Only a file that `quick_check` could read and

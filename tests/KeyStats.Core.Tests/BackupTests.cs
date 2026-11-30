@@ -138,12 +138,13 @@ public sealed class BackupTests
         string mirror = MirrorOf(tmp);
         Fill(tmp.Db, 1, 2);
         // L'agent tient une transaction en écriture : la sauvegarde ne l'attend pas et ne voit pas sa ligne.
+        // Pas de borne de durée : la transaction est tenue par ce thread, qui ne la relâche qu'après Run.
+        // Si Run attendait ce verrou, il échouerait (base occupée) une fois ses délais d'attente épuisés ;
+        // qu'il réussisse prouve qu'il ne l'attend pas. Sa durée dépend de la charge de la machine (#614).
         using (var tx = tmp.Db.BeginTransaction())
         {
             tmp.Db.Exec("INSERT INTO key_epoch(id, created_ms, ephemeral_pub) VALUES(99, 1, x'01')");
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             BackupMirror.Run(tmp.DbPath, mirror, 1000);
-            Assert.True(sw.ElapsedMilliseconds < 2000, $"{sw.ElapsedMilliseconds} ms");
             tmp.Db.Exec("INSERT INTO key_epoch(id, created_ms, ephemeral_pub) VALUES(100, 1, x'01')");
             tx.Commit();
         }
