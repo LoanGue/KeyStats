@@ -44,9 +44,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `KeyStats.Core`: `/api/overview` returns `spread`, the sample standard
-  deviation from one session to the next of the real speed (`realWpmSd`) and
-  of text accuracy (`accuracySd`), null under two sessions (#629).
+- `KeyStats.Core`: `/api/overview` returns `spread`, the standard deviation
+  from one session to the next of the real speed (`realWpmSd`, weighted by
+  duration) and of text accuracy (`accuracySd`, weighted by typed
+  characters), around the means the tiles show; null under two sessions
+  (#629).
 - `KeyStats.Dashboard`: the Vue d'ensemble speed and accuracy tiles carry a
   reading key: which direction is better, the spread from one session to the
   next, and for speed the published mean and standard deviation from Dhakal
