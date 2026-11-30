@@ -60,7 +60,7 @@ public sealed class TyposApiTests : IDisposable
     private void AddMetric(int day, DayMetric metric, long value) =>
         _temp.Db.Exec($"INSERT INTO day_metric(day, metric, value) VALUES ({day}, {(int)metric}, {value})");
 
-    private Typos Read(string query) => TyposApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
+    private Typos Read(string query) => TyposApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20261101)!);
 
     [Fact]
     public void Precision_jour_par_jour_sur_la_prose()

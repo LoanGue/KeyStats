@@ -48,14 +48,8 @@ public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? P
 
     /// <summary>
     /// Lit <c>period</c> (day, week, month, year, all ; week par défaut), <c>app</c>, <c>device</c> (ids) et
-    /// <c>kind</c> (prose, mixed, code). <paramref name="firstDay"/> est le premier jour enregistré, pour
-    /// « all » (null : base vide, la plage se réduit à aujourd'hui). Null si un paramètre est invalide.
-    /// </summary>
-    public static StatsFilter? Parse(WebQuery query, int today, int? firstDay) => Parse(query, today, () => firstDay);
-
-    /// <summary>
-    /// Comme <see cref="Parse(WebQuery, int, int?)"/>, mais <paramref name="firstDay"/> n'est lu que pour
-    /// « all » : les autres périodes n'en ont pas besoin.
+    /// <c>kind</c> (prose, mixed, code). <paramref name="firstDay"/> donne le premier jour enregistré, lu seulement
+    /// pour « all » (null : base vide, la plage se réduit à aujourd'hui). Null si un paramètre est invalide.
     /// </summary>
     public static StatsFilter? Parse(WebQuery query, int today, Func<int?> firstDay)
     {
