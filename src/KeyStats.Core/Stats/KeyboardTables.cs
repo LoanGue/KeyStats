@@ -9,11 +9,11 @@ internal static class KeyboardTables
 {
     private const string InRange = "day >= $from AND day <= $to";
 
-    /// <summary>Appuis par touche dans <c>key_minute</c>, sous la condition <paramref name="where"/>.</summary>
-    public static Dictionary<int, long> Presses(KeyStatsDb db, string where, object?[] values)
+    /// <summary>Appuis par touche dans <c>key_minute</c>, sous la condition <paramref name="scope"/>.</summary>
+    public static Dictionary<int, long> Presses(KeyStatsDb db, DayScope scope)
     {
         var map = new Dictionary<int, long>();
-        using var cmd = db.Command($"SELECT key, SUM(presses) FROM key_minute WHERE {where} GROUP BY key HAVING SUM(presses) > 0", values);
+        using var cmd = db.Command($"SELECT key, SUM(presses) FROM key_minute WHERE {scope.Sql} GROUP BY key HAVING SUM(presses) > 0", scope.Values);
         using var r = cmd.ExecuteReader();
         while (r.Read()) map[r.GetInt32(0)] = r.GetInt64(1);
         return map;
@@ -82,7 +82,7 @@ internal static class KeyboardTables
     /// <summary>Chiffres de 0 à 9, selon la rangée du haut ou le pavé (compteurs journaliers).</summary>
     public static List<KeyboardDigit> Digits(KeyStatsDb db, DayRange range)
     {
-        var metrics = TypoDayTables.Metrics(db, range);
+        var metrics = TypoDayTables.Metrics(db, DayScope.Of(range));
         return [.. Enumerable.Range(0, 10).Select(d => new KeyboardDigit(d,
             metrics.GetValueOrDefault(DayMetric.TopRowDigit0 + d), metrics.GetValueOrDefault(DayMetric.NumpadDigit0 + d)))];
     }

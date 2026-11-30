@@ -65,7 +65,7 @@ public static class ShortcutsApi
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
         var rows = ShortcutTables.Rows(db, range);
-        var m = TypoDayTables.Metrics(db, range);
+        var m = TypoDayTables.Metrics(db, DayScope.Of(range));
         // Appuis réels : les répétitions d'un Ctrl+Retour arrière maintenu ne sont pas des raccourcis de plus. Les jours
         // enregistrés avant leur comptage à part les mêlent encore aux appuis.
         long wordBackspaces = Math.Max(0,
@@ -73,7 +73,7 @@ public static class ShortcutsApi
         var split = new OverlapSplit(m.GetValueOrDefault(DayMetric.Overlaps),
             m.GetValueOrDefault(DayMetric.ShiftOppositeCapitals) + m.GetValueOrDefault(DayMetric.ShiftSameSideCapitals),
             ShortcutTables.HeldCount(rows) + wordBackspaces);
-        var overlaps = DayHistograms.BySub(db, range, HistogramKind.OverlapMs);
+        var overlaps = DayHistograms.BySub(db, DayScope.Of(range), HistogramKind.OverlapMs);
         return new Shortcuts(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), filter.HasSessionFilter,
             ShortcutTables.Top(rows, MaxShortcuts), ShortcutTables.Chords(db, range), split,
             ShortcutTables.Durations(overlaps), ShortcutTables.Pairs(overlaps, MinPairCount, MaxPairs), ShortcutTables.GroupNames,

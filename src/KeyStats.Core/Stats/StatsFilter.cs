@@ -29,8 +29,8 @@ public readonly record struct DayRange(int FromDay, int ToDay)
 
 /// <summary>
 /// Filtres globaux de l'en-tête : période (et la précédente, pour les écarts), appli, nature du texte,
-/// clavier. L'appli, la nature et le clavier ne valent que pour les sessions d'écriture : les tables par
-/// jour (caractères, bigrammes, raccourcis…) ne les connaissent pas.
+/// clavier. Ils valent pour les sessions comme pour les tables par jour et <c>key_minute</c> ; une ligne d'avant
+/// le schéma v4, rangée sous l'appli, la nature et le clavier inconnus, n'en suit aucun.
 /// </summary>
 public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? Previous, int? AppId, SessionKind? Kind, int? DeviceId)
 {
@@ -64,14 +64,22 @@ public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? P
         return new StatsFilter(period, range, range.Before(), app, kind, device);
     }
 
-    /// <summary>
-    /// Condition SQL sur la table <c>session</c> pour <paramref name="range"/> et les filtres, avec ses
-    /// valeurs dans l'ordre des paramètres.
-    /// </summary>
-    public (string Sql, object?[] Values) SessionWhere(DayRange range)
+    /// <summary>Condition sur <c>session</c> ou une table par jour, pour <paramref name="range"/> et les filtres.</summary>
+    public DayScope Where(DayRange range) => Dims(DayScope.Of(range));
+
+    /// <summary>Condition sur <c>key_minute</c> : minutes UTC des jours locaux de <paramref name="range"/>, et les filtres.</summary>
+    public DayScope MinuteWhere(LocalDayClock clock, DayRange range)
     {
-        var sql = new System.Text.StringBuilder("day >= $from AND day <= $to");
-        var values = new List<object?> { range.FromDay, range.ToDay };
+        ArgumentNullException.ThrowIfNull(clock);
+        long from = LocalDayClock.MinuteOf(clock.MidnightUtcMs(LocalDayClock.DateOf(range.FromDay)));
+        long to = LocalDayClock.MinuteOf(clock.MidnightUtcMs(LocalDayClock.DateOf(range.ToDay).AddDays(1)));
+        return Dims(new DayScope("ts_min >= $from AND ts_min < $to", [from, to]));
+    }
+
+    private DayScope Dims(DayScope period)
+    {
+        var sql = new System.Text.StringBuilder(period.Sql);
+        var values = new List<object?>(period.Values);
         if (AppId is { } app)
         {
             sql.Append(" AND app_id = $app");
@@ -87,7 +95,7 @@ public sealed record StatsFilter(StatsPeriod Period, DayRange Range, DayRange? P
             sql.Append(" AND device_id = $device");
             values.Add(device);
         }
-        return (sql.ToString(), [.. values]);
+        return new DayScope(sql.ToString(), [.. values]);
     }
 
     private static bool TryPeriod(string? text, out StatsPeriod period)

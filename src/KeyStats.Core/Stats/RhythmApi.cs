@@ -51,8 +51,8 @@ public static class RhythmApi
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
         var bigrams = BigramTable.Read(db, range);
-        var holds = DayHistograms.BySub(db, range, HistogramKind.HoldMs);
-        var m = TypoDayTables.Metrics(db, range);
+        var holds = DayHistograms.BySub(db, DayScope.Of(range), HistogramKind.HoldMs);
+        var m = TypoDayTables.Metrics(db, DayScope.Of(range));
         return new Rhythm(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), filter.HasSessionFilter, bigrams.MedianMs,
             bigrams.Ranked(MinCount, MaxBigrams), KeyLoad.Hold(holds), m.GetValueOrDefault(DayMetric.CharPresses),
             m.GetValueOrDefault(DayMetric.Overlaps), KeyLoad.Fingers(holds), bigrams.Flow(),

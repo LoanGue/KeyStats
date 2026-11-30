@@ -18,7 +18,13 @@ public sealed class OverviewApiTests : IDisposable
         Add(20261126, word, keyboard, SessionKind.Prose, 250, 260, 13, 50_000, 300, 60_000);
         Add(20261125, code, keyboard, SessionKind.Code, 150, 160, 0, 40_000, 200, 60_000);
         Add(20261118, word, keyboard, SessionKind.Prose, 500, 500, 25, 100_000, 600, 120_000);
-        db.Exec("INSERT INTO day_metric(day, metric, value) VALUES (20261126, 1, 1000), (20261118, 1, 700), (20261118, 3, 9)");
+        // Appuis par jour, appli, nature et clavier : ceux des sessions, d'autres hors session (nature 0), et une ligne
+        // d'avant le schéma v4, sans dimension.
+        db.Exec($"""
+            INSERT INTO day_metric(day, app_id, kind, device_id, metric, value) VALUES
+                (20261126, {word}, {(int)SessionKind.Prose}, {keyboard}, 1, 300), (20261126, {word}, 0, {keyboard}, 1, 500),
+                (20261125, {code}, {(int)SessionKind.Code}, {keyboard}, 1, 200), (20261118, 0, 0, 0, 1, 700), (20261118, 0, 0, 0, 3, 9)
+            """);
     }
 
     private void Add(int day, int app, int device, SessionKind kind, int chars, int typed, int typos, long activeMs, int keys, long durationMs) =>
@@ -36,16 +42,25 @@ public sealed class OverviewApiTests : IDisposable
     {
         var o = Read("period=week");
         Assert.Equal(("2026-11-21", "2026-11-27"), (o.From, o.To));
-        Assert.Equal(new OverviewTotals(1000, false, 2, 80, 90_000, 40, 0.95), o.Current);
-        Assert.Equal(new OverviewTotals(700, false, 1, 100, 100_000, 50, 0.95), o.Previous);
+        Assert.Equal(new OverviewTotals(1000, 2, 80, 90_000, 40, 0.95), o.Current);
+        Assert.Equal(new OverviewTotals(700, 1, 100, 100_000, 50, 0.95), o.Previous);
     }
 
     [Fact]
-    public void Filtre_de_session_compte_les_touches_des_sessions_et_sans_texte_pas_de_precision()
+    public void Filtre_de_nature_compte_les_touches_de_cette_nature_et_sans_texte_pas_de_precision()
     {
         var o = Read("period=week&kind=code");
-        Assert.Equal(new OverviewTotals(200, true, 1, 30, 40_000, 30, null), o.Current);
-        Assert.Equal(new OverviewTotals(0, true, 0, 0, 0, null, null), o.Previous);
+        Assert.Equal(new OverviewTotals(200, 1, 30, 40_000, 30, null), o.Current);
+        Assert.Equal(new OverviewTotals(0, 0, 0, 0, null, null), o.Previous);
+    }
+
+    [Fact]
+    public void Filtre_d_appli_compte_aussi_les_touches_hors_session()
+    {
+        int word = _temp.Db.GetOrAddApp("winword.exe");
+        var o = Read($"period=week&app={word}");
+        Assert.Equal((800L, 1), (o.Current.Keys, o.Current.Sessions));
+        Assert.Equal(0, o.Previous!.Keys);
     }
 
     [Fact]

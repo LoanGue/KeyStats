@@ -66,7 +66,7 @@ public sealed class TyposApiTests : IDisposable
     public void Precision_jour_par_jour_sur_la_prose()
     {
         var t = Read("period=week");
-        Assert.Equal(("2026-11-21", "2026-11-27", false), (t.From, t.To, t.DayTablesUnfiltered));
+        Assert.Equal(("2026-11-21", "2026-11-27"), (t.From, t.To));
         Assert.Equal(new TyposDay("2026-11-21", 0, null), t.Days[0]);
         Assert.Equal(new TyposDay("2026-11-25", 100, 0.9), t.Days[4]);
         Assert.Equal(new TyposDay("2026-11-26", 400, 0.95), t.Days[5]);
@@ -143,13 +143,28 @@ public sealed class TyposApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_d_appli_sur_les_sessions_seulement()
+    public void Filtres_sur_les_sessions_et_les_tables_par_jour()
     {
+        // Les lignes du constructeur, sans dimension, datent d'avant le schéma v4 : aucun filtre ne les retient.
+        int prose = (int)SessionKind.Prose, substitution = (int)ErrorType.Substitution;
+        _temp.Db.Exec($"""
+            INSERT INTO day_error_pair(day, app_id, kind, device_id, typed, wanted, type, n) VALUES
+                (20261126, {_word}, {prose}, {_keyboard}, {(int)'s'}, {(int)'d'}, {substitution}, 5),
+                (20261125, {_code}, {prose}, {_keyboard}, {(int)'s'}, {(int)'d'}, {substitution}, 9);
+            INSERT INTO day_char(day, app_id, kind, device_id, ch, n) VALUES (20261126, {_word}, {prose}, {_keyboard}, {(int)'é'}, 40);
+            INSERT INTO day_metric(day, app_id, kind, device_id, metric, value) VALUES
+                (20261126, {_word}, {prose}, {_keyboard}, {(int)DayMetric.Substitutions}, 5),
+                (20261126, {_word}, 0, {_keyboard}, {(int)DayMetric.Backspaces}, 12);
+            """);
         var t = Read($"period=week&app={_word}");
-        Assert.True(t.DayTablesUnfiltered);
         Assert.Equal(0.95, t.Accuracy!.Value, 6);
         Assert.Equal(20, t.Cost.Typos);
-        Assert.Equal(3, t.Pairs.Count);
+        Assert.Equal([new TyposPair("s", "d", true, 5)], t.Pairs);
+        Assert.Equal(new TyposChar("é", 40, 0), t.Accents[0]);
+        Assert.Equal((new TyposTypes(5, 0, 0, 0), 12L), (t.Types, t.Deletion.Presses));
+
+        var code = Read("period=week&kind=code");
+        Assert.Equal((0, 0L), (code.Pairs.Count, code.Deletion.Presses));
     }
 
     [Fact]

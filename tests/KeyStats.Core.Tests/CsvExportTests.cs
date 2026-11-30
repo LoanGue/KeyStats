@@ -22,9 +22,9 @@ public sealed class CsvExportTests : IDisposable
         Add(20261126, At(2026, 11, 26, 9, 0), _word, _laptop, SessionKind.Prose, 250, 260, 13, 30_000, 60_000);
         Add(20261126, At(2026, 11, 26, 11, 0), _code, _external, SessionKind.Code, 150, 160, 0, 60_000, 60_000);
         Add(20261125, At(2026, 11, 25, 22, 30), _word, _laptop, SessionKind.Prose, 100, 100, 0, 20_000, 30_000);
-        AddPresses(At(2026, 11, 26, 9, 0), 0x12, _laptop, 30, 2);
-        AddPresses(At(2026, 11, 26, 9, 1), 0x12, _external, 10, 0);
-        AddPresses(At(2026, 11, 26, 9, 0), 0x39, _laptop, 50, 0);
+        AddPresses(At(2026, 11, 26, 9, 0), 0x12, _laptop, 30, 2, _word, SessionKind.Prose);
+        AddPresses(At(2026, 11, 26, 9, 1), 0x12, _external, 10, 0, _code);
+        AddPresses(At(2026, 11, 26, 9, 0), 0x39, _laptop, 50, 0, _word, SessionKind.Prose);
         // 24 novembre à 23 h 59 heure de Paris : hors de la période.
         AddPresses(At(2026, 11, 24, 22, 59), 0x39, _laptop, 1000, 0);
         // 27 novembre à minuit heure de Paris : hors de la période aussi.
@@ -50,8 +50,11 @@ public sealed class CsvExportTests : IDisposable
                 {activeMs}, 300, 0, 250, NULL, {typos}, 0, {typos}, 0, 0, 0, 0, 1)
             """);
 
-    private void AddPresses(long ms, int key, int device, int presses, int repeats) =>
-        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({LocalDayClock.MinuteOf(ms)}, {key}, {device}, {presses}, {repeats})");
+    private void AddPresses(long ms, int key, int device, int presses, int repeats, int app = 0, SessionKind kind = SessionKind.None) =>
+        _temp.Db.Exec($"""
+            INSERT INTO key_minute(ts_min, app_id, kind, key, device_id, presses, repeats)
+            VALUES ({LocalDayClock.MinuteOf(ms)}, {app}, {(int)kind}, {key}, {device}, {presses}, {repeats})
+            """);
 
     private static string[] Lines(CsvTable csv)
     {
@@ -109,12 +112,16 @@ public sealed class CsvExportTests : IDisposable
     }
 
     [Fact]
-    public void Touches_de_la_periode_en_jours_locaux_avec_le_filtre_clavier()
+    public void Touches_de_la_periode_en_jours_locaux_avec_les_filtres()
     {
         Assert.Equal(["touche;code;appuis;répétitions", "Espace;0x039;50;0", "E;0x012;40;2"],
             Lines(CsvExport.Keys(_temp.Db, Paris, Filter())));
         Assert.Equal(["touche;code;appuis;répétitions", "E;0x012;10;0"],
             Lines(CsvExport.Keys(_temp.Db, Paris, Filter(device: _external))));
+        Assert.Equal(["touche;code;appuis;répétitions", "E;0x012;10;0"],
+            Lines(CsvExport.Keys(_temp.Db, Paris, Filter(app: _code))));
+        Assert.Equal(["touche;code;appuis;répétitions", "Espace;0x039;50;0", "E;0x012;30;2"],
+            Lines(CsvExport.Keys(_temp.Db, Paris, Filter(kind: SessionKind.Prose))));
     }
 
     [Fact]

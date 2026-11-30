@@ -5,21 +5,19 @@ using KeyStats.Core.Text;
 
 namespace KeyStats.Core.Stats;
 
-/// <summary>Parties de <c>/api/typos</c> lues dans les tables par jour, sans filtre de session.</summary>
+/// <summary>Parties de <c>/api/typos</c> lues dans les tables par jour, sur une période et ses filtres.</summary>
 internal static class TypoDayTables
 {
-    private const string InRange = "day >= $from AND day <= $to";
-
     /// <summary>
     /// Les <see cref="TyposApi.MaxPairs"/> substitutions les plus fréquentes de chaque genre, voisines et non voisines,
     /// mêlées par fréquence décroissante : un genre qui domine ne vide pas le filtre de l'autre.
     /// </summary>
-    public static List<TyposPair> Pairs(KeyStatsDb db, DayRange range)
+    public static List<TyposPair> Pairs(KeyStatsDb db, DayScope scope)
     {
         // Le voisinage se calcule ici, pas en SQL : la lecture parcourt les paires jusqu'à remplir les deux genres.
         using var cmd = db.Command(
-            $"SELECT typed, wanted, TOTAL(n) AS c FROM day_error_pair WHERE {InRange} AND type = {(int)ErrorType.Substitution} "
-            + "GROUP BY typed, wanted ORDER BY c DESC, typed, wanted", range.FromDay, range.ToDay);
+            $"SELECT typed, wanted, TOTAL(n) AS c FROM day_error_pair WHERE {scope.Sql} AND type = {(int)ErrorType.Substitution} "
+            + "GROUP BY typed, wanted ORDER BY c DESC, typed, wanted", scope.Values);
         using var r = cmd.ExecuteReader();
         var list = new List<TyposPair>();
         int near = 0, far = 0;
@@ -40,19 +38,19 @@ internal static class TypoDayTables
         LayoutTable.FrenchAzerty.TryFindKey(a, out ushort ka, out _) && LayoutTable.FrenchAzerty.TryFindKey(b, out ushort kb, out _)
         && KeyboardGeometry.AreNeighbors(ka, kb);
 
-    public static List<TyposChar> Accents(KeyStatsDb db, DayRange range)
+    public static List<TyposChar> Accents(KeyStatsDb db, DayScope scope)
     {
         var typed = CountByChar(db,
-            $"SELECT ch, TOTAL(n) FROM day_char WHERE {InRange} AND kind = {(int)SessionKind.Prose} GROUP BY ch", range);
-        var errors = CountByChar(db, $"SELECT wanted, TOTAL(n) FROM day_error_pair WHERE {InRange} GROUP BY wanted", range);
+            $"SELECT ch, TOTAL(n) FROM day_char WHERE {scope.Sql} AND kind = {(int)SessionKind.Prose} GROUP BY ch", scope);
+        var errors = CountByChar(db, $"SELECT wanted, TOTAL(n) FROM day_error_pair WHERE {scope.Sql} GROUP BY wanted", scope);
         return [.. TyposApi.AccentedChars.Select(c =>
             new TyposChar(c.ToString(), typed.GetValueOrDefault(c), errors.GetValueOrDefault(c)))];
     }
 
-    private static Dictionary<char, long> CountByChar(KeyStatsDb db, string sql, DayRange range)
+    private static Dictionary<char, long> CountByChar(KeyStatsDb db, string sql, DayScope scope)
     {
         var map = new Dictionary<char, long>();
-        using var cmd = db.Command(sql, range.FromDay, range.ToDay);
+        using var cmd = db.Command(sql, scope.Values);
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {
@@ -74,16 +72,16 @@ internal static class TypoDayTables
             Math.Max(0, words - unknown), unknown);
     }
 
-    public static Dictionary<DayMetric, long> Metrics(KeyStatsDb db, DayRange range)
+    public static Dictionary<DayMetric, long> Metrics(KeyStatsDb db, DayScope scope)
     {
         var map = new Dictionary<DayMetric, long>();
-        using var cmd = db.Command($"SELECT metric, TOTAL(value) FROM day_metric WHERE {InRange} GROUP BY metric", range.FromDay, range.ToDay);
+        using var cmd = db.Command($"SELECT metric, TOTAL(value) FROM day_metric WHERE {scope.Sql} GROUP BY metric", scope.Values);
         using var r = cmd.ExecuteReader();
         while (r.Read()) map[(DayMetric)r.GetInt32(0)] = (long)r.GetDouble(1);
         return map;
     }
 
     // Le délai de détection n'est écrit que sous la sous-clé 0 : la somme de toutes revient à celle-ci.
-    public static TimeDistribution Delay(KeyStatsDb db, DayRange range) =>
-        TimeDistribution.Of(LogScale.DetectionDelay, DayHistograms.Sum(db, range, HistogramKind.DetectionDelayMs));
+    public static TimeDistribution Delay(KeyStatsDb db, DayScope scope) =>
+        TimeDistribution.Of(LogScale.DetectionDelay, DayHistograms.Sum(db, scope, HistogramKind.DetectionDelayMs));
 }

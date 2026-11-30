@@ -19,7 +19,7 @@ const figures = [
   {
     label: "Touches",
     value: (t) => nf.format(t.keys),
-    note: (t) => (t.keysInSessions ? "appuis en session" : "appuis"),
+    note: () => "appuis",
     delta: (t, p) => relative(t.keys, p.keys),
   },
   {

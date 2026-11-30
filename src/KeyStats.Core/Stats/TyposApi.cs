@@ -41,10 +41,6 @@ public sealed record TyposTypes(long Substitutions, long Omissions, long Inserti
 /// <param name="WordUnknown">Ctrl+Retour arrière sur un tampon inconnu, dont on ignore ce qu'ils effacent.</param>
 public sealed record TyposDeletion(long Presses, long Held, long Word, long WordPresses, long WordUnknown);
 
-/// <param name="DayTablesUnfiltered">
-/// Vrai avec un filtre d'appli, de nature ou de clavier, que les tables par jour ignorent : <c>Pairs</c>, <c>Accents</c>,
-/// <c>Types</c> et <c>Delay</c> couvrent toute la prose de la période, <c>Deletion</c> toute la frappe, code compris.
-/// </param>
 /// <param name="Accuracy">Précision de la période, sessions de prose ; null sans prose.</param>
 /// <param name="Days">Chaque jour de la période, du plus ancien au plus récent.</param>
 /// <param name="Pairs">
@@ -54,12 +50,13 @@ public sealed record TyposDeletion(long Presses, long Held, long Word, long Word
 /// <param name="Accents">Caractères accentués, dans l'ordre de <see cref="TyposApi.AccentedChars"/>.</param>
 /// <param name="Delay">Délai de détection, cases de 50 ms à 30 s ; médiane null sans faute corrigée.</param>
 public sealed record Typos(
-    string From, string To, bool DayTablesUnfiltered, double? Accuracy, IReadOnlyList<TyposDay> Days, TyposCost Cost,
+    string From, string To, double? Accuracy, IReadOnlyList<TyposDay> Days, TyposCost Cost,
     IReadOnlyList<TyposPair> Pairs, IReadOnlyList<TyposChar> Accents, TyposTypes Types, TimeDistribution Delay, TyposDeletion Deletion);
 
 /// <summary>
 /// Route <c>/api/typos</c> : précision jour par jour, paires confondues, caractères accentués, types de fautes,
-/// délai de détection, coût des corrections et manière d'effacer. Les fautes ne sont analysées qu'en prose.
+/// délai de détection, coût des corrections et manière d'effacer. Les fautes ne sont analysées qu'en prose. Tout suit
+/// les filtres de l'en-tête ; <c>Deletion</c> compte aussi les effacements hors prose.
 /// </summary>
 public static class TyposApi
 {
@@ -79,16 +76,17 @@ public static class TyposApi
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
+        var scope = filter.Where(range);
         var (accuracy, cost) = CostOf(db, filter);
-        var metrics = TypoDayTables.Metrics(db, range);
-        return new Typos(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), filter.HasSessionFilter, accuracy, DaysOf(db, filter),
-            cost, TypoDayTables.Pairs(db, range), TypoDayTables.Accents(db, range), TypoDayTables.Types(metrics),
-            TypoDayTables.Delay(db, range), TypoDayTables.Deletion(metrics));
+        var metrics = TypoDayTables.Metrics(db, scope);
+        return new Typos(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), accuracy, DaysOf(db, filter),
+            cost, TypoDayTables.Pairs(db, scope), TypoDayTables.Accents(db, scope), TypoDayTables.Types(metrics),
+            TypoDayTables.Delay(db, scope), TypoDayTables.Deletion(metrics));
     }
 
     private static string ProseWhere(StatsFilter filter, out object?[] values)
     {
-        (string where, values) = filter.SessionWhere(filter.Range);
+        (string where, values) = filter.Where(filter.Range);
         return where + $" AND kind = {(int)SessionKind.Prose}";
     }
 

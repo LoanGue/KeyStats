@@ -39,7 +39,7 @@ public static class ActivityTitles
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(filter);
-        var (where, values) = filter.SessionWhere(filter.Range);
+        var (where, values) = filter.Where(filter.Range);
         var rows = new List<(long? Id, long Ms)>();
         using (var cmd = db.Command($"SELECT title_id, TOTAL(active_ms) FROM session WHERE {where} AND app_id = $target "
             + "GROUP BY title_id ORDER BY 2 DESC, 1", [.. values, appId]))

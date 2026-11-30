@@ -1,15 +1,11 @@
 // Page Fautes : précision, fautes les plus fréquentes et manière de les corriger (/api/typos).
 
 import { getJson } from "./api.js";
-import { chartCard, drawCharts, unfilteredKeys } from "./chart-card.js";
+import { chartCard, drawCharts } from "./chart-card.js";
 import { el, showEmptyPeriod } from "./states.js";
 import { costCard, deletionCard } from "./typos-cost.js";
 import { total, typesCard } from "./typos-correction.js";
 import { accentsCard, accuracyCard, pairsCard } from "./typos-text.js";
-
-// Les tables par jour ignorent l'application, la nature et le clavier choisis.
-const unfiltered =
-  "Le filtre d'application, de nature ou de clavier ne s'applique pas à cette carte : elle couvre toute la prose de la période.";
 
 /** Rien à montrer : ni prose dans les sessions retenues, ni faute, ni effacement. */
 const isEmpty = (data) =>
@@ -25,18 +21,13 @@ export async function renderTypos(view, ctx) {
     showEmptyPeriod(view, ctx);
     return;
   }
-  const all = data.dayTablesUnfiltered;
-  const footnote = all ? unfiltered : undefined;
   const cards = [
     accuracyCard(data),
-    { ...pairsCard(data.pairs), footnote },
-    { ...accentsCard(data.accents), footnote },
-    { ...typesCard(data.types, data.delay), footnote },
+    pairsCard(data.pairs),
+    accentsCard(data.accents),
+    typesCard(data.types, data.delay),
     costCard(data.cost),
-    {
-      ...deletionCard(data.deletion),
-      footnote: all ? unfilteredKeys : undefined,
-    },
+    deletionCard(data.deletion),
   ].map(chartCard);
   const grid = el("div", "chart-grid");
   grid.append(...cards.map((c) => c.section));

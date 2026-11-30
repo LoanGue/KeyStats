@@ -108,7 +108,7 @@ public static class ActivityApi
     private static void Query(KeyStatsDb db, StatsFilter filter, DayRange range, string columns, string tail,
         Action<Microsoft.Data.Sqlite.SqliteDataReader> row)
     {
-        var (where, values) = filter.SessionWhere(range);
+        var (where, values) = filter.Where(range);
         using var cmd = db.Command($"SELECT {columns} FROM session WHERE {where}{tail}", values);
         using var r = cmd.ExecuteReader();
         while (r.Read()) row(r);

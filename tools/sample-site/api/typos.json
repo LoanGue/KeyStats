@@ -1,7 +1,6 @@
 {
   "from": "2026-11-21",
   "to": "2026-11-27",
-  "dayTablesUnfiltered": false,
   "accuracy": 0.9612,
   "days": [
     {"day": "2026-11-21", "typed": 0, "accuracy": null},

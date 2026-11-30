@@ -19,7 +19,7 @@ public sealed record KeyboardKey(int Code, long Presses, double? ErrorRate, doub
 public sealed record KeyboardDigit(int Digit, long TopRow, long Numpad);
 
 /// <param name="DayTablesUnfiltered">
-/// Vrai avec un filtre d'appli, de nature ou de clavier. Les appuis suivent le filtre de clavier seul ; le taux de faute,
+/// Vrai avec un filtre d'appli, de nature ou de clavier. Les appuis suivent les filtres ; le taux de faute,
 /// la durée d'appui, le délai et les chiffres couvrent toute la période.
 /// </param>
 /// <param name="Presses">Appuis sur toutes les touches, y compris celles absentes de <c>Keys</c>.</param>
@@ -65,7 +65,7 @@ public static class KeyboardApi
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
-        var presses = KeyboardTables.Presses(db, KeyMinuteWhere(clock, filter, range, out var values), values);
+        var presses = KeyboardTables.Presses(db, filter.MinuteWhere(clock, range));
         var errors = KeyboardTables.ErrorRates(db, range);
         var holds = KeyboardTables.HoldMedians(db, range);
         var delays = KeyboardTables.DelayMedians(db, range);
@@ -86,14 +86,16 @@ public static class KeyboardApi
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(filter);
         // Une ligne peut ne compter que des répétitions (presses = 0) : elle ne désigne pas le dernier jour, ni une minute.
-        string where = KeyMinuteWhere(clock, filter, filter.Range, out var values) + " AND key = $key AND presses > 0";
+        var (where, values) = filter.MinuteWhere(clock, filter.Range);
+        where += " AND key = $key AND presses > 0";
         object? last;
         using (var cmd = db.Command("SELECT MAX(ts_min) FROM key_minute WHERE " + where, [.. values, key]))
             last = cmd.ExecuteScalar();
         if (last is not long lastMinute) return new KeyboardMinutes(key, null, []);
         int day = clock.DayKey(lastMinute * 60_000);
         var dayRange = new DayRange(day, day);
-        where = KeyMinuteWhere(clock, filter, dayRange, out values) + " AND key = $key AND presses > 0";
+        (where, values) = filter.MinuteWhere(clock, dayRange);
+        where += " AND key = $key AND presses > 0";
         long midnight = LocalDayClock.MinuteOf(clock.MidnightUtcMs(LocalDayClock.DateOf(day)));
         var minutes = new List<KeyMinute>();
         using (var cmd = db.Command($"SELECT ts_min, SUM(presses) FROM key_minute WHERE {where} GROUP BY ts_min ORDER BY ts_min",
@@ -103,19 +105,5 @@ public static class KeyboardApi
             while (r.Read()) minutes.Add(new KeyMinute((int)(r.GetInt64(0) - midnight), r.GetInt64(1)));
         }
         return new KeyboardMinutes(key, StatsFilter.Iso(day), minutes);
-    }
-
-    /// <summary>Condition sur <c>key_minute</c> : minutes UTC des jours locaux de <paramref name="range"/>, et clavier choisi.</summary>
-    internal static string KeyMinuteWhere(LocalDayClock clock, StatsFilter filter, DayRange range, out object?[] values)
-    {
-        long from = LocalDayClock.MinuteOf(clock.MidnightUtcMs(LocalDayClock.DateOf(range.FromDay)));
-        long to = LocalDayClock.MinuteOf(clock.MidnightUtcMs(LocalDayClock.DateOf(range.ToDay).AddDays(1)));
-        if (filter.DeviceId is not { } device)
-        {
-            values = [from, to];
-            return "ts_min >= $from AND ts_min < $to";
-        }
-        values = [from, to, device];
-        return "ts_min >= $from AND ts_min < $to AND device_id = $device";
     }
 }
