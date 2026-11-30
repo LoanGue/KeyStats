@@ -44,6 +44,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `tests/KeyStats.Core.Tests`: `SampleSiteFixturesTests` reads every file of
+  `tools/sample-site/api` with the generated JSON contexts, refusing unknown
+  and missing required fields, and checks that each file has its response
+  type, so a change to a response record cannot leave its sample behind
+  (#479).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: the agent writes the last failed
   nightly backup into the `backup_failure` meta key of the database (UTC time
   and a short code, never a path or a message), and the next successful backup
