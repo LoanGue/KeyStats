@@ -337,4 +337,36 @@ public sealed class RingPumpTests
         Assert.Equal(DayReplay.Done, new HistoryReplay(db, clock, AnalysisSettings.Default).Replay(20261102, master).Outcome);
         Assert.Equal(live, tmp.Count(capitals));
     }
+
+    [Fact]
+    public void Base_rouverte_sur_un_autre_fichier_appareils_relus_dans_celui_ci()
+    {
+        using var tmp = new TempDb();
+        using var restored = new TempDb();
+        var clock = new LocalDayClock(TimeZoneInfo.Utc);
+        var db = tmp.Db;
+        var devices = new DeviceRegistry(() => db);
+        devices.Publish(1, new DeviceInfo([1, 2, 3], "Clavier intégré", 1));
+        var ring = new EventRing(512);
+        var channel = new FocusChannel();
+        var rec = new Recorder(tmp.Db, null, clock, Typist.Start);
+        // Restauration pendant que l'agent tourne : la base rouverte est un autre fichier.
+        var pump = new RingPump(ring, channel, rec, reopen: ms =>
+        {
+            db = restored.Db;
+            return new Recorder(restored.Db, null, clock, ms);
+        }, devices: devices);
+        channel.Publish(Focus(Typist.Start, "winword.exe"), ring);
+        long end = Write(ring, Text, Typist.Start + 10);
+        pump.Drain();
+        tmp.Db.MarkFaultedForTests();
+        pump.Tick(end + RingPump.TickLagMs + 1000);
+        Assert.NotSame(rec, pump.Recorder);
+
+        end = Write(ring, Text, end + 10_000);
+        pump.Drain();
+        Assert.True(pump.Close(end + 1000));
+
+        Assert.Equal(1, restored.Count("SELECT COUNT(*) FROM session s JOIN device d ON d.id = s.device_id WHERE d.label = 'Clavier intégré'"));
+    }
 }
