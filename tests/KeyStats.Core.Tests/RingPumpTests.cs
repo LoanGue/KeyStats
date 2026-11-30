@@ -1,4 +1,5 @@
 using KeyStats.Core.Analysis;
+using KeyStats.Core.Crypto;
 using KeyStats.Core.Focus;
 using KeyStats.Core.Input;
 using KeyStats.Core.Recording;
@@ -198,11 +199,14 @@ public sealed class RingPumpTests
         Assert.Equal(batches + 1, rec.Counters.Batches);
     }
 
-    private sealed class Reopener(TempDb tmp, LocalDayClock clock) : IDisposable
+    private sealed class Reopener(TempDb tmp, LocalDayClock clock, MasterKey? master = null) : IDisposable
     {
         private readonly List<KeyStatsDb> _opened = [];
         public int Calls;
         public bool Fail;
+
+        public static RawArchiveWriter? Archive(KeyStatsDb db, MasterKey? master) =>
+            master is null ? null : new RawArchiveWriter(db, master.PublicKey, new TitleHasher(TitleHasher.NewKey()));
 
         public Recorder Open(long nowMs)
         {
@@ -210,7 +214,7 @@ public sealed class RingPumpTests
             if (Fail) throw new IOException();
             var db = KeyStatsDb.Open(tmp.DbPath);
             _opened.Add(db);
-            return new Recorder(db, null, clock, nowMs);
+            return new Recorder(db, Archive(db, master), clock, nowMs);
         }
 
         public void Dispose() => _opened.ForEach(db => db.Dispose());
@@ -295,5 +299,42 @@ public sealed class RingPumpTests
         Assert.Equal(2, reopener.Calls);
         Assert.NotSame(rec, pump.Recorder);
         Assert.Equal(1, pump.Counters.Reopens);
+    }
+
+    [Fact]
+    public void Verr_Maj_appuye_dans_une_appli_exclue_reporte_apres_une_reouverture()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var clock = new LocalDayClock(TimeZoneInfo.Utc);
+        using var reopener = new Reopener(tmp, clock, master);
+        var ring = new EventRing(512);
+        var channel = new FocusChannel();
+        var rec = new Recorder(tmp.Db, Reopener.Archive(tmp.Db, master), clock, Typist.Start);
+        var pump = new RingPump(ring, channel, rec, reopen: reopener.Open);
+        Assert.True(rec.RecordStart(Typist.Start));
+        channel.Publish(Focus(Typist.Start, "winword.exe"), ring);
+        long end = Write(ring, Text, Typist.Start + 10);
+        channel.Publish(Focus(end + 100, "keepass.exe", FocusState.NewWindow | FocusState.Excluded), ring);
+        var caps = new Typist(end + 200).Key(KeyCode.CapsLock);
+        foreach (var e in caps.Events) Assert.True(ring.TryWrite(e));
+        pump.Drain();
+        tmp.Db.MarkFaultedForTests();
+        pump.Tick(caps.Ms + RingPump.TickLagMs + 100);
+        Assert.NotSame(rec, pump.Recorder);
+
+        long now = caps.Ms + 1000;
+        channel.Publish(Focus(now, "winword.exe"), ring);
+        end = Write(ring, Text, now + 10);
+        pump.Drain();
+        Assert.True(pump.Close(end + 1000));
+
+        string capitals = $"SELECT coalesce(SUM(value), 0) FROM day_metric WHERE metric = {(int)DayMetric.CapsLockCapitals}";
+        long live = tmp.Count(capitals);
+        Assert.True(live > 0);
+        // Le rejeu relit le report des verrous dans le brut, sur une connexion saine.
+        using var db = KeyStatsDb.Open(tmp.DbPath);
+        Assert.Equal(DayReplay.Done, new HistoryReplay(db, clock, AnalysisSettings.Default).Replay(20261102, master).Outcome);
+        Assert.Equal(live, tmp.Count(capitals));
     }
 }

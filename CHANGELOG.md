@@ -539,6 +539,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: a database reopened after a fault keeps the Caps Lock and
+  Num Lock state, and a lock change made in an excluded app before the fault
+  is still written to the raw stream at the next recorded window (#565).
 - `KeyStats.Agent`: the nightly backup checks the folder before its first
   copy into it (#558). A `keystats.db` holding another database there (a
   `backupFolder` edited by hand in `settings.json`) is never written: the
