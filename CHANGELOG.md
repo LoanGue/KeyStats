@@ -539,6 +539,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: identified keyboards and mice get ids from 1000 up, so
+  none takes the run-local number that old raw events (mouse clicks among
+  them) still carry (#570).
 - `KeyStats.Core`: a database reopened after a fault keeps the Caps Lock and
   Num Lock state, and a lock change made in an excluded app before the fault
   is still written to the raw stream at the next recorded window (#565).

@@ -148,6 +148,12 @@ public sealed partial class KeyStatsDb : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Premier id d'un appareil identifié. Avant l'identification, le brut portait le numéro d'appareil de
+    /// l'exécution (1, 2, 3… par ordre d'apparition, souris comprises) : aucun appareil identifié ne le reprend.
+    /// </summary>
+    public const int FirstDeviceId = 1000;
+
     /// <summary>Clavier ou souris, reconnu par l'empreinte de son identifiant matériel.</summary>
     public int GetOrAddDevice(byte[] hwHash, string label, int kind)
     {
@@ -155,7 +161,10 @@ public sealed partial class KeyStatsDb : IDisposable
         {
             if (find.ExecuteScalar() is long found) return (int)found;
         }
-        using var add = Command("INSERT INTO device(label, kind, hw_hash) VALUES($l, $k, $h) RETURNING id", label, kind, hwHash);
+        using var add = Command($"""
+            INSERT INTO device(id, label, kind, hw_hash)
+            VALUES((SELECT max(coalesce(max(id), 0) + 1, {FirstDeviceId}) FROM device), $l, $k, $h) RETURNING id
+            """, label, kind, hwHash);
         return (int)(long)add.ExecuteScalar()!;
     }
 

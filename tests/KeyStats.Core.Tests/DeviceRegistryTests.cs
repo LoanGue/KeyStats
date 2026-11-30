@@ -2,6 +2,7 @@ using KeyStats.Core.Analysis;
 using KeyStats.Core.Focus;
 using KeyStats.Core.Input;
 using KeyStats.Core.Recording;
+using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Tests;
 
@@ -120,6 +121,19 @@ public sealed class DeviceRegistryTests
         Assert.True(laptop > 2);
         Assert.Equal(1, tmp.Count("SELECT COUNT(*) FROM session WHERE device_id = 1"));
         Assert.Equal(1, tmp.Count($"SELECT COUNT(*) FROM session WHERE device_id = {laptop}"));
+    }
+
+    [Fact]
+    public void Premier_appareil_identifie_au_dessus_des_anciens_numeros_de_la_capture()
+    {
+        // Les clics de l'ancien brut gardent leur numéro d'exécution (souvent 2) : aucun appareil identifié ne le reprend.
+        using var tmp = new TempDb();
+        var registry = new DeviceRegistry(() => tmp.Db);
+        registry.Publish(1, Laptop);
+        registry.Publish(2, External);
+
+        Assert.Equal(KeyStatsDb.FirstDeviceId, registry.Resolve(1, 0));
+        Assert.Equal(KeyStatsDb.FirstDeviceId + 1, registry.Resolve(2, 0));
     }
 
     private static long RecordSession(TempDb tmp, DeviceRegistry? devices, long startMs)
