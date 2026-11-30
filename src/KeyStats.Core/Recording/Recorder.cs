@@ -131,7 +131,7 @@ public sealed class Recorder
         // Commit raté : l'id désigne une ligne annulée, le brut ne doit pas s'y rattacher.
         _focusId = ok ? focusId : null;
         _countersOnly = change.Flags.CountersOnly();
-        if (_locks.TakeOwed(!_countersOnly && _focusId is not null && !_pauses.External))
+        if (_locks.TakeOwed(!_countersOnly && _focusId is not null && !_pauses.External, Analyzer.Locks))
             OnEvent(new InputEvent(change.Ms, EventKind.Locks, 0, 0, (byte)Analyzer.Locks));
     }
 

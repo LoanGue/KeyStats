@@ -15,18 +15,25 @@ internal sealed class LockReport
     private LockKeys _atEntry;
     // Changement de verrous pas encore écrit dans le brut : reporté jusqu'à une fenêtre qui l'accepte.
     private bool _owed;
+    // Sortie d'une fenêtre exclue en cours : le report n'est dû qu'une fois la ligne de la nouvelle fenêtre écrite.
+    private bool _leaving;
 
-    /// <summary>Changement de fenêtre : retient l'état à l'entrée d'une fenêtre exclue, et un changement à sa sortie.</summary>
+    /// <summary>Changement de fenêtre, avant l'écriture de sa ligne : retient l'état à l'entrée d'une fenêtre exclue.</summary>
     public void Enter(bool countersOnly, LockKeys locks)
     {
-        if (_inCountersOnlyWindow && !countersOnly && locks != _atEntry) _owed = true;
+        _leaving = _inCountersOnlyWindow && !countersOnly;
         if (!_inCountersOnlyWindow && countersOnly) _atEntry = locks;
         _inCountersOnlyWindow = countersOnly;
     }
 
-    /// <summary>Vrai si un report est dû et que la fenêtre l'accepte ; il est alors considéré comme écrit.</summary>
-    public bool TakeOwed(bool accepted)
+    /// <summary>
+    /// Après l'écriture de la ligne : vrai si un report est dû et que la fenêtre l'accepte ; il est alors
+    /// considéré comme écrit. Une sortie de fenêtre exclue n'en crée un que si les verrous ont changé.
+    /// </summary>
+    public bool TakeOwed(bool accepted, LockKeys locks)
     {
+        if (_leaving && locks != _atEntry) _owed = true;
+        _leaving = false;
         if (!_owed || !accepted) return false;
         _owed = false;
         return true;
