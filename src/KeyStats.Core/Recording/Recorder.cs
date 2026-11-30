@@ -34,12 +34,7 @@ public sealed class Recorder
     private long _rawFocusId;
     // Tant qu'aucune fenêtre n'est connue, on ne garde pas de brut : il pourrait venir d'une appli exclue.
     private bool _countersOnly = true;
-    // Dernière fenêtre exclue ou champ de mot de passe, d'après ses drapeaux (pas avant la première fenêtre).
-    private bool _inCountersOnlyWindow;
-    // Verrous à l'entrée de cette fenêtre : seul un changement pendant son passage est reporté dans le brut.
-    private LockKeys _locksAtCountersOnlyEntry;
-    // État des verrous pas encore écrit dans le brut (un changement, ou la reprise après une réouverture) : reporté jusqu'à une fenêtre qui l'accepte.
-    private bool _locksOwed;
+    private readonly LockReport _lockReport = new();
     private long _lastWriteMs;
     private long _batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped;
     // Début du refus continu de la base, long.MinValue tant que la dernière écriture a réussi.
@@ -107,9 +102,7 @@ public sealed class Recorder
     public void OnFocus(FocusChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        bool leavingCountersOnly = _inCountersOnlyWindow && !change.Flags.CountersOnly();
-        if (!_inCountersOnlyWindow && change.Flags.CountersOnly()) _locksAtCountersOnlyEntry = Analyzer.Locks;
-        _inCountersOnlyWindow = change.Flags.CountersOnly();
+        _lockReport.Enter(change.Flags.CountersOnly(), Analyzer.Locks);
         // Fermé par défaut : si quoi que ce soit échoue plus bas, rien de cette fenêtre n'entre dans le brut.
         _countersOnly = true;
         _focusId = null;
@@ -138,14 +131,8 @@ public sealed class Recorder
         // Commit raté : l'id désigne une ligne annulée, le brut ne doit pas s'y rattacher.
         _focusId = ok ? focusId : null;
         _countersOnly = change.Flags.CountersOnly();
-        // Verr. Maj ou Verr. Num appuyés dans la fenêtre exclue n'ont rien laissé dans le brut : le recalcul relit leur état
-        // ici, ou à la prochaine fenêtre enregistrée si la ligne de focus a échoué ou si une pause est en cours.
-        if (leavingCountersOnly && Analyzer.Locks != _locksAtCountersOnlyEntry) _locksOwed = true;
-        if (_locksOwed && !_countersOnly && _focusId is not null && !_pauses.External)
-        {
-            _locksOwed = false;
+        if (_lockReport.TakeOwed(!_countersOnly && _focusId is not null && !_pauses.External, Analyzer.Locks))
             OnEvent(new InputEvent(change.Ms, EventKind.Locks, 0, 0, (byte)Analyzer.Locks));
-        }
     }
 
     /// <summary>
@@ -155,9 +142,8 @@ public sealed class Recorder
     public void TakeLocksFrom(Recorder previous, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(previous);
-        var locks = previous.Analyzer.Locks;
-        Analyzer.Process(new InputEvent(nowMs, EventKind.Locks, 0, 0, (byte)locks));
-        _locksOwed = true;
+        Analyzer.Process(new InputEvent(nowMs, EventKind.Locks, 0, 0, (byte)previous.Analyzer.Locks));
+        _lockReport.OweAfterReopen();
     }
 
     /// <summary>Appelé quand la file est vide : conclut ce qui doit l'être et écrit toutes les 60 s.</summary>
