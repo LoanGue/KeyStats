@@ -10,6 +10,7 @@ namespace KeyStats.Core.Tests;
 /// <summary>
 /// Les données d'exemple de <c>tools/sample-site/api</c> suivent les réponses de Core : chaque fichier
 /// se relit strictement avec le contexte JSON généré, sans champ inconnu ni champ requis absent.
+/// Un paramètre de constructeur qui a une valeur par défaut n'est pas requis : son absence passe.
 /// </summary>
 public sealed class SampleSiteFixturesTests
 {
