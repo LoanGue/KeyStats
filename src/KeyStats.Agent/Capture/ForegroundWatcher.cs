@@ -26,12 +26,13 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
 
     private readonly FocusTracker _tracker = new(exclusions);
     private readonly TitleDebounce _titles = new();
+    private readonly AppProductNames _products = new();
     private readonly HostedAppResolver _hosted = new((nint)(delegate* unmanaged<nint, uint, nuint, uint, void>)&OnHostedRetry);
     private nuint _titleTimer;
     private FocusCounters _counters;
     private nint _foregroundHook, _nameHook, _window;
     private uint _pid = uint.MaxValue; // aucun processus lu
-    private string _exe = "";
+    private string _exe = "", _path = "";
     private bool _elevated, _excluded;
 
     public FocusCounters Counters => _counters;
@@ -130,7 +131,8 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         string title = _excluded ? "" : ReadTitle(hwnd);
         uint owner = _hosted.HostedPid != 0 ? _hosted.HostedPid : pid;
         long now = clock.NowMs();
-        if (_tracker.Observe(new ForegroundWindow(now, hwnd, (int)owner, _exe, title, _elevated)) is { } change) Route(change, now);
+        string? product = _exe.Length > 0 ? _products.Lookup(_path) : null;
+        if (_tracker.Observe(new ForegroundWindow(now, hwnd, (int)owner, _exe, title, _elevated, product)) is { } change) Route(change, now);
     }
 
     /// <summary>Publie le changement, ou le retient et arme la minuterie s'il ne touche que le titre.</summary>
@@ -241,7 +243,7 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
     /// </summary>
     private void ReadProcess(uint pid)
     {
-        _exe = "";
+        _exe = _path = "";
         nint process = Process32.OpenProcess(Process32.PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if (process == 0)
         {
@@ -252,7 +254,10 @@ internal sealed unsafe class ForegroundWatcher(FocusChannel channel, ExclusionLi
         char* path = stackalloc char[PathMax];
         uint size = PathMax;
         if (Process32.QueryFullProcessImageName(process, 0, path, &size) != 0)
-            _exe = Path.GetFileName(new string(path, 0, (int)size));
+        {
+            _path = new string(path, 0, (int)size);
+            _exe = Path.GetFileName(_path);
+        }
         _elevated = IsElevated(process);
         _ = Process32.CloseHandle(process);
     }

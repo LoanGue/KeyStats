@@ -44,6 +44,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Agent`: the product name of each application (`FileDescription`,
+  else `ProductName`, from the executable's version information) is read off
+  the capture thread, once per executable and agent run, and stored in the
+  new `app.name` column (schema version 5) when the agent next sees the app
+  (#621). It never comes from a window title.
 - `KeyStats.Core`: `/api/overview` returns `spread`, the standard deviation
   from one session to the next of the real speed (`realWpmSd`, weighted by
   duration) and of text accuracy (`accuracySd`, weighted by typed
