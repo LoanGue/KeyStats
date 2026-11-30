@@ -57,3 +57,20 @@ test("a year of days drops the point marks, a month keeps them", () => {
   assert.equal(marked(365), false);
   assert.equal(marked(30), true);
 });
+
+test("writing time is plotted in minutes and written like other durations", () => {
+  const points = [
+    { ...day("2026-11-26", 55), writingMs: 5_400_000 },
+    { ...day("2026-11-27", 57), writingMs: 2_520_000 },
+  ];
+  const option = chartOption(points, "temps", grains.jour);
+  assert.deepEqual(option.series[0].data, [90, 42]);
+  assert.equal(option.yAxis.name, "min");
+  const tick = option.yAxis.axisLabel.formatter;
+  assert.equal(tick(0), "0\u00a0min");
+  assert.equal(tick(90), "1\u00a0h\u00a030\u00a0min");
+  assert.equal(
+    option.tooltip.formatter([{ dataIndex: 1 }]),
+    "<b>vendredi 27 novembre 2026</b><br>42\u00a0min",
+  );
+});

@@ -2,7 +2,7 @@
 
 import { chartFailed, describedBy, fillTable } from "./chart-card.js";
 import { baseOption, loadCharts, mount, token, valueAxis } from "./charts.js";
-import { dayTick, isoDayLong, isoWeek, nf1 } from "./format.js";
+import { dayTick, duration, isoDayLong, isoWeek, nf1 } from "./format.js";
 import { el } from "./states.js";
 
 // Mesures de la courbe : valeur d'un jour ou d'une semaine (null = aucune session), unité et légende.
@@ -23,10 +23,12 @@ const measures = {
   },
   temps: {
     label: "Temps d'écriture",
-    unit: "heures",
+    unit: "min",
     legend: "Temps passé à écrire, pauses exclues",
-    of: (w) => Math.round((w.writingMs / 3600000) * 10) / 10,
-    format: (v) => `${nf1.format(v)}\u00a0h`,
+    of: (w) => Math.round(w.writingMs / 60000),
+    // Minutes écrites comme ailleurs : « 42 min », « 1 h 30 min » ; zéro reste « 0 min » sur l'axe.
+    format: (v) => (v === 0 ? `0\u00a0min` : duration(v * 60000)),
+    ownTicks: true,
   },
 };
 let measure = "vitesse";
@@ -87,7 +89,11 @@ export function chartOption(points, id, g) {
       axisTick: { show: false },
       axisLabel: { color: token("--muted"), fontSize: 12 },
     },
-    yAxis: valueAxis({ name: m.unit, scale: id !== "temps" }),
+    yAxis: valueAxis({
+      name: m.unit,
+      scale: id !== "temps",
+      ...(m.ownTicks && { minInterval: 1, axisLabel: { formatter: m.format } }),
+    }),
     tooltip: {
       ...base.tooltip,
       trigger: "axis",
