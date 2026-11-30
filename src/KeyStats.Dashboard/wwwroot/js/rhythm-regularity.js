@@ -82,7 +82,9 @@ export function regularityCard(g, pauseMs) {
     note:
       "Un accroc est un arrêt au milieu d'un mot au moins trois fois plus long que l'intervalle médian de la session, " +
       `400 ms au minimum ; une hésitation, le même arrêt avant la première lettre d'un mot. ${pauses(pauseMs)} ` +
-      "L'écart habituel dit de combien les intervalles s'éloignent d'ordinaire de la médiane, à 10 % près environ.",
+      "L'écart habituel dit de combien les intervalles s'éloignent d'ordinaire de la médiane, à 10 % près environ. " +
+      "Seules les sessions de texte comptent, pas celles de code ni les mixtes. " +
+      "Les jours enregistrés avant cette règle gardent leurs anciennes valeurs jusqu'à un recalcul de l'historique depuis le brut.",
     className: "rhythm-regularity",
     wide: true,
   };
@@ -90,8 +92,9 @@ export function regularityCard(g, pauseMs) {
     return {
       ...card,
       empty:
-        "Aucun rythme mesuré sur cette période : il faut une session d'écriture d'au moins 20 enchaînements dans des mots. " +
-        "Les jours plus anciens que la mesure se remplissent par un recalcul de l'historique.",
+        "Aucun rythme mesuré sur cette période : il faut une session de texte d'au moins 20 enchaînements dans des mots ; " +
+        "les sessions de code et mixtes ne comptent pas. " +
+        "Les jours plus anciens que la mesure se remplissent par un recalcul de l'historique depuis le brut.",
     };
   const days = g.days;
   return {
