@@ -490,6 +490,14 @@ All notable changes to this project are documented here. The format follows
   served, in place of `day`; the curve is a circular Gaussian density
   (20-minute standard deviation) in presses per hour, averaged over those
   days.
+- `KeyStats.Dashboard`: numbers and charts visibly animate (#624). Key
+  figures (overview tiles, speed peak, typo, letter, rhythm and key tiles)
+  count up from zero to their value in 800 ms with an ease-out, on page
+  arrival and after a filter change, keeping the French number format;
+  durations count in minutes and the final text is the exact one. Charts
+  draw in over 800 ms and move to new values in 700 ms (instead of 300 ms
+  and 250 ms). Nothing moves under `prefers-reduced-motion: reduce`.
+
 - `KeyStats.Dashboard`: chart values show without aiming at the curve (#626).
   Line and bar charts open their tooltip as soon as the pointer is over the
   plot, following the horizontal axis, and a dashed cross pointer labels the

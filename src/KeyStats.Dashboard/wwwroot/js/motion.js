@@ -1,5 +1,7 @@
 // Transitions de la vue (motion.css) : estompage pendant un rechargement, puis entrée du nouveau contenu.
 
+import { countUp } from "./count-up.js";
+
 /** Cartes décalées au plus : au-delà, elles entrent avec la dernière, la lecture n'attend pas. */
 export const MAX_STAGGER = 5;
 /** Durée après laquelle les classes d'entrée sont retirées : un rendu partiel ne rejoue pas l'animation. */
@@ -15,7 +17,8 @@ export function markRefreshing(view) {
 
 /**
  * Nouveau contenu en place. page vrai : arrivée sur une page, les cartes entrent l'une après
- * l'autre ; sinon, le contenu apparaît d'un fondu.
+ * l'autre ; sinon, le contenu apparaît d'un fondu. Dans les deux cas, les chiffres clés montent
+ * jusqu'à leur valeur (count-up.js).
  */
 export function playEntrance(view, page) {
   clearTimeout(timers.get(view));
@@ -27,6 +30,7 @@ export function playEntrance(view, page) {
   // Lecture de mise en page : l'animation repart même si la classe vient d'être retirée.
   void view.offsetWidth;
   view.classList.add(page ? ENTER[0] : ENTER[1]);
+  countUp(view);
   timers.set(
     view,
     setTimeout(() => view.classList.remove(...ENTER), ENTRANCE_MS),
