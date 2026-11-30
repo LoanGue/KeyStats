@@ -14,14 +14,16 @@ function relative(now, before) {
   return signed(pct, `${Math.abs(pct)}\u202f%`);
 }
 
+/** Précision sous le nombre de touches : une frappe hors session n'a pas de nature, un filtre de nature l'écarte. */
+export const keysNote = (filters) =>
+  filters.kind ? "appuis dans les sessions de cette nature" : "appuis";
+
 // Chaque indicateur : libellé, valeur affichée, précision sous la valeur (selon les filtres), écart avec la période précédente.
 const figures = [
   {
     label: "Touches",
     value: (t) => nf.format(t.keys),
-    // Une frappe hors session n'a pas de nature : sous ce filtre, seules celles des sessions comptent.
-    note: (t, filters) =>
-      filters.kind ? "appuis dans les sessions de cette nature" : "appuis",
+    note: (t, filters) => keysNote(filters),
     delta: (t, p) => relative(t.keys, p.keys),
   },
   {
