@@ -488,6 +488,12 @@ All notable changes to this project are documented here. The format follows
   vertical axis with the value at the pointer's height, written like the
   ticks. The session and accuracy scatters keep the tooltip of the hovered
   point and gain the same cross pointer with its labels.
+- `KeyStats.Core`, `KeyStats.Dashboard`: the Vue d'ensemble progression
+  curve shows speed, accuracy or writing time day by day by default, with
+  the weekly curve one click away (#623). `/api/overview` gains `days`, the
+  days of the selected period (at least the last 7, the last one in
+  progress), and its `weeks` now cover the whole period, at least the last
+  12. Past about two months of days, the curve drops its point marks.
 
 - `KeyStats.Dashboard`: on the Clavier heatmap, the Taux de faute, Durée
   d'appui and Lenteur measures color keys on a logarithmic scale, so 10 %

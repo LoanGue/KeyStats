@@ -51,6 +51,11 @@
   font-size: 13px;
   color: var(--muted);
 }
+.progress-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
 .progress-chart {
   height: 300px;
 }

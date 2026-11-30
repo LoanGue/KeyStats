@@ -84,12 +84,12 @@ function renderFigures(current, previous, filters) {
 export async function renderOverview(view, ctx) {
   const data = await getJson(`/api/overview${ctx.query}`);
   if (!ctx.isCurrent()) return;
-  const { current, previous, weeks } = data;
+  const { current, previous } = data;
   if (!current.keys && !current.sessions) {
     showEmptyPeriod(view, ctx);
     return;
   }
-  const progress = renderProgress(weeks);
+  const progress = renderProgress(data);
   view.replaceChildren(
     renderFigures(current, previous, ctx.filters),
     progress.section,
