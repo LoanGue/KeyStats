@@ -596,6 +596,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: a session opened while its keyboard could not be saved
+  in the `device` table (database refusing writes) takes the first device
+  that resolves, so the session detail finds its later keystrokes (#580).
 - `KeyStats.Core`: after a database reopen, the Caps Lock and Num Lock
   state is always written to the raw stream at the next recorded window, so a
   lock change lost with the faulted batch no longer makes a recompute differ
