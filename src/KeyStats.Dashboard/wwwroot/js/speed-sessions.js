@@ -16,11 +16,18 @@ import {
   duration,
   escapeHtml,
   nf,
+  nf1,
   pct,
   sessionCount,
   wpm,
 } from "./format.js";
-import { median, SPEED_BIN as BIN, speedBins } from "./speed-stats.js";
+import { DHAKAL_2018 } from "./reading-key.js";
+import {
+  median,
+  quantile,
+  SPEED_BIN as BIN,
+  speedBins,
+} from "./speed-stats.js";
 import { el } from "./states.js";
 
 const WINDOW = 10; // sessions de la médiane glissante
@@ -278,6 +285,11 @@ export function distributionCard(sessions) {
     title: "Répartition des vitesses",
     note: "Nombre de sessions par tranche de vitesse ; la pointe est la meilleure fenêtre de 30\u00a0s.",
     aside: peakAside(peak),
+    key: {
+      sense: "up",
+      spread: `la moitié des sessions entre ${nf.format(Math.round(quantile(speeds, 0.25)))} et ${wpm(quantile(speeds, 0.75))}`,
+      reference: `${nf1.format(DHAKAL_2018.wpm.mean)}\u00a0±\u00a0${nf1.format(DHAKAL_2018.wpm.sd)}\u00a0mots/min`,
+    },
     label: `Histogramme des vitesses par tranche de ${BIN}\u00a0mots/min ; médiane ${wpm(mid)}${peak == null ? "" : `, pointe ${wpm(peak)}`}`,
     headers: ["Vitesse réelle", "Sessions"],
     rows: bins.flatMap((n, i) => (n ? [[range(i), nf.format(n)]] : [])),

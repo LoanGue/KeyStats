@@ -3,6 +3,7 @@
 import { baseOption, token, valueAxis } from "./charts.js";
 import { dayLong, dayTick, nf, nf1, pct, shortDelay } from "./format.js";
 import { figure } from "./rhythm-hold.js";
+import { readingKey } from "./reading-key.js";
 import { el } from "./states.js";
 
 const dateOf = (iso) => new Date(`${iso}T12:00:00`);
@@ -16,6 +17,7 @@ function figures(g) {
     figure("Accrocs", rate(g.hitches, g.intervals)),
     figure("Hésitations avant un mot", rate(g.hesitations, g.wordStarts)),
     figure("Écart habituel", spread(g.spread)),
+    readingKey({ sense: "↓ plus bas = mieux, pour les trois" }),
   );
   return box;
 }

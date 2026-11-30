@@ -21,12 +21,19 @@ export const SOURCE =
 
 const SENSE = { up: "↑ plus haut = mieux", down: "↓ plus bas = mieux" };
 
-/** Écart type d'échantillon (n − 1) ; null sous deux valeurs. */
-export function sd(values) {
-  if (values.length < 2) return null;
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const squares = values.reduce((a, v) => a + (v - mean) ** 2, 0);
-  return Math.sqrt(squares / (values.length - 1));
+/**
+ * Écart type pondéré autour de la moyenne pondérée, comme /api/overview : chaque valeur pèse comme dans
+ * la moyenne affichée (weights, 1 par défaut). null sous deux valeurs.
+ */
+export function sd(values, weights = values.map(() => 1)) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (values.length < 2 || total <= 0) return null;
+  const mean = values.reduce((a, v, i) => a + v * weights[i], 0) / total;
+  const squares = values.reduce(
+    (a, v, i) => a + weights[i] * (v - mean) ** 2,
+    0,
+  );
+  return Math.sqrt(squares / total);
 }
 
 /**

@@ -10,6 +10,14 @@ export function median(values) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
+/** Quantile q (0 à 1) de valeurs non vides, interpolé entre les deux plus proches, comme median. */
+export function quantile(values, q) {
+  const s = [...values].sort((a, b) => a - b);
+  const at = (s.length - 1) * q;
+  const lo = Math.floor(at);
+  return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (at - lo);
+}
+
 /** Sessions par tranche de width mots/min, de la tranche de la plus lente (début lo)
  * à celle de la plus rapide. speeds n'est jamais vide : la page Vitesse ne trace rien sans session. */
 export function speedBins(speeds, width = SPEED_BIN) {

@@ -2,7 +2,10 @@
 
 import { binsOption, span, trimBins } from "./bins.js";
 import { nf, pct, shortDelay as ms } from "./format.js";
+import { DHAKAL_2018, readingKey } from "./reading-key.js";
 import { el } from "./states.js";
+
+const { holdMs, rollover } = DHAKAL_2018;
 
 const presses = (n) => `${nf.format(n)} appui${n > 1 ? "s" : ""}`;
 
@@ -39,6 +42,11 @@ function overlap(charPresses, overlaps) {
       "Part des appuis où la touche suivante est enfoncée avant que la précédente soit relâchée.",
     ),
     schema,
+    // L'étude de référence trouve ce taux lié à la vitesse (r = 0,73), sans en faire un but.
+    readingKey({
+      sense: "↑ plus haut chez les plus rapides",
+      reference: `${nf.format(rollover.mean * 100)}\u00a0±\u00a0${nf.format(rollover.sd * 100)}\u00a0%`,
+    }),
   );
   return box;
 }
@@ -50,6 +58,15 @@ export function holdCard(hold, charPresses, overlaps) {
     note: "Temps entre l'enfoncement et le relâchement.",
     className: "rhythm-hold",
     aside: figure("Médiane", median),
+    // Repère : moyenne par personne dans l'étude, à côté de la médiane des appuis de l'utilisateur.
+    key: {
+      sense: "↓ un peu plus court chez les plus rapides",
+      spread:
+        hold.q1Ms == null
+          ? null
+          : `la moitié des appuis entre ${nf.format(Math.round(hold.q1Ms))} et ${ms(hold.q3Ms)}`,
+      reference: `${nf.format(Math.round(holdMs.mean))}\u00a0±\u00a0${nf.format(Math.round(holdMs.sd))}\u00a0ms en moyenne par personne`,
+    },
     after: overlap(charPresses, overlaps),
   };
   const bins = trimBins(hold.bins);

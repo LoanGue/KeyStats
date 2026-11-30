@@ -36,7 +36,9 @@ test("a missing part is left out and a free sense is written as given", () => {
   ]);
 });
 
-test("sd is the sample standard deviation, null under two values", () => {
-  assert.equal(sd([2, 4, 4, 4, 5, 5, 7, 9]), Math.sqrt(32 / 7));
+test("sd weighs each value like the mean it surrounds, null under two values", () => {
+  assert.equal(sd([2, 4, 4, 4, 5, 5, 7, 9]), 2);
+  assert.equal(sd([0, 1], [3, 1]), Math.sqrt(0.1875));
   assert.equal(sd([3]), null);
+  assert.equal(sd([1, 2], [0, 0]), null);
 });
