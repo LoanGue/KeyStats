@@ -55,8 +55,9 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         var settings = AgentSettings.Load(dbPath, "start").Settings;
         var ring = new EventRing(4096);
         var focus = new FocusChannel();
-        _capture = new RawInputCapture(ring, _signal, focus, settings.Exclusions());
         _storage = AgentStorage.Open(dbPath);
+        var devices = new DeviceRegistry(() => _storage.Db);
+        _capture = new RawInputCapture(ring, _signal, focus, settings.Exclusions(), devices);
         _live = new LiveMeter(settings.Analysis);
         _dayClock = new LocalDayClock(_zone);
         _analysis = settings.Analysis;
@@ -68,7 +69,7 @@ internal sealed class AgentHost : ISessionEvents, IDisposable
         _pauses = new PauseSources(_commands);
         _tray = new TrayController(_pauses, Now, () => _zone, t => Apply(t), ms => _overlay.ShowNote(LiveDisplay.Snooze(ms)),
             () => _overlay.Enabled, OnTrayCommand);
-        _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands, ReopenRecorder), _capture.Clock, _signal);
+        _loop = new AnalysisLoop(new RingPump(ring, focus, recorder, _commands, ReopenRecorder, devices), _capture.Clock, _signal);
         _backup = new BackupScheduler(dbPath, settings.BackupFolder, () => Volatile.Read(ref _zone), DiagnosticLog.PathFor(dbPath));
     }
 

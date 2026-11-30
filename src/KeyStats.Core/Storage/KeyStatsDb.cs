@@ -159,6 +159,26 @@ public sealed partial class KeyStatsDb : IDisposable
         return (int)(long)add.ExecuteScalar()!;
     }
 
+    /// <summary>
+    /// Avant l'identification des appareils, sessions et <c>key_minute</c> portaient un numéro propre à l'exécution,
+    /// sans ligne <c>device</c>. Tant que la table est vide, chacun de ces numéros reçoit la sienne, pour que le
+    /// premier appareil enregistré n'hérite pas de cet historique sous le même id.
+    /// </summary>
+    public void AdoptUnknownDevices()
+    {
+        using (var any = Command("SELECT EXISTS (SELECT 1 FROM device)"))
+        {
+            if (any.ExecuteScalar() is long and not 0) return;
+        }
+        using var adopt = Command("""
+            INSERT INTO device(id, label, kind, hw_hash)
+            SELECT d, 'Clavier ' || d || ' (avant identification)', 1, CAST('before-identification-' || d AS BLOB)
+            FROM (SELECT device_id AS d FROM session UNION SELECT device_id FROM key_minute)
+            WHERE d > 0
+            """);
+        adopt.ExecuteNonQuery();
+    }
+
     public int GetOrAddLayout(LayoutTable layout)
     {
         byte[] hash = layout.ComputeHash();

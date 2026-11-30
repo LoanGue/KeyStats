@@ -474,6 +474,12 @@ All notable changes to this project are documented here. The format follows
   `slowness`, a frequency-free z-score of the median's logarithm against all
   measured latencies of the period; `delayMs` and `costMs` are gone. The card
   "Bigrammes où gagner le plus" sorts by gain, abnormal slowness or error rate.
+- `KeyStats.Dashboard`: a filter change keeps each chart of the page and
+  moves its series from the old values to the new ones, in 250 ms, instead
+  of drawing it again from nothing (#556). A card keeps its chart under the
+  page and its title; charts that no render takes back are released once the
+  new content is in place.
+
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
   and `key_minute` gain `app_id`, `kind` and `device_id` in their primary
@@ -532,6 +538,13 @@ All notable changes to this project are documented here. The format follows
   page; the header buttons and the unlock dialog replace it.
 
 ### Fixed
+
+- `KeyStats.Agent`, `KeyStats.Core`: keyboards and mice are recorded in the
+  `device` table, so the keyboard filter shows up (#547). The agent keeps
+  only the SHA-256 hash of each Raw Input device path and a label (`Clavier
+  intégré`, `Clavier USB 046D:C31C`…); sessions, `key_minute` and the raw
+  stream carry a device id stable across restarts. Older run-local numbers
+  are adopted once as `Clavier N (avant identification)` rows.
 
 - `KeyStats.Core`, `KeyStats.Dashboard`: choosing a backup folder while the
   data cannot be read (database locked past the timeout, newer schema) no
