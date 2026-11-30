@@ -470,6 +470,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: the Régularité card of the Rythme page says only
+  text (prose) sessions count, not code or mixed ones, and that days recorded
+  before that rule keep their former values until a recompute from the raw
+  data (#464).
 - `KeyStats.Dashboard`, README: under a kind filter, the Touches figure of
   the overview says it counts the keystrokes of sessions of that kind only,
   since keystrokes outside sessions have no kind (#600, step 7 of #550). The
