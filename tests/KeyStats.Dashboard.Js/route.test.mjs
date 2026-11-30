@@ -107,3 +107,28 @@ test("loadOptions follows the filters of the address and keeps the list until th
     "/api/filters",
   ]);
 });
+
+test("loadOptions keeps the latest request when an older answer arrives last", async (t) => {
+  const pending = {};
+  t.mock.method(globalThis, "fetch", (path) => {
+    const apps = path.endsWith("year")
+      ? [{ id: 7, name: "Ancienne" }]
+      : [{ id: 7, name: "Récente" }];
+    return new Promise((resolve) => {
+      pending[path] = () =>
+        resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ apps, devices: [] }),
+          text: async () => "",
+        });
+    });
+  });
+  const older = loadOptions(routeParams("#/ensemble?period=year"));
+  const newer = loadOptions(routeParams("#/ensemble?period=month"));
+  pending["/api/filters?period=month"]();
+  await newer;
+  pending["/api/filters?period=year"]();
+  await older;
+  assert.equal(appName(7), "Récente");
+});

@@ -58,6 +58,7 @@ function segment(container, options, current, onPick) {
 }
 
 let loadedFor = null;
+let asked = null;
 
 /** Filtres de l'adresse tels quels, pour /api/filters : la liste des applications suit la période et le clavier. */
 export function optionsQuery(params) {
@@ -73,18 +74,24 @@ export function optionsQuery(params) {
 /**
  * Applications qui ont des données dans la vue de l'adresse, et claviers ; relues seulement quand ces filtres
  * changent. Une adresse que l'API refuse (400) reçoit la liste sans filtres, comme readFilters les écartera.
+ * Une réponse arrivée après une demande plus récente est écartée : elle ne remplace pas la liste de la vue en cours.
  */
 export async function loadOptions(params = new URLSearchParams()) {
   const query = optionsQuery(params);
   if (options && loadedFor === query) return options;
+  asked = query;
+  let next;
   try {
-    options = await getJson(`/api/filters${query}`);
+    next = await getJson(`/api/filters${query}`);
   } catch (error) {
     if (!query || error.status !== 400) throw error;
-    options = await getJson("/api/filters");
+    next = await getJson("/api/filters");
   }
-  loadedFor = query;
-  return options;
+  if (asked === query) {
+    options = next;
+    loadedFor = query;
+  }
+  return next;
 }
 
 /** Nom d'une application d'après /api/filters (vue en cours), ou son numéro quand elle n'y figure pas. */
