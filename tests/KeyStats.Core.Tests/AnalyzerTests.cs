@@ -616,4 +616,37 @@ public sealed class AnalyzerTests
         }
         Assert.DoesNotContain(stats.KeyMinutes.Keys, k => k.Dims.App == 0 || k.Dims.Device is not (3 or 4));
     }
+
+    [Fact]
+    public void Lignes_de_session_sous_son_clavier_frappes_sous_le_leur()
+    {
+        var t = new Typist { Device = 3 }.Type("le chat dort sur le ");
+        t.Device = 4;
+        t.Type("c");
+        t.Device = 3;
+        var stats = t.Type("anapé du salon depuis ce matin").Analyze();
+
+        int day = Day(Typist.Start);
+        StatsDims on3 = InProse with { Device = 3 }, on4 = InProse with { Device = 4 };
+        Assert.Single(stats.PendingSessions);
+        Assert.Equal(1, stats.Metrics[(day, on3, DayMetric.Sessions)]);
+        Assert.Equal(Prose.Length, stats.Chars.Where(kv => kv.Key.Dims == on3).Sum(kv => kv.Value));
+        Assert.Equal(1, stats.KeyMinutes.Where(kv => kv.Key.Dims == on4).Sum(kv => kv.Value.Presses));
+        Assert.Equal(1, stats.Metrics[(day, on4, DayMetric.KeyPresses)]);
+    }
+
+    [Fact]
+    public void Touche_qui_suit_une_session_close_par_la_pause_prend_son_propre_clavier()
+    {
+        var t = new Typist { Device = 3 }.Type(Prose).Wait(6000);
+        t.Device = 4;
+        var stats = t.Combo(KeyCode.LeftCtrl, 0x2E).Analyze();
+
+        int day = Day(Typist.Start);
+        var after = Loose with { Device = 4 };
+        Assert.Equal(1, stats.Metrics[(day, InProse with { Device = 3 }, DayMetric.Sessions)]);
+        Assert.Equal(1, stats.Shortcuts[(day, after, ShortcutModifiers.Ctrl, 0x2E)]);
+        Assert.Equal(2, stats.KeyMinutes.Where(kv => kv.Key.Dims == after).Sum(kv => kv.Value.Presses));
+        Assert.DoesNotContain(stats.KeyMinutes.Keys, k => k.Dims.Device == 4 && k.Dims.Kind != SessionKind.None);
+    }
 }

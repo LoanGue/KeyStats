@@ -113,10 +113,10 @@ public sealed class StatsAccumulator
         AddMetric(day, DayMetric.KeyPresses, 1);
     }
 
-    public void AddChars(long ms, int appId, int n)
+    public void AddChars(long ms, int n)
     {
         Minute(LocalDayClock.MinuteOf(ms)).Chars += n;
-        AppHour(LocalDayClock.HourOf(ms), appId).Chars += n;
+        AppHour(LocalDayClock.HourOf(ms), _dims.App).Chars += n;
         AddMetric(_clock.DayKey(ms), DayMetric.CharsTyped, n);
     }
 

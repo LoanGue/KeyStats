@@ -173,6 +173,8 @@ public sealed class Analyzer
         // Les corrections en attente sont conclues avant la session, qui les compte.
         _corrections.Invalidate();
         _session.End();
+        // La session a rangé ses lignes sous son appli et son clavier ; la suite reprend ceux du dernier événement.
+        _stats.SetDims(_appId, _device);
     }
 
     /// <summary>
@@ -425,7 +427,7 @@ public sealed class Analyzer
 
     private void Emit(char c, long ms, bool isolated, bool composed = false)
     {
-        _stats.AddChars(ms, _appId, 1);
+        _stats.AddChars(ms, 1);
         _corrections.OnChar(c, ms);
         _session.OnChar(c, ms, isolated, composed);
         _live?.OnChar(ms, c);
