@@ -470,6 +470,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`, README: under a kind filter, the Touches figure of
+  the overview says it counts the keystrokes of sessions of that kind only,
+  since keystrokes outside sessions have no kind (#600, step 7 of #550). The
+  README describes the header filters and the rows recorded before schema v4,
+  which a filter on a dimension their table lacked leaves out until a
+  recompute from the raw.
 - `KeyStats.Core`: the lock report written to the raw stream after an
   excluded window is tracked by `LockReport`, outside `Recorder`, with no
   change in behaviour (#577).
