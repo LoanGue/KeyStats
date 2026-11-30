@@ -74,6 +74,11 @@ internal sealed class BackupScheduler : IDisposable
         {
             target.Plan ??= new BackupPlan(BackupMirror.LastRunMs(target.Mirror));
             if (_disposed || !target.Plan.ShouldRun(now, tick, _zone())) return;
+            if (!IsOurs(target))
+            {
+                target.Plan.Failed(tick);
+                return;
+            }
             BackupMirror.Run(_source, target.Mirror, now);
             target.Plan.Succeeded(now);
             target.Failures = 0;
@@ -91,6 +96,22 @@ internal sealed class BackupScheduler : IDisposable
         {
             Volatile.Write(ref _running, 0);
         }
+    }
+
+    /// <summary>
+    /// Avant la première copie dans un dossier : une autre base du même nom (dossier réglé à la main dans
+    /// <c>settings.json</c>) n'est jamais écrasée. Le refus est noté une fois par dossier et revu à chaque essai,
+    /// une heure plus tard. Un miroir endommagé passe : il est mis de côté après ses échecs. Une source illisible
+    /// lève une exception, comptée comme un échec ordinaire et non comme un refus.
+    /// </summary>
+    private bool IsOurs(Target target)
+    {
+        if (target.Verified) return true;
+        if (BackupMirror.IsMirrorOf(_source, target.Mirror, acceptKeyless: true) || DamagedMirror.IsDamaged(target.Mirror))
+            return target.Verified = true;
+        if (!target.Refused) DiagnosticLog.Append(_logPath, "backup-refused", "foreign");
+        target.Refused = true;
+        return false;
     }
 
     /// <summary>
@@ -120,5 +141,7 @@ internal sealed class BackupScheduler : IDisposable
         public string Mirror { get; } = mirror;
         public BackupPlan? Plan { get; set; }
         public int Failures { get; set; }
+        public bool Verified { get; set; }
+        public bool Refused { get; set; }
     }
 }

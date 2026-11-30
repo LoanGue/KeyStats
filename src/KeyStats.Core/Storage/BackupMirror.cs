@@ -129,11 +129,12 @@ public static class BackupMirror
     /// il porte une date de sauvegarde et la même clé publique que la source (aucune si la source n'en a pas).
     /// Une autre base, ou un fichier illisible, compte comme étranger : la sauvegarde viderait ses tables. Un miroir
     /// sans clé reste refusé pour une source qui en a une : rien ne le relie à ces données, et la sauvegarde horaire
-    /// de l'agent, qui ne fait pas ce contrôle, le complète de toute façon.
+    /// de l'agent le complète : elle passe <paramref name="acceptKeyless"/>, car son propre miroir fait avant la création
+    /// de la clé n'en porte pas.
     /// </summary>
     /// <exception cref="Microsoft.Data.Sqlite.SqliteException">Source verrouillée au-delà du délai d'attente.</exception>
     /// <exception cref="InvalidOperationException">Source d'un schéma plus récent.</exception>
-    public static bool IsMirrorOf(string sourcePath, string backupPath)
+    public static bool IsMirrorOf(string sourcePath, string backupPath, bool acceptKeyless = false)
     {
         var file = new FileInfo(backupPath);
         if (!file.Exists || file.Length == 0) return true;
@@ -148,7 +149,7 @@ public static class BackupMirror
             using var backup = KeyStatsDb.Open(backupPath, readOnly: true);
             if (LastRunMs(backup) is null) return false;
             byte[]? other = backup.GetMeta(MetaKeys.MasterPublicKey);
-            return key is null ? other is null : other is not null && key.AsSpan().SequenceEqual(other);
+            return key is null ? other is null : other is null ? acceptKeyless : key.AsSpan().SequenceEqual(other);
         }
         catch (Exception)
         {

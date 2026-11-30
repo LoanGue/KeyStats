@@ -70,4 +70,71 @@ public sealed class BackupSchedulerTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(mirror));
         Assert.False(File.Exists(mirror + DamagedMirror.Suffix));
     }
+
+    [Fact]
+    public void Base_etrangere_dans_le_dossier_jamais_ecrasee()
+    {
+        string source = Source([1, 2, 3]), other = Path.Combine(_folder, "autre", "keystats.db"), backup = Path.Combine(_folder, "choisi");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        using (var db = KeyStatsDb.Open(other)) db.SetMeta(MetaKeys.MasterPublicKey, [9, 9, 9]);
+        string mirror = BackupMirror.PathFor(source, backup);
+        BackupMirror.Run(other, mirror, 1);
+        byte[] before = File.ReadAllBytes(mirror);
+        string log = Path.Combine(_folder, "agent.log");
+        using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, log);
+
+        scheduler.Check(Now, 0);
+        scheduler.Check(Now, BackupPlan.RetryMs);
+
+        Assert.Equal(before, File.ReadAllBytes(mirror));
+        string[] lines = File.ReadAllLines(log);
+        Assert.Single(lines);
+        Assert.EndsWith(" backup-refused foreign", lines[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Miroir_d_avant_la_cle_toujours_complete()
+    {
+        string source = Source(null), backup = Path.Combine(_folder, "choisi");
+        string mirror = BackupMirror.PathFor(source, backup);
+        BackupMirror.Run(source, mirror, 1);
+        using (var db = KeyStatsDb.Open(source)) db.SetMeta(MetaKeys.MasterPublicKey, [1, 2, 3]);
+        using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, null);
+
+        scheduler.Check(Now, 0);
+
+        Assert.Equal(Now, BackupMirror.LastRunMs(mirror));
+    }
+
+    [Fact]
+    public void Source_illisible_reessayee_et_pas_refusee()
+    {
+        string source = Source([1, 2, 3]), backup = Path.Combine(_folder, "choisi");
+        string mirror = BackupMirror.PathFor(source, backup);
+        BackupMirror.Run(source, mirror, 1);
+        string log = Path.Combine(_folder, "agent.log");
+        using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, log);
+        using (var live = KeyStatsDb.Open(source))
+        {
+            // Source d'un schéma plus récent le temps d'un essai : elle ne s'ouvre pas, le dossier n'y est pour rien.
+            live.Exec("PRAGMA user_version = 9999");
+            scheduler.Check(Now, 0);
+            live.Exec($"PRAGMA user_version = {Schema.CurrentVersion}");
+        }
+        Assert.Equal(1, BackupMirror.LastRunMs(mirror));
+        scheduler.Check(Now, BackupPlan.RetryMs);
+
+        Assert.Equal(Now, BackupMirror.LastRunMs(mirror));
+        Assert.DoesNotContain(File.ReadAllLines(log), l => l.Contains("backup-refused", StringComparison.Ordinal));
+    }
+
+    private const long Now = 1_800_000_000_000;
+
+    private string Source(byte[]? key)
+    {
+        string source = Path.Combine(_folder, "keystats.db");
+        using var db = KeyStatsDb.Open(source);
+        if (key is not null) db.SetMeta(MetaKeys.MasterPublicKey, key);
+        return source;
+    }
 }
