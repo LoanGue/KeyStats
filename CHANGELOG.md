@@ -550,6 +550,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: a session opened while its keyboard could not be saved
+  in the `device` table (database refusing writes) takes the first device
+  that resolves, so the session detail finds its later keystrokes (#580).
 - `KeyStats.Core`: identified keyboards and mice get ids from 1000 up, so
   none takes the run-local number that old raw events (mouse clicks among
   them) still carry (#570).

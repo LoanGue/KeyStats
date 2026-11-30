@@ -122,6 +122,15 @@ public sealed class SessionBuilder : ICorrectionSink
         _device = device;
     }
 
+    /// <summary>
+    /// Session ouverte sans appareil (base qui refusait la ligne <c>device</c>) : elle prend le premier qui se résout,
+    /// pour que le détail de ses frappes les retrouve.
+    /// </summary>
+    public void AdoptDevice(ushort device)
+    {
+        if (_device == 0) _device = device;
+    }
+
     /// <summary>Le titre de la fenêtre a changé : la session garde le dernier.</summary>
     public void SetTitle(long titleId) => _titleId = titleId;
 
