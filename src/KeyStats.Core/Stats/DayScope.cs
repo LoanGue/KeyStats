@@ -8,7 +8,7 @@ namespace KeyStats.Core.Stats;
 /// </summary>
 public readonly record struct DayScope(string Sql, object?[] Values)
 {
-    /// <summary>Un filtre d'appli, de nature ou de clavier s'ajoute à la période.</summary>
+    /// <summary>Un filtre d'appli ou de clavier s'ajoute à la période.</summary>
     public bool Filtered { get; init; }
 
     /// <summary>Toute la période, sans filtre.</summary>

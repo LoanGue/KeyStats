@@ -163,12 +163,7 @@ public sealed class TyposApiTests : IDisposable
         Assert.Equal(new TyposChar("é", 40, 0), t.Accents[0]);
         Assert.Equal((new TyposTypes(5, 0, 0, 0), 12L), (t.Types, t.Deletion.Presses));
 
-        var code = Read("period=week&kind=code");
-        Assert.Equal((0, 0L), (code.Pairs.Count, code.Deletion.Presses));
-
-        // Le « é » d'avant v4 (100 en prose) garde sa nature, pas ses fautes : il est écarté avec elles.
-        var inProse = Read("period=week&kind=prose");
-        Assert.Equal(new TyposChar("é", 40, 0), inProse.Accents[0]);
+        // Le « é » d'avant v4 (100 en prose), sans appli, est écarté sous le filtre et compté sans filtre.
         Assert.Equal(140, Read("period=week").Accents[0].Typed);
     }
 

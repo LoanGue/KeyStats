@@ -10,13 +10,7 @@ const periods = [
   ["year", "Année"],
   ["all", "Tout"],
 ];
-const kinds = [
-  ["", "Tout"],
-  ["prose", "Texte"],
-  ["code", "Code"],
-  ["mixed", "Mixte"],
-];
-const keys = ["period", "app", "kind", "device"];
+const keys = ["period", "app", "device"];
 let options = null;
 
 const listed = (pairs, value) => pairs.some(([v]) => v === value);
@@ -28,7 +22,6 @@ function accepts(key, value) {
   const apps = options ? options.apps : [];
   const devices = options ? options.devices : [];
   if (key === "period") return value !== "week" && listed(periods, value);
-  if (key === "kind") return listed(kinds, value);
   if (key === "app") return knownId(apps, value);
   return devices.length >= 2 && knownId(devices, value);
 }
@@ -89,12 +82,6 @@ export function renderFilters(root, filters, onChange) {
     periods,
     filters.period || "week",
     (v) => set("period", v === "week" ? "" : v),
-  );
-  segment(
-    root.querySelector('[data-filter="kind"]'),
-    kinds,
-    filters.kind || "",
-    (v) => set("kind", v),
   );
 
   const apps = options ? options.apps : [];

@@ -15,10 +15,6 @@ function relative(now, before) {
   return signed(pct, `${Math.abs(pct)}\u202f%`);
 }
 
-/** Précision sous le nombre de touches : une frappe hors session n'a pas de nature, un filtre de nature l'écarte. */
-export const keysNote = (filters) =>
-  filters.kind ? "appuis dans les sessions de cette nature" : "appuis";
-
 const { wpm } = DHAKAL_2018;
 
 // Chaque indicateur : libellé, valeur affichée, précision sous la valeur (selon les filtres), écart avec la période
@@ -27,7 +23,7 @@ const figures = [
   {
     label: "Touches",
     value: (t) => nf.format(t.keys),
-    note: (t, filters) => keysNote(filters),
+    note: () => "appuis",
     delta: (t, p) => relative(t.keys, p.keys),
   },
   {

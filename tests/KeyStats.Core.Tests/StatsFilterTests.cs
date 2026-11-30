@@ -60,7 +60,6 @@ public sealed class StatsFilterTests : IDisposable
 
     [Theory]
     [InlineData("period=decade")]
-    [InlineData("kind=poesie")]
     [InlineData("app=0")]
     [InlineData("app=-2")]
     [InlineData("device=1e3")]
@@ -74,20 +73,20 @@ public sealed class StatsFilterTests : IDisposable
         var f = StatsFilter.Parse(WebQuery.Parse("app=3&kind=code&device=2"), Today, () => null)!;
         Assert.True(f.HasSessionFilter);
         var (sql, values) = f.Where(f.Range);
-        Assert.Equal("day >= $from AND day <= $to AND app_id = $app AND kind = $kind AND device_id = $device", sql);
-        Assert.Equal([20261121, Today, 3, (int)SessionKind.Code, 2], values);
+        Assert.Equal("day >= $from AND day <= $to AND app_id = $app AND device_id = $device", sql);
+        Assert.Equal([20261121, Today, 3, 2], values);
         Assert.False(StatsFilter.Parse(WebQuery.Empty, Today, () => null)!.HasSessionFilter);
     }
 
     [Fact]
     public void Condition_sur_les_minutes_en_jours_locaux()
     {
-        var f = StatsFilter.Parse(WebQuery.Parse("period=day&kind=prose"), Today, () => null)!;
+        var f = StatsFilter.Parse(WebQuery.Parse("period=day&device=4"), Today, () => null)!;
         var (sql, values) = f.MinuteWhere(new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris")), f.Range);
-        Assert.Equal("ts_min >= $from AND ts_min < $to AND kind = $kind", sql);
+        Assert.Equal("ts_min >= $from AND ts_min < $to AND device_id = $device", sql);
         // 27 novembre 2026 à minuit heure de Paris : 26 novembre, 23 h UTC.
         long from = LocalDayClock.MinuteOf(new DateTimeOffset(2026, 11, 26, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds());
-        Assert.Equal([from, from + 24 * 60, (int)SessionKind.Prose], values);
+        Assert.Equal([from, from + 24 * 60, 4], values);
     }
 
     [Fact]

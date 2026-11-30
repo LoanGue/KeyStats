@@ -100,17 +100,6 @@ public sealed class LettersApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_de_nature_applique_aux_lettres_et_aux_mots()
-    {
-        var l = Read("period=week&kind=code");
-
-        Assert.Equal(10, Count(l, 'a'));
-        Assert.Equal(0, Count(l, 'e'));
-        Assert.Equal(3, l.Words.Count);
-        Assert.Null(l.Words.Prose);
-    }
-
-    [Fact]
     public void Periode_sans_mot_donne_des_valeurs_nulles()
     {
         var l = Read("period=day");
@@ -137,11 +126,6 @@ public sealed class LettersApiTests : IDisposable
             Assert.Equal((2, 4), (l.Words.Count, l.Words.Median));
         }
         Assert.Equal(0, Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe")).Letters.Sum(x => x.Count));
-
-        // Sous le seul filtre de nature, les lignes d'avant le schéma v4, qui gardaient la nature, restent comptées.
-        var inProse = Read("period=week&kind=prose");
-        Assert.Equal((98L, 8L), (Count(inProse, 'e') + Count(inProse, 'o'), Count(inProse, 'o')));
-        Assert.Equal(9, inProse.Words.Count);
     }
 
     [Fact]

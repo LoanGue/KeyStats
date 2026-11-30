@@ -5,8 +5,7 @@ using KeyStats.Core.Web;
 namespace KeyStats.Core.Stats;
 
 /// <param name="Keys">
-/// Touches pressées, en session ou non, sous les filtres. Hors session, une touche n'a pas de nature : avec un filtre de
-/// nature, seules celles des sessions de cette nature comptent.
+/// Touches pressées, en session ou non, sous les filtres.
 /// </param>
 /// <param name="Words">Mots de 5 caractères nets écrits en session.</param>
 /// <param name="WritingMs">Temps actif des sessions, pauses de plus de 2 s exclues.</param>

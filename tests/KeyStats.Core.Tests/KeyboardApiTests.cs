@@ -126,22 +126,6 @@ public sealed class KeyboardApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_de_nature_ecarte_la_prose_d_avant_le_schema_v4_du_taux_de_faute()
-    {
-        // day_char gardait la nature avant le schéma v4, pas day_error_pair : compter ces caractères sans leurs fautes
-        // ferait baisser le taux.
-        int prose = (int)SessionKind.Prose;
-        _temp.Db.Exec($"INSERT INTO day_char(day, kind, device_id, ch, n) VALUES (20261126, {prose}, {_laptop}, {(int)'e'}, 20)");
-        _temp.Db.Exec($"""
-            INSERT INTO day_error_pair(day, kind, device_id, typed, wanted, type, n)
-            VALUES (20261126, {prose}, {_laptop}, {(int)'e'}, {(int)'r'}, {(int)ErrorType.Substitution}, 1)
-            """);
-
-        Assert.Equal(0.05, Key(Read("period=week&kind=prose"), KeyE).ErrorRate!.Value, 6);
-        Assert.Equal(6.0 / 120, Key(Read("period=week"), KeyE).ErrorRate!.Value, 6);
-    }
-
-    [Fact]
     public void Filtre_d_appli_sur_les_appuis_et_les_minutes()
     {
         int word = _temp.Db.GetOrAddApp("winword.exe");
