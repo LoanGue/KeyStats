@@ -107,7 +107,9 @@ export const scatterPointer = {
  */
 export function valueAxis(extra) {
   const muted = token("--muted");
-  const tick = extra?.axisLabel?.formatter ?? pointerValue;
+  // Un gabarit ECharts en chaîne (« {value} % ») ne s'applique pas à l'étiquette : valeur au dixième.
+  const own = extra?.axisLabel?.formatter;
+  const tick = typeof own === "function" ? own : pointerValue;
   return {
     type: "value",
     nameTextStyle: { color: muted, fontSize: 12, align: "left" },

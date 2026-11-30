@@ -285,8 +285,11 @@ export function distributionCard(sessions) {
       ...baseOption(),
       tooltip: {
         ...baseOption().tooltip,
+        // La tranche vide ajoutée après la dernière n'a rien à dire.
         formatter: ([{ dataIndex }]) =>
-          `<b>${range(dataIndex)}</b><br>${sessionCount(bins[dataIndex] ?? 0)}`,
+          dataIndex < bins.length
+            ? `<b>${range(dataIndex)}</b><br>${sessionCount(bins[dataIndex])}`
+            : "",
       },
       xAxis: valueAxis({
         min: peak == null ? lo : Math.min(lo, Math.floor(peak / BIN) * BIN),
