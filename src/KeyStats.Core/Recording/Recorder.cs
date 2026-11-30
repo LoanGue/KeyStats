@@ -260,7 +260,8 @@ public sealed class Recorder
 
     /// <summary>
     /// Base en faute (aucune écriture possible) ou refus depuis <see cref="MaxFailingMs"/> : ce qui
-    /// attend est abandonné (mémoire bornée), sauf les périodes rattrapées au démarrage (deux au plus).
+    /// attend est abandonné (mémoire bornée), sauf les périodes rattrapées au démarrage (deux au plus) et la part
+    /// de la session encore ouverte, gardée jusqu'à ce que son genre soit connu et bornée par sa durée.
     /// </summary>
     private void OnRefused(long nowMs)
     {
