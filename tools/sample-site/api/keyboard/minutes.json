@@ -1,6 +1,6 @@
 {
   "code": 18,
-  "day": null,
+  "days": 5,
   "minutes": [
     {"minute": 481, "presses": 18},
     {"minute": 482, "presses": 32},
