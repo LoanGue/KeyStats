@@ -118,13 +118,15 @@ public sealed class BackupFolderIdentityTests : IDisposable
     [InlineData("data")]
     [InlineData("junction")]
     [InlineData("extended")]
+    [InlineData("device")]
     public void Agent_refuse_des_reglages_dont_le_miroir_serait_la_base(string kind)
     {
         string folder = kind switch
         {
             "data" => DataDir,
-            // Chemin local étendu : le préfixe \\?\ n'en fait pas un dossier réseau.
+            // Chemin local étendu : le préfixe \\?\ ou \\.\ n'en fait pas un dossier réseau.
             "extended" => @"\\?\" + DataDir,
+            "device" => @"\\.\" + DataDir,
             _ => JunctionToData(),
         };
         SettingsStore.Save(SettingsPath, new KeyStatsSettings { ExcludedApps = ["Signal.exe"], BackupFolder = folder });
