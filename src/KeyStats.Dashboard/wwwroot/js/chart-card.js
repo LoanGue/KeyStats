@@ -1,6 +1,6 @@
 // Carte de graphique commune aux pages : titre, légende, zone ECharts et tableau masqué de ses valeurs.
 
-import { drawKept, loadCharts } from "./charts.js";
+import { drawKept, loadCharts, releaseDetached } from "./charts.js";
 import { el } from "./states.js";
 
 export const chartsMissing =
@@ -118,7 +118,9 @@ export function chartCard(spec) {
 
 /**
  * Trace les cartes une fois dans la page ; sans ECharts, seules leurs zones de graphique changent.
- * Une carte du même titre au rendu précédent reprend son graphique (drawKept) : c.node devient ce nœud.
+ * Une carte de même page, même titre et même rang parmi les cartes de ce titre reprend le graphique
+ * du rendu précédent (drawKept) : c.node devient ce nœud. Les graphiques sortis de la page et non
+ * repris sont ensuite libérés, y compris hors d'un rendu de page (détail du Clavier).
  */
 export async function drawCharts(cards, isCurrent) {
   const drawn = cards.filter((c) => c.node);
@@ -141,4 +143,5 @@ export async function drawCharts(cards, isCurrent) {
     seen.set(c.key, n + 1);
     c.node = drawKept(echarts, `${page} ${c.key} ${n}`, c.node, c.option);
   }
+  releaseDetached();
 }
