@@ -8,16 +8,25 @@ namespace KeyStats.Core.Stats;
 /// <param name="A">Premier caractère.</param>
 /// <param name="B">Caractère tapé juste après <paramref name="A"/>.</param>
 /// <param name="Count">Fois où l'enchaînement a été tapé dans une session.</param>
-/// <param name="DelayMs">Délai moyen de l'enchaînement moins le délai médian de la période ; négatif s'il est plus rapide.</param>
-/// <param name="CostMs">
-/// Temps perdu sur la période : <paramref name="Count"/> × <paramref name="DelayMs"/>. Le délai moyen ne porte que sur les
-/// enchaînements mesurés (sans pause), le compte sur tous.
+/// <param name="MedianMs">Délai médian de l'enchaînement, lu dans ses propres mesures (sans pause).</param>
+/// <param name="FastMs">
+/// Son premier quartile, le délai atteint une fois sur quatre, rapproché de la médiane d'un quart de case : l'écart que
+/// l'interpolation crée à l'intérieur d'une case n'est pas mesuré. Égal à la médiane quand tous les délais tiennent dans une case.
+/// </param>
+/// <param name="GainMs">
+/// Gain possible sur la période : <paramref name="Count"/> × (<paramref name="MedianMs"/> − <paramref name="FastMs"/>), le temps
+/// gagné si chaque passage était tapé comme les bons. Les délais ne portent que sur les enchaînements mesurés, le compte sur tous.
+/// </param>
+/// <param name="Slowness">
+/// Lenteur anormale, sans la fréquence : écart entre le logarithme de <paramref name="MedianMs"/> et la moyenne des logarithmes
+/// de tous les délais mesurés de la période, en écarts types. Positive s'il est plus lent que d'habitude.
 /// </param>
 /// <param name="ErrorRate">
 /// Part des tentatives ratées : fautes sur <paramref name="B"/> juste après <paramref name="A"/>, rapportées aux fautes plus
 /// <paramref name="Count"/>. Les fautes ne sont relevées qu'en prose, alors que <paramref name="Count"/> couvre toutes les sessions.
 /// </param>
-public sealed record RhythmBigram(string A, string B, long Count, double DelayMs, double CostMs, double ErrorRate);
+public sealed record RhythmBigram(
+    string A, string B, long Count, double MedianMs, double FastMs, double GainMs, double Slowness, double ErrorRate);
 
 /// <param name="Bigrams">Enchaînements de deux touches de lettres, chiffres ou ponctuation, hors pouces.</param>
 /// <param name="SameFinger">Parmi eux, deux touches différentes tapées par le même doigt.</param>
@@ -29,8 +38,8 @@ internal sealed class BigramTable
 {
     private readonly Dictionary<(char A, char B), Totals> _pairs = [];
 
-    /// <summary>Retard minimal pour entrer au classement par coût : la page affiche le retard à la milliseconde près.</summary>
-    public const double MinDelayMs = 0.5;
+    // Moyenne et écart type des logarithmes de tous les délais mesurés, pour la lenteur anormale.
+    private double _logMean, _logSd;
 
     private BigramTable() { }
 
@@ -58,29 +67,64 @@ internal sealed class BigramTable
         }
         double median = LogScale.BigramLatency.Median(all);
         table.MedianMs = double.IsNaN(median) ? null : median;
+        (table._logMean, table._logSd) = LogMoments(all);
         return table;
     }
 
     /// <summary>
-    /// Les <paramref name="max"/> plus coûteux, plus lents que la médiane d'au moins <see cref="MinDelayMs"/>, et les <paramref name="max"/> au plus fort taux de
-    /// faute non nul, parmi ceux tapés au moins <paramref name="minCount"/> fois et dont le délai est mesuré ; du plus coûteux au moins
-    /// coûteux.
+    /// Parmi ceux dont au moins <paramref name="minCount"/> délais sont mesurés : les <paramref name="max"/> au plus fort gain
+    /// possible, les <paramref name="max"/> à la plus forte lenteur anormale positive et les <paramref name="max"/> au plus fort
+    /// taux de faute non nul ; du plus fort gain au plus faible. Les quantiles sont lus à l'intérieur des cases.
     /// </summary>
     public List<RhythmBigram> Ranked(int minCount, int max)
     {
-        if (MedianMs is not { } median) return [];
+        var scale = LogScale.BigramLatency;
         var rows = _pairs
-            .Where(p => p.Value.Count >= minCount && p.Value.Latency.AsSpan().ContainsAnyExcept(0))
+            .Where(p => Sum(p.Value.Latency) >= minCount)
             .Select(p =>
             {
-                double delay = Mean(p.Value.Latency) - median;
-                return new RhythmBigram(p.Key.A.ToString(), p.Key.B.ToString(), p.Value.Count, delay, p.Value.Count * delay,
-                    (double)p.Value.Errors / (p.Value.Count + p.Value.Errors));
+                // Dans une case, l'interpolation met un quart de case entre Q25 et Q50 sans rien en savoir : on le retire.
+                double median = scale.InterpolatedQuantile(p.Value.Latency, 0.5);
+                double q25 = scale.InterpolatedQuantile(p.Value.Latency, 0.25);
+                double fast = q25 * Math.Exp(scale.LogWidth(scale.Bucket(q25)) / 4);
+                if (fast > median * (1 - 1e-9)) fast = median; // arrondis du calcul, pour un gain exactement nul
+                double slowness = _logSd > 0 ? (Math.Log(median) - _logMean) / _logSd : 0;
+                return new RhythmBigram(p.Key.A.ToString(), p.Key.B.ToString(), p.Value.Count, median, fast,
+                    p.Value.Count * (median - fast), slowness, (double)p.Value.Errors / (p.Value.Count + p.Value.Errors));
             })
             .ToList();
-        var byCost = Ordered(rows.Where(b => b.DelayMs >= MinDelayMs).OrderByDescending(b => b.CostMs)).Take(max);
+        var byGain = Ordered(rows.Where(b => b.GainMs > 0).OrderByDescending(b => b.GainMs)).Take(max);
+        var bySlowness = Ordered(rows.Where(b => b.Slowness > 0).OrderByDescending(b => b.Slowness)).Take(max);
         var byErrors = Ordered(rows.Where(b => b.ErrorRate > 0).OrderByDescending(b => b.ErrorRate).ThenByDescending(b => b.Count)).Take(max);
-        return [.. Ordered(byCost.Union(byErrors).OrderByDescending(b => b.CostMs))];
+        return [.. Ordered(byGain.Union(bySlowness).Union(byErrors).OrderByDescending(b => b.GainMs))];
+    }
+
+    /// <summary>
+    /// Moyenne et écart type du logarithme des délais, chaque case comptée à son milieu. La médiane d'un bigramme est
+    /// interpolée, mais les deux coïncident pour un bigramme tenu dans une case.
+    /// </summary>
+    private static (double Mean, double Sd) LogMoments(int[] counts)
+    {
+        var scale = LogScale.BigramLatency;
+        double sum = 0, squares = 0;
+        long n = 0;
+        for (int i = 0; i < counts.Length; i++)
+        {
+            double ln = Math.Log(scale.Middle(i));
+            sum += counts[i] * ln;
+            squares += counts[i] * ln * ln;
+            n += counts[i];
+        }
+        if (n == 0) return (0, 0);
+        double mean = sum / n;
+        return (mean, Math.Sqrt(Math.Max(0, squares / n - mean * mean)));
+    }
+
+    private static long Sum(int[] counts)
+    {
+        long n = 0;
+        foreach (int c in counts) n += c;
+        return n;
     }
 
     private static IOrderedEnumerable<RhythmBigram> Ordered(IOrderedEnumerable<RhythmBigram> rows) =>
@@ -109,19 +153,6 @@ internal sealed class BigramTable
         placement = default;
         return LayoutTable.FrenchAzerty.TryFindKey(c, out ushort key, out _) && KeyboardGeometry.TryFind(key, out placement)
             && placement.Finger is not (Finger.None or Finger.LeftThumb or Finger.RightThumb);
-    }
-
-    /// <summary>Moyenne des milieux de case, pondérée par leur effectif.</summary>
-    private static double Mean(int[] counts)
-    {
-        double sum = 0;
-        long n = 0;
-        for (int i = 0; i < counts.Length; i++)
-        {
-            sum += counts[i] * LogScale.BigramLatency.Middle(i);
-            n += counts[i];
-        }
-        return sum / n;
     }
 
     private sealed class Totals
