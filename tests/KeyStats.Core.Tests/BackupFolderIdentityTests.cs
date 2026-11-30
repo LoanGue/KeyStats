@@ -51,6 +51,47 @@ public sealed class BackupFolderIdentityTests : IDisposable
         Assert.DoesNotContain(Directory.GetFiles(DataDir), f => Path.GetFileName(f).StartsWith(".keystats-probe-", StringComparison.Ordinal));
     }
 
+    /// <summary>Nom court 8.3, donné par <c>cmd</c>, d'un dossier de données au nom long ; le test est ignoré sans nom court.</summary>
+    private string ShortDataDir()
+    {
+        // Un nom long, avec une espace, reçoit un nom court quand le volume les crée.
+        string folder = Path.Combine(_elsewhere, "Dossier des donnees KeyStats");
+        Directory.CreateDirectory(folder);
+        using var cmd = Process.Start(new ProcessStartInfo("cmd.exe", $"/c for %I in (\"{folder}\") do @echo %~sI")
+        {
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        })!;
+        string shortName = cmd.StandardOutput.ReadToEnd().Trim();
+        cmd.WaitForExit();
+        if (shortName.Length == 0 || string.Equals(shortName, folder, StringComparison.OrdinalIgnoreCase))
+            Assert.Skip("Noms courts 8.3 désactivés sur ce volume.");
+        return shortName;
+    }
+
+    [Fact]
+    public void Miroir_par_le_nom_court_du_dossier_est_la_source()
+    {
+        string shortDir = ShortDataDir();
+        string longDir = Path.Combine(_elsewhere, "Dossier des donnees KeyStats");
+        string source = Path.Combine(longDir, "keystats.db");
+        BackupMirror.Run(_tmp.DbPath, source, 1);
+        string mirror = BackupMirror.PathFor(source, shortDir);
+        Assert.NotEqual(source, mirror, StringComparer.OrdinalIgnoreCase);
+        Assert.True(BackupMirror.IsSource(source, mirror));
+    }
+
+    [Fact]
+    public void Miroir_par_le_partage_administratif_local_est_la_source()
+    {
+        // \\localhost\c$\... : partage administratif du disque des données, ouvert aux administrateurs.
+        string share = $@"\\localhost\{DataDir[0]}$" + DataDir[2..];
+        if (DataDir[1] != ':' || !Directory.Exists(share)) Assert.Skip("Partage administratif local inaccessible.");
+        string mirror = BackupMirror.PathFor(_tmp.DbPath, share);
+        Assert.True(BackupMirror.IsSource(_tmp.DbPath, mirror));
+        Assert.Throws<ArgumentException>(() => BackupMirror.Run(_tmp.DbPath, mirror, 1));
+    }
+
     [Fact]
     public void Autre_dossier_n_est_pas_la_source()
     {
