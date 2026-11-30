@@ -34,9 +34,13 @@ test("the curve opens day by day", () => {
 
 test("the weekly button switches the curve to weeks", () => {
   const { section } = renderProgress(data);
-  section.find("Par semaine").dispatch("click");
-  assert.ok(section.find("Progression semaine par semaine"));
-  section.find("Par jour").dispatch("click");
+  try {
+    section.find("Par semaine").dispatch("click");
+    assert.ok(section.find("Progression semaine par semaine"));
+  } finally {
+    // Le pas choisi est gardé par le module : les tests suivants repartent du jour.
+    section.find("Par jour").dispatch("click");
+  }
 });
 
 test("days are ticked by date and the current one is dashed", () => {
