@@ -1,10 +1,10 @@
 {
   "from": "2026-11-21",
   "to": "2026-11-27",
-  "presses": 78770,
+  "presses": 78596,
   "keys": [
     {"code": 1, "presses": 260, "errorRate": null, "holdMs": 89.4, "delayMs": null},
-    {"code": 2, "presses": 180, "errorRate": null, "holdMs": 85.5, "delayMs": null},
+    {"code": 2, "presses": 6, "errorRate": 0.25, "holdMs": 142.0, "delayMs": 612.0},
     {"code": 3, "presses": 988, "errorRate": 0.028, "holdMs": 94.3, "delayMs": 154.3},
     {"code": 4, "presses": 220, "errorRate": null, "holdMs": 90.4, "delayMs": null},
     {"code": 5, "presses": 260, "errorRate": 0.0117, "holdMs": 82.9, "delayMs": 251.0},
