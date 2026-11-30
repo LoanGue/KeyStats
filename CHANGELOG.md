@@ -545,6 +545,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Dashboard: the Réglages page rereads the live counter setting when the
+  window regains focus, so the switch follows a change made from the tray menu
+  meanwhile.
 - `KeyStats.Core`: a database reopened after a fault keeps the Caps Lock and
   Num Lock state, and a lock change made in an excluded app before the fault
   is still written to the raw stream at the next recorded window (#565).
