@@ -38,6 +38,8 @@ internal static unsafe partial class User32
     public static partial short GetKeyState(int vk);
     [LibraryImport("user32.dll")]
     public static partial uint GetRawInputData(nint rawInput, uint command, void* data, uint* size, uint headerSize);
+    [LibraryImport("user32.dll", EntryPoint = "GetRawInputDeviceInfoW")]
+    public static partial uint GetRawInputDeviceInfo(nint device, uint command, void* data, uint* size);
 }
 
 internal static unsafe partial class Kernel32

@@ -524,6 +524,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`, `KeyStats.Core`: keyboards and mice are recorded in the
+  `device` table, so the keyboard filter shows up (#547). The agent keeps
+  only the SHA-256 hash of each Raw Input device path and a label (`Clavier
+  intégré`, `Clavier USB 046D:C31C`…); sessions, `key_minute` and the raw
+  stream carry a device id stable across restarts. Older run-local numbers
+  are adopted once as `Clavier N (avant identification)` rows.
+
 - `KeyStats.Core`, `KeyStats.Dashboard`: choosing a backup folder while the
   data cannot be read (database locked past the timeout, newer schema) no
   longer reports the folder as holding another database (#513).
