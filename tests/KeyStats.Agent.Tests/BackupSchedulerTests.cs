@@ -45,6 +45,18 @@ public sealed class BackupSchedulerTests : IDisposable
     }
 
     [Fact]
+    public void Base_qui_refuse_l_etat_de_la_sauvegarde_notee_une_seule_fois()
+    {
+        string source = Source(null), log = Path.Combine(_folder, "agent.log");
+        // Schéma plus récent : ni la copie ni l'écriture de l'échec ne peuvent se faire.
+        using (var db = KeyStatsDb.Open(source)) db.Exec("PRAGMA user_version = 9999");
+        using var scheduler = new BackupScheduler(source, Path.Combine(_folder, "backup"), () => TimeZoneInfo.Utc, log);
+        scheduler.Check(Now, 0);
+        scheduler.Check(Now, BackupPlan.RetryMs);
+        Assert.Single(File.ReadAllLines(log), l => l.Contains(" backup-state-failed ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Miroir_endommage_mis_de_cote_apres_trois_echecs_puis_refait()
     {
         string source = Path.Combine(_folder, "keystats.db"), backup = Path.Combine(_folder, "backup");

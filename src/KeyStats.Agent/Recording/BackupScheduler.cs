@@ -25,6 +25,8 @@ internal sealed class BackupScheduler : IDisposable
     private readonly string? _logPath;
     private Target _target;
     private int _running;
+    // L'état de la sauvegarde n'a pas pu être écrit dans la base : noté une fois jusqu'à la prochaine écriture réussie.
+    private bool _stateRefused;
     private volatile bool _disposed;
 
     /// <param name="folder">Dossier du miroir ; <c>null</c> pour <c>backup\</c> à côté de la base.</param>
@@ -103,7 +105,7 @@ internal sealed class BackupScheduler : IDisposable
 
     /// <summary>
     /// Note le dernier échec dans la base, ou l'efface après une réussite. Une base qui refuse l'écriture ne
-    /// change rien à la sauvegarde : seul le type de l'exception est noté dans le journal.
+    /// change rien à la sauvegarde : seul le type de l'exception est noté dans le journal, au premier refus.
     /// </summary>
     private void Publish(BackupFailure? failure)
     {
@@ -113,10 +115,12 @@ internal sealed class BackupScheduler : IDisposable
         {
             using var db = KeyStatsDb.Open(_source);
             BackupFailure.Write(db, failure);
+            _stateRefused = false;
         }
         catch (Exception e)
         {
-            DiagnosticLog.Append(_logPath, "backup-state-failed", e.GetType().Name);
+            if (!_stateRefused) DiagnosticLog.Append(_logPath, "backup-state-failed", e.GetType().Name);
+            _stateRefused = true;
         }
     }
 
