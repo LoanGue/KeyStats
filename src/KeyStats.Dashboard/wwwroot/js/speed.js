@@ -4,11 +4,8 @@ import { getJson } from "./api.js";
 import { chartCard, drawCharts } from "./chart-card.js";
 import { nf } from "./format.js";
 import { appsCard, hoursCard, weeksCard } from "./speed-breakdown.js";
-import {
-  accuracyCard,
-  distributionCard,
-  sessionsCard,
-} from "./speed-sessions.js";
+import { distributionCard } from "./speed-distribution.js";
+import { accuracyCard, sessionsCard } from "./speed-sessions.js";
 import { el, showEmptyPeriod } from "./states.js";
 
 const MAX_SESSIONS = 5000; // plafond de /api/speed
