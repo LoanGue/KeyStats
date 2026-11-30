@@ -52,7 +52,7 @@ public sealed class BackupFolderIdentityTests : IDisposable
     }
 
     /// <summary>Nom court 8.3, donné par <c>cmd</c>, d'un dossier de données au nom long ; le test est ignoré sans nom court.</summary>
-    private string ShortDataDir()
+    private (string Long, string Short) ShortDataDir()
     {
         // Un nom long, avec une espace, reçoit un nom court quand le volume les crée.
         string folder = Path.Combine(_elsewhere, "Dossier des donnees KeyStats");
@@ -64,21 +64,22 @@ public sealed class BackupFolderIdentityTests : IDisposable
         })!;
         string shortName = cmd.StandardOutput.ReadToEnd().Trim();
         cmd.WaitForExit();
-        if (shortName.Length == 0 || string.Equals(shortName, folder, StringComparison.OrdinalIgnoreCase))
+        // Sortie en page de code OEM : un chemin non ASCII mal relu ne mène nulle part, le cas est ignoré aussi.
+        if (shortName.Length == 0 || string.Equals(shortName, folder, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(shortName))
             Assert.Skip("Noms courts 8.3 désactivés sur ce volume.");
-        return shortName;
+        return (folder, shortName);
     }
 
     [Fact]
     public void Miroir_par_le_nom_court_du_dossier_est_la_source()
     {
-        string shortDir = ShortDataDir();
-        string longDir = Path.Combine(_elsewhere, "Dossier des donnees KeyStats");
+        var (longDir, shortDir) = ShortDataDir();
         string source = Path.Combine(longDir, "keystats.db");
         BackupMirror.Run(_tmp.DbPath, source, 1);
         string mirror = BackupMirror.PathFor(source, shortDir);
         Assert.NotEqual(source, mirror, StringComparer.OrdinalIgnoreCase);
         Assert.True(BackupMirror.IsSource(source, mirror));
+        Assert.Throws<ArgumentException>(() => BackupMirror.Run(source, mirror, 2));
     }
 
     [Fact]
@@ -89,7 +90,11 @@ public sealed class BackupFolderIdentityTests : IDisposable
         if (DataDir[1] != ':' || !Directory.Exists(share)) Assert.Skip("Partage administratif local inaccessible.");
         string mirror = BackupMirror.PathFor(_tmp.DbPath, share);
         Assert.True(BackupMirror.IsSource(_tmp.DbPath, mirror));
+        long before = new FileInfo(_tmp.DbPath).Length;
         Assert.Throws<ArgumentException>(() => BackupMirror.Run(_tmp.DbPath, mirror, 1));
+        Assert.Equal(before, new FileInfo(_tmp.DbPath).Length);
+        // Le fichier témoin, créé par le partage, ne reste pas dans le dossier des données.
+        Assert.DoesNotContain(Directory.GetFiles(DataDir), f => Path.GetFileName(f).StartsWith(".keystats-probe-", StringComparison.Ordinal));
     }
 
     [Fact]
