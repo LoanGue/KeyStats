@@ -269,7 +269,6 @@ public sealed class Analyzer
                 if (c != '\0')
                 {
                     if (!_session.IsOpen) _session.Open(ms, _appId, _titleId, e.Device);
-                    else _session.AdoptDevice(e.Device);
                     Emit(c, ms, isolated: false);
                 }
             }
