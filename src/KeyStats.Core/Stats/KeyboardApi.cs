@@ -24,16 +24,18 @@ public sealed record KeyboardDigit(int Digit, long TopRow, long Numpad);
 public sealed record Keyboard(string From, string To, long Presses, IReadOnlyList<KeyboardKey> Keys,
     IReadOnlyList<KeyboardDigit> Digits);
 
-/// <param name="Minute">Minute depuis minuit local (0 à 1439, jusqu'à 1499 un jour de changement d'heure).</param>
+/// <param name="Minute">Minute de l'horloge murale locale (0 à 1439) : 10 h 05 vaut 605, quel que soit le jour.</param>
 public sealed record KeyMinute(int Minute, long Presses);
 
 /// <summary>
-/// Appuis d'une touche minute par minute. Comme les appuis de <see cref="Keyboard"/>, ils viennent de <c>key_minute</c>,
-/// qui ne suit que le filtre de clavier : les filtres d'application et de nature ne s'y appliquent pas.
+/// Appuis d'une touche sur la période, rangés par heure de la journée. Comme les appuis de <see cref="Keyboard"/>, ils
+/// viennent de <c>key_minute</c>, qui ne suit que le filtre de clavier : les filtres d'application et de nature ne s'y
+/// appliquent pas. Chaque minute est lue à l'heure murale de son instant : l'heure répétée d'un passage à l'heure d'hiver
+/// s'ajoute à la première, l'heure sautée au printemps reste vide.
 /// </summary>
-/// <param name="Day">Dernier jour de la période où la touche a servi (aaaa-mm-jj) ; null si elle n'a pas servi.</param>
-/// <param name="Minutes">Minutes de ce jour qui ont des appuis, dans l'ordre.</param>
-public sealed record KeyboardMinutes(int Code, string? Day, IReadOnlyList<KeyMinute> Minutes);
+/// <param name="Days">Jours locaux de la période où la touche a servi ; 0 si elle n'a pas servi.</param>
+/// <param name="Minutes">Minutes de la journée qui ont des appuis, sommées sur ces jours, dans l'ordre.</param>
+public sealed record KeyboardMinutes(int Code, int Days, IReadOnlyList<KeyMinute> Minutes);
 
 /// <summary>
 /// Routes de la page Clavier : <c>/api/keyboard</c> (mesures par touche et origine des chiffres) et
@@ -82,25 +84,27 @@ public static class KeyboardApi
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(filter);
-        // Une ligne peut ne compter que des répétitions (presses = 0) : elle ne désigne pas le dernier jour, ni une minute.
+        // Une ligne peut ne compter que des répétitions (presses = 0) : elle ne compte ni un jour, ni une minute.
         var (where, values) = filter.MinuteWhere(clock, filter.Range);
         where += " AND key = $key AND presses > 0";
-        object? last;
-        using (var cmd = db.Command("SELECT MAX(ts_min) FROM key_minute WHERE " + where, [.. values, key]))
-            last = cmd.ExecuteScalar();
-        if (last is not long lastMinute) return new KeyboardMinutes(key, null, []);
-        int day = clock.DayKey(lastMinute * 60_000);
-        var dayRange = new DayRange(day, day);
-        (where, values) = filter.MinuteWhere(clock, dayRange);
-        where += " AND key = $key AND presses > 0";
-        long midnight = LocalDayClock.MinuteOf(clock.MidnightUtcMs(LocalDayClock.DateOf(day)));
-        var minutes = new List<KeyMinute>();
-        using (var cmd = db.Command($"SELECT ts_min, SUM(presses) FROM key_minute WHERE {where} GROUP BY ts_min ORDER BY ts_min",
-            [.. values, key]))
+        var presses = new long[MinutesPerDay];
+        var days = new HashSet<long>();
+        using (var cmd = db.Command($"SELECT ts_min, SUM(presses) FROM key_minute WHERE {where} GROUP BY ts_min", [.. values, key]))
         using (var r = cmd.ExecuteReader())
         {
-            while (r.Read()) minutes.Add(new KeyMinute((int)(r.GetInt64(0) - midnight), r.GetInt64(1)));
+            while (r.Read())
+            {
+                long utc = r.GetInt64(0);
+                long local = utc + clock.UtcOffsetMinutes(utc * 60_000);
+                days.Add(Math.DivRem(local, MinutesPerDay, out long minute) - (minute < 0 ? 1 : 0));
+                presses[minute < 0 ? minute + MinutesPerDay : minute] += r.GetInt64(1);
+            }
         }
-        return new KeyboardMinutes(key, StatsFilter.Iso(day), minutes);
+        var minutes = new List<KeyMinute>();
+        for (int m = 0; m < MinutesPerDay; m++)
+            if (presses[m] > 0) minutes.Add(new KeyMinute(m, presses[m]));
+        return new KeyboardMinutes(key, days.Count, minutes);
     }
+
+    private const int MinutesPerDay = 1440;
 }

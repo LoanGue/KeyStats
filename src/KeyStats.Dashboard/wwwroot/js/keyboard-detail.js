@@ -1,19 +1,16 @@
-// Détail d'une touche de la page Clavier : mesures de la période et appuis minute par minute (/api/keyboard/minutes).
+// Détail d'une touche de la page Clavier : mesures de la période et appuis selon l'heure de la journée
+// (/api/keyboard/minutes).
 
 import { baseOption, token, valueAxis } from "./charts.js";
-import { dayLong, nf, pct, shortDelay } from "./format.js";
+import { nf, pct, shortDelay } from "./format.js";
 import { gap, measures } from "./keyboard-measures.js";
-import { dayLength, wallClock } from "./local-day.js";
 import { el } from "./states.js";
 
 const appuis = measures.appuis.text;
-const hour = (h) => `${h} h`;
-// Les minutes de l'API sont écoulées depuis le début du jour local : un jour de changement d'heure
-// en compte 1380 ou 1500, et l'heure affichée est l'heure murale.
-const clock = (day, minute) => {
-  const t = wallClock(day, minute);
-  return `${hour(t.hour)} ${String(t.minute).padStart(2, "0")}`;
-};
+const dayMinutes = 1440;
+const hour = (h) => `${h} h`;
+const clock = (minute) =>
+  `${hour(Math.floor(minute / 60) % 24)} ${String(minute % 60).padStart(2, "0")}`;
 
 function tile(label, value, caption) {
   const box = el("div", "key-tile");
@@ -51,93 +48,109 @@ function tiles(info, data) {
   return box;
 }
 
-/** Appuis de chaque minute du jour, zéros compris : une minute sans appui n'est pas un trou. */
-export function minuteSeries(day, minutes) {
-  const last = minutes.length ? minutes[minutes.length - 1].minute : 0;
-  const length = Math.max(dayLength(day), last + 1);
-  const values = new Array(length).fill(0);
-  for (const m of minutes) values[m.minute] = m.presses;
-  return values.map((p, i) => [i, p]);
-}
+/**
+ * Écart type du lissage, en minutes : assez large pour fondre les minutes isolées en une tendance,
+ * assez étroit pour garder visible une pause d'une heure.
+ */
+const sigma = 20;
+/** Pas de la courbe, en minutes. */
+const step = 5;
+const kernel = Array.from(
+  { length: 3 * sigma + 1 },
+  (_, d) =>
+    Math.exp(-(d * d) / (2 * sigma * sigma)) / (sigma * Math.sqrt(2 * Math.PI)),
+);
 
-/** Minutes écoulées où l'horloge murale marque 0 h, 6 h, 12 h et 18 h, puis la fin du jour. */
-export function sixHours(day, length) {
-  const marks = [];
-  for (let m = 0; m < length; m += 15) {
-    const t = wallClock(day, m);
-    if (t.minute === 0 && t.hour % 6 === 0) marks.push(m);
+/**
+ * Densité des appuis sur la journée, de 0 h à 24 h par pas de 5 minutes : noyau gaussien circulaire
+ * (23 h 50 voisine de 0 h 10), en appuis à l'heure, moyenne des jours où la touche a servi.
+ */
+export function density(minutes, days) {
+  const perMinute = new Float64Array(dayMinutes);
+  for (const m of minutes) perMinute[m.minute] += m.presses;
+  const points = [];
+  for (let t = 0; t <= dayMinutes; t += step) {
+    let sum = 0;
+    for (let d = -3 * sigma; d <= 3 * sigma; d++)
+      sum += perMinute[(t + d + dayMinutes) % dayMinutes] * kernel[Math.abs(d)];
+    points.push([t, (sum * 60) / days]);
   }
-  return [...marks, length];
+  return points;
 }
 
-function minuteOption(day, points, length) {
+/** Appuis à l'heure de l'infobulle, à l'unité ; sous un demi-appui, la courbe n'est pas nulle pour autant. */
+export function rate(v) {
+  if (v < 0.5) return "moins d'un appui à l'heure";
+  const n = Math.round(v);
+  return `environ ${nf.format(n)} appui${n > 1 ? "s" : ""} à l'heure`;
+}
+
+function densityOption(points) {
   const base = baseOption();
-  const muted = token("--muted");
+  const color = token("--chart");
   return {
     ...base,
-    grid: { ...base.grid, top: 16 },
+    grid: { ...base.grid, top: 28 },
     xAxis: {
       type: "value",
       min: 0,
-      max: length,
+      max: dayMinutes,
       axisLine: { lineStyle: { color: token("--border-strong") } },
       axisTick: { show: false },
       splitLine: { show: false },
       axisLabel: {
-        color: muted,
+        color: token("--muted"),
         fontSize: 12,
-        customValues: sixHours(day, length),
-        formatter: (m) =>
-          m >= length ? hour(24) : hour(wallClock(day, m).hour),
+        customValues: [0, 360, 720, 1080, 1440],
+        formatter: (m) => hour(m / 60),
       },
     },
-    yAxis: valueAxis({ minInterval: 1 }),
+    yAxis: valueAxis({ name: "appuis à l'heure", min: 0 }),
     tooltip: {
       ...base.tooltip,
-      trigger: "axis",
       formatter: (items) =>
-        `<b>${clock(day, items[0].value[0])}</b><br>${appuis(items[0].value[1])}`,
+        `<b>${clock(items[0].value[0])}</b><br>${rate(items[0].value[1])}`,
     },
     series: [
       {
         type: "line",
         data: points,
+        smooth: true,
         showSymbol: false,
-        lineStyle: { color: token("--chart"), width: 1.5 },
-        itemStyle: { color: token("--chart") },
+        lineStyle: { color, width: 2 },
+        itemStyle: { color },
+        areaStyle: { color, opacity: 0.12 },
       },
     ],
   };
 }
 
-/** Appuis de chaque heure écoulée, nommée par son heure murale, pour le tableau masqué du graphique. */
-export function hourRows(day, minutes) {
+/** Appuis de la période heure par heure, pour le tableau masqué du graphique. */
+export function hourRows(minutes) {
   const hours = new Map();
   for (const m of minutes) {
     const h = Math.floor(m.minute / 60);
     hours.set(h, (hours.get(h) ?? 0) + m.presses);
   }
-  const seen = new Set();
-  return [...hours].map(([h, n]) => {
-    const wall = wallClock(day, h * 60).hour;
-    const again = seen.has(wall);
-    seen.add(wall);
-    const name = `${hour(wall)} – ${hour(wall + 1)}`;
-    return [again ? `${name} (heure répétée)` : name, nf.format(n)];
-  });
+  return [...hours].map(([h, n]) => [
+    `${hour(h)} – ${hour(h + 1)}`,
+    nf.format(n),
+  ]);
 }
 
-/** Spécification de chartCard pour la touche k (de keyboard-layout) et ses minutes. */
+/** Spécification de chartCard pour la touche k (de keyboard-layout) et ses appuis par minute de la journée. */
 export function detailCard(k, name, data, minutes) {
   const info = data.byCode.get(k.code) ?? { presses: 0 };
   const cap = el("kbd", "key-cap", k.shown);
   cap.setAttribute("aria-hidden", "true");
-  const day =
-    minutes.day && dayLong.format(new Date(`${minutes.day}T12:00:00`));
+  const days = minutes.days;
+  const over =
+    days === 1
+      ? "le seul jour où elle a servi"
+      : `moyenne des ${nf.format(days)} jours où elle a servi`;
   const head = el("div", "key-detail-head");
-  head.append(el("h3", null, "Appuis par minute"));
-  if (day)
-    head.append(el("span", null, `${day}, dernier jour où elle a servi`));
+  head.append(el("h3", null, "Appuis selon l'heure"));
+  if (days) head.append(el("span", null, `Courbe lissée, ${over}`));
   const body = el("div", "key-detail");
   body.append(tiles(info, data), head);
   const card = {
@@ -147,18 +160,17 @@ export function detailCard(k, name, data, minutes) {
     body,
     className: "key-detail-card",
   };
-  if (!minutes.day) {
+  if (!days) {
     body.append(
       el("p", "key-detail-none", "Cette touche n'a pas servi sur la période."),
     );
     return card;
   }
-  const points = minuteSeries(minutes.day, minutes.minutes);
   return {
     ...card,
-    label: `Appuis de la touche ${name} minute par minute, ${day} ; le tableau donne les appuis par heure.`,
-    headers: ["Heure", "Appuis"],
-    rows: hourRows(minutes.day, minutes.minutes),
-    option: minuteOption(minutes.day, points, points.length),
+    label: `Appuis de la touche ${name} selon l'heure de la journée, courbe lissée, ${over} ; le tableau donne les appuis de la période par heure.`,
+    headers: ["Heure", "Appuis sur la période"],
+    rows: hourRows(minutes.minutes),
+    option: densityOption(density(minutes.minutes, days)),
   };
 }

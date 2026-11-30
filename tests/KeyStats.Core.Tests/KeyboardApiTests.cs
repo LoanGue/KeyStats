@@ -207,13 +207,15 @@ public sealed class KeyboardApiTests : IDisposable
     }
 
     [Fact]
-    public void Appuis_minute_par_minute_du_dernier_jour_utilise()
+    public void Appuis_par_minute_de_la_journee_sur_la_periode()
     {
+        AddPresses(20261125, 600, KeyE, _laptop, 5);
         var m = KeyboardApi.Minutes(_temp.Db, Clock, Filter("period=week"), KeyE);
-        Assert.Equal((KeyE, "2026-11-26"), (m.Code, m.Day));
-        Assert.Equal([new KeyMinute(600, 30), new KeyMinute(601, 10)], m.Minutes);
+        Assert.Equal((KeyE, 2), (m.Code, m.Days));
+        Assert.Equal([new KeyMinute(600, 35), new KeyMinute(601, 10), new KeyMinute(900, 20)], m.Minutes);
 
         var external = KeyboardApi.Minutes(_temp.Db, Clock, Filter($"period=week&device={_external}"), KeyE);
+        Assert.Equal(1, external.Days);
         Assert.Equal([new KeyMinute(601, 10)], external.Minutes);
     }
 
@@ -221,49 +223,50 @@ public sealed class KeyboardApiTests : IDisposable
     public void Touche_jamais_utilisee_sur_la_periode()
     {
         var m = KeyboardApi.Minutes(_temp.Db, Clock, Filter("period=day"), KeyE);
-        Assert.Null(m.Day);
+        Assert.Equal(0, m.Days);
         Assert.Empty(m.Minutes);
     }
 
     [Fact]
-    public void Minutes_comptees_depuis_minuit_local_un_jour_de_changement_d_heure()
+    public void Heure_murale_un_jour_de_changement_d_heure()
     {
         var paris = new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"));
         const ushort keyD = 0x20;
-        // Le 25 octobre 2026 compte 25 heures à Paris : 2 h 30, second passage (1 h 30 UTC), tombe 210 minutes après minuit.
+        // Le 25 octobre 2026 compte 25 heures à Paris : 210 minutes après minuit, c'est 2 h 30 au second passage.
         long midnight = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20261025)));
         _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({midnight + 210}, {keyD}, {_laptop}, 4, 0)");
 
         var filter = StatsFilter.Parse(WebQuery.Parse("period=day"), 20261025, () => 20261001)!;
         var m = KeyboardApi.Minutes(_temp.Db, paris, filter, keyD);
-        Assert.Equal("2026-10-25", m.Day);
-        Assert.Equal([new KeyMinute(210, 4)], m.Minutes);
+        Assert.Equal(1, m.Days);
+        Assert.Equal([new KeyMinute(150, 4)], m.Minutes);
     }
 
     [Fact]
-    public void Dernier_jour_local_et_non_jour_utc()
+    public void Minute_et_jour_locaux_et_non_utc()
     {
         var paris = new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"));
         const ushort keyF = 0x21;
-        // 23 h 30 UTC le 26 : 0 h 30 le 27 à Paris.
+        // 23 h 30 UTC le 26 : 0 h 30 le 27 à Paris. 22 h 45 UTC, le même jour UTC, reste le 26 à Paris : deux jours.
         long minute = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20261127))) + 30;
         _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({minute}, {keyF}, {_laptop}, 2, 0)");
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({minute - 45}, {keyF}, {_laptop}, 1, 0)");
 
         var m = KeyboardApi.Minutes(_temp.Db, paris, Filter("period=week"), keyF);
-        Assert.Equal("2026-11-27", m.Day);
-        Assert.Equal([new KeyMinute(30, 2)], m.Minutes);
+        Assert.Equal(2, m.Days);
+        Assert.Equal([new KeyMinute(30, 2), new KeyMinute(1425, 1)], m.Minutes);
     }
 
     [Fact]
     public void Minutes_de_repetitions_seules_ignorees()
     {
-        // Lignes sans appui, seulement des répétitions : ni le 27 ne devient le dernier jour, ni la minute 602 n'apparaît.
+        // Lignes sans appui, seulement des répétitions : ni le 27 ne compte comme jour, ni la minute 602 n'apparaît.
         _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({MinuteOf(Today, 300)}, {KeyE}, {_laptop}, 0, 5)");
         _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({MinuteOf(20261126, 602)}, {KeyE}, {_laptop}, 0, 3)");
 
         var m = KeyboardApi.Minutes(_temp.Db, Clock, Filter("period=week"), KeyE);
-        Assert.Equal("2026-11-26", m.Day);
-        Assert.Equal([new KeyMinute(600, 30), new KeyMinute(601, 10)], m.Minutes);
+        Assert.Equal(2, m.Days);
+        Assert.Equal([new KeyMinute(600, 30), new KeyMinute(601, 10), new KeyMinute(900, 20)], m.Minutes);
     }
 
     [Theory]
@@ -278,7 +281,7 @@ public sealed class KeyboardApiTests : IDisposable
     {
         var response = Minutes("?key=1279");
         Assert.Equal(200, response.Status);
-        Assert.Equal("""{"code":1279,"day":null,"minutes":[]}""", Encoding.UTF8.GetString(response.Body));
+        Assert.Equal("""{"code":1279,"days":0,"minutes":[]}""", Encoding.UTF8.GetString(response.Body));
     }
 
     private WebResponse Minutes(string query)
