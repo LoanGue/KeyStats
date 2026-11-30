@@ -18,15 +18,26 @@ public sealed record OverviewTotals(long Keys, int Sessions, long Words, long Wr
 /// <param name="Partial">Semaine en cours, pas encore finie.</param>
 public sealed record OverviewWeek(string Monday, bool Partial, long WritingMs, double? RealWpm, double? Accuracy);
 
-/// <param name="Previous">Même nombre de jours juste avant ; null pour « tout ».</param>
-/// <param name="Weeks">Les 12 dernières semaines calendaires (lundi à dimanche), filtres d'appli, de nature et de clavier appliqués.</param>
-public sealed record Overview(string From, string To, OverviewTotals Current, OverviewTotals? Previous, IReadOnlyList<OverviewWeek> Weeks);
+/// <param name="Day">Jour local (aaaa-mm-jj).</param>
+/// <param name="Partial">Jour en cours : le dernier de la période, qui finit aujourd'hui.</param>
+public sealed record OverviewDay(string Day, bool Partial, long WritingMs, double? RealWpm, double? Accuracy);
 
-/// <summary>Route <c>/api/overview</c> : chiffres clés de la période et progression semaine par semaine.</summary>
+/// <param name="Previous">Même nombre de jours juste avant ; null pour « tout ».</param>
+/// <param name="Weeks">
+/// Semaines calendaires (lundi à dimanche) qui couvrent la période, au moins les 12 dernières, filtres d'appli, de nature
+/// et de clavier appliqués.
+/// </param>
+/// <param name="Days">Jours de la période, au moins les 7 derniers, sous les mêmes filtres.</param>
+public sealed record Overview(
+    string From, string To, OverviewTotals Current, OverviewTotals? Previous, IReadOnlyList<OverviewWeek> Weeks,
+    IReadOnlyList<OverviewDay> Days);
+
+/// <summary>Route <c>/api/overview</c> : chiffres clés de la période et progression jour par jour et semaine par semaine.</summary>
 public static class OverviewApi
 {
     public const string Path = "/api/overview";
     public const int WeekCount = 12;
+    public const int DayCount = 7;
 
     public static void Register(WebRouter router, StatsContext stats)
     {
@@ -44,7 +55,8 @@ public static class OverviewApi
             StatsFilter.Iso(filter.Range.ToDay),
             TotalsOf(db, filter, filter.Range),
             filter.Previous is { } previous ? TotalsOf(db, filter, previous) : null,
-            WeeksOf(db, filter));
+            WeeksOf(db, filter),
+            DaysOf(db, filter));
     }
 
     private static OverviewTotals TotalsOf(KeyStatsDb db, StatsFilter filter, DayRange range)
@@ -59,21 +71,46 @@ public static class OverviewApi
 
     private static List<OverviewWeek> WeeksOf(KeyStatsDb db, StatsFilter filter)
     {
-        var calendar = new CalendarWeeks(filter.Range.ToDay, WeekCount);
-        var weeks = new Sums[WeekCount];
-        var (where, values) = filter.Where(calendar.Range);
-        using (var cmd = db.Command("SELECT day, " + SessionSums + " FROM session WHERE " + where + " GROUP BY day", values))
-        using (var r = cmd.ExecuteReader())
+        var calendar = CalendarWeeks.Covering(filter.Range, WeekCount);
+        var weeks = new Sums[calendar.Count];
+        foreach (var (day, sums) in DaySums(db, filter, calendar.Range))
         {
-            while (r.Read())
-            {
-                int index = calendar.IndexOf(r.GetInt32(0));
-                weeks[index] = weeks[index].Add(Sums.Read(r, 1));
-            }
+            int index = calendar.IndexOf(day);
+            weeks[index] = weeks[index].Add(sums);
         }
-        var list = new List<OverviewWeek>(WeekCount);
-        for (int i = 0; i < WeekCount; i++)
+        var list = new List<OverviewWeek>(calendar.Count);
+        for (int i = 0; i < calendar.Count; i++)
             list.Add(new OverviewWeek(calendar.Monday(i), calendar.Partial(i), weeks[i].ActiveMs, weeks[i].RealWpm, weeks[i].Accuracy));
+        return list;
+    }
+
+    private static List<OverviewDay> DaysOf(KeyStatsDb db, StatsFilter filter)
+    {
+        DateTime to = LocalDayClock.DateOf(filter.Range.ToDay);
+        DateTime from = LocalDayClock.DateOf(filter.Range.FromDay);
+        if ((to - from).TotalDays < DayCount - 1) from = to.AddDays(1 - DayCount);
+        var range = new DayRange(LocalDayClock.KeyOf(from), filter.Range.ToDay);
+        var days = new Sums[range.Days];
+        foreach (var (day, sums) in DaySums(db, filter, range))
+            days[(int)(LocalDayClock.DateOf(day) - from).TotalDays] = sums;
+        var list = new List<OverviewDay>(days.Length);
+        for (int i = 0; i < days.Length; i++)
+        {
+            string iso = StatsFilter.Iso(LocalDayClock.KeyOf(from.AddDays(i)));
+            list.Add(new OverviewDay(iso, i == days.Length - 1, days[i].ActiveMs, days[i].RealWpm, days[i].Accuracy));
+        }
+        return list;
+    }
+
+    /// <summary>Sommes des sessions de chaque jour de <paramref name="range"/> qui en a, sous les filtres.</summary>
+    private static List<(int Day, Sums Sums)> DaySums(KeyStatsDb db, StatsFilter filter, DayRange range)
+    {
+        var (where, values) = filter.Where(range);
+        using var cmd = db.Command("SELECT day, " + SessionSums + " FROM session WHERE " + where + " GROUP BY day", values);
+        using var r = cmd.ExecuteReader();
+        var list = new List<(int, Sums)>();
+        while (r.Read())
+            list.Add((r.GetInt32(0), Sums.Read(r, 1)));
         return list;
     }
 

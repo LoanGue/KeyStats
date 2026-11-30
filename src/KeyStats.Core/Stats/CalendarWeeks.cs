@@ -7,6 +7,15 @@ public readonly record struct CalendarWeeks(int ToDay, int Count)
 {
     private DateTime Today => LocalDayClock.DateOf(ToDay);
 
+    /// <summary>Semaines qui couvrent <paramref name="range"/>, au moins les <paramref name="atLeast"/> dernières.</summary>
+    public static CalendarWeeks Covering(DayRange range, int atLeast)
+    {
+        DateTime lastMonday = new CalendarWeeks(range.ToDay, 1).First;
+        int before = (int)(lastMonday - LocalDayClock.DateOf(range.FromDay)).TotalDays;
+        int weeks = before <= 0 ? 1 : (before + 6) / 7 + 1;
+        return new CalendarWeeks(range.ToDay, Math.Max(atLeast, weeks));
+    }
+
     /// <summary>Lundi de la première semaine.</summary>
     public DateTime First => Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7) - 7 * (Count - 1));
 
