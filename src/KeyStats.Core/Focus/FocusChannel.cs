@@ -30,7 +30,7 @@ public sealed class FocusChannel
         // Remplace un changement plus ancien resté sans marqueur : celui-ci est écarté au Take, ou
         // jamais mis en file. S'il ouvrait une nouvelle fenêtre, le remplaçant le dit aussi.
         if (_pending is { } old && (old.Flags & ~change.Flags & FocusState.NewWindow) != 0)
-            change = new FocusChange { Ms = change.Ms, Exe = change.Exe, Title = change.Title, Flags = change.Flags | FocusState.NewWindow };
+            change = new FocusChange { Ms = change.Ms, Exe = change.Exe, Title = change.Title, Flags = change.Flags | FocusState.NewWindow, Product = change.Product };
         _pending = change;
         _pendingQueued = false;
         return RepublishPending(ring);

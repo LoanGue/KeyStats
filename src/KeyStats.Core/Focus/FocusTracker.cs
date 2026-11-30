@@ -5,8 +5,10 @@ namespace KeyStats.Core.Focus;
 /// <summary>
 /// Fenêtre au premier plan telle que l'agent la lit. Le titre ne vit qu'en mémoire : il n'est écrit
 /// sur disque que chiffré. <see cref="Exe"/> vide : exécutable inconnu, traité comme une appli exclue.
+/// <see cref="Product"/> : nom du produit lu dans les informations de version de l'exécutable, nul tant qu'il n'est pas lu.
 /// </summary>
-public readonly record struct ForegroundWindow(long Ms, long Window, int ProcessId, string Exe, string Title, bool Elevated)
+public readonly record struct ForegroundWindow(long Ms, long Window, int ProcessId, string Exe, string Title, bool Elevated,
+    string? Product = null)
 {
     /// <summary>Sans le titre : une trace ne doit pas révéler ce qui est à l'écran.</summary>
     public override string ToString() => $"{Ms} {ProcessId} {Exe}";
@@ -19,6 +21,9 @@ public sealed class FocusChange
     public required string Exe { get; init; }
     public required string? Title { get; init; }
     public required FocusState Flags { get; init; }
+
+    /// <summary>Nom du produit de l'exécutable (informations de version), nul s'il n'est pas encore connu.</summary>
+    public string? Product { get; init; }
 
     /// <summary>Numéro donné par le <see cref="FocusChannel"/>.</summary>
     public long Seq { get; internal set; }
@@ -67,7 +72,7 @@ public sealed class FocusTracker(ExclusionList exclusions)
         _processId = w.ProcessId;
         _title = title;
         _flags = flags;
-        return new FocusChange { Ms = w.Ms, Exe = w.Exe, Title = title, Flags = flags };
+        return new FocusChange { Ms = w.Ms, Exe = w.Exe, Title = title, Flags = flags, Product = w.Product };
     }
 
     /// <summary>Exclue, ou inconnue : dans le doute, on ne garde que les compteurs.</summary>

@@ -105,7 +105,7 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
         // Le temps depuis le dernier pouls réussi devient une pause Stopped : ses statistiques sont perdues.
         next.RecordStart(nowMs);
         if (previous.ExternalPause is var pause && pause != 0) next.BeginPause(pause, nowMs);
-        if (_lastFocus is { } f) next.OnFocus(new FocusChange { Ms = nowMs, Exe = f.Exe, Title = f.Title, Flags = f.Flags });
+        if (_lastFocus is { } f) next.OnFocus(new FocusChange { Ms = nowMs, Exe = f.Exe, Title = f.Title, Flags = f.Flags, Product = f.Product });
     }
 
     private void ApplyCommands(long untilMs)
