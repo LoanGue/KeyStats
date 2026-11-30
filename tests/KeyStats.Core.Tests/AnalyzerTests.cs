@@ -56,6 +56,16 @@ public sealed class AnalyzerTests
     }
 
     [Fact]
+    public void Code_Alt_donne_son_appareil_a_une_session_ouverte_sans()
+    {
+        var t = new Typist { Device = 0 }.Type(Prose);
+        t.Device = 7;
+        var s = Assert.Single(t.AltCode("0156").Analyze().PendingSessions);
+
+        Assert.Equal(7, s.DeviceId);
+    }
+
+    [Fact]
     public void Pause_de_plus_de_2_s_exclue_du_temps_actif_mais_pas_du_debit_reel()
     {
         const string a = "le chat dort sur le canapé ", b = "du salon depuis ce matin";
