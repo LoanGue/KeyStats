@@ -30,4 +30,8 @@ test("the last failure shows its date and cause, never a message", () => {
   assert.match(text, /^Dernier échec : .*2026.*\(accès refusé au dossier\)$/);
   assert.match(failureText({ failedMs: 0, failureCode: "zzz" }), /\(erreur inattendue\)$/);
   assert.equal(failureText({ failedMs: null }), null);
+  assert.match(
+    failureText({ failedMs: 0, failureCode: "foreign" }),
+    /autre fichier keystats\.db, laissé intact/,
+  );
 });

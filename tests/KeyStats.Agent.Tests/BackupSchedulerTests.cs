@@ -141,6 +141,21 @@ public sealed class BackupSchedulerTests : IDisposable
     }
 
     [Fact]
+    public void Dossier_refuse_note_dans_la_base_pour_les_reglages()
+    {
+        string source = Source([1, 2, 3]), backup = Path.Combine(_folder, "choisi");
+        string mirror = BackupMirror.PathFor(source, backup);
+        Directory.CreateDirectory(backup);
+        using (var db = KeyStatsDb.Open(mirror)) db.SetMeta(MetaKeys.MasterPublicKey, [9, 9, 9]);
+        using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, null);
+
+        scheduler.Check(Now, 0);
+
+        using var read = KeyStatsDb.Open(source);
+        Assert.Equal(new BackupFailure(Now, BackupFailure.Foreign), BackupFailure.Read(read));
+    }
+
+    [Fact]
     public void Dossier_nettoye_a_la_main_repris_sans_redemarrage()
     {
         string source = Source([1, 2, 3]), other = Path.Combine(_folder, "autre", "keystats.db"), backup = Path.Combine(_folder, "choisi");

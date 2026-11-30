@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Agent`, `KeyStats.Dashboard`: a backup folder refused because it
+  holds another `keystats.db` is reported in the `backup_failure` meta key
+  with the code `foreign`, and the Réglages backup card says that the folder
+  holds another database, left intact (#573).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: the agent writes the last failed
   nightly backup into the `backup_failure` meta key of the database (UTC time
   and a short code, never a path or a message), and the next successful backup

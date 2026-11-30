@@ -11,11 +11,15 @@ namespace KeyStats.Core.Storage;
 /// <param name="FailedMs">Heure de l'échec, ms UTC.</param>
 /// <param name="Code">
 /// <c>access</c> (accès refusé), <c>missing</c> (dossier introuvable), <c>io</c> (lecture ou écriture du fichier),
-/// <c>sqlite</c> (base ou miroir refusé par SQLite), <c>other</c>.
+/// <c>sqlite</c> (base ou miroir refusé par SQLite), <c>foreign</c> (le dossier tient une autre base du même nom,
+/// jamais écrite), <c>other</c>.
 /// </param>
 public readonly record struct BackupFailure(long FailedMs, string Code)
 {
     public const string MetaKey = MetaKeys.BackupFailure;
+
+    /// <summary>Copie refusée : le dossier tient un <c>keystats.db</c> qui n'est pas un miroir de cette base.</summary>
+    public const string Foreign = "foreign";
 
     private const int MaxCode = 16;
 

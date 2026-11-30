@@ -80,6 +80,7 @@ internal sealed class BackupScheduler : IDisposable
             if (!IsOurs(target))
             {
                 target.Plan.Failed(tick);
+                Publish(new BackupFailure(now, BackupFailure.Foreign));
                 return;
             }
             BackupMirror.Run(_source, target.Mirror, now);
