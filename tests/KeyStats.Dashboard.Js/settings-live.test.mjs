@@ -60,9 +60,39 @@ test("the switch follows a counter turned off from the tray while the window was
   assert.equal(sw.attributes["aria-checked"], "false");
 });
 
+test("a reread answered after a save leaves the saved state on display", async () => {
+  // Le GET part au focus, l'interrupteur est cliqué et enregistré, puis la réponse périmée arrive.
+  let answer;
+  globalThis.fetch = async (path, init) => {
+    if (init?.method === "POST") {
+      stored = { ...stored, ...JSON.parse(init.body).liveCounter };
+      const reply = { outcome: "saved", agentApplied: true };
+      return {
+        ok: true,
+        json: async () => ({ ...reply, settings: { liveCounter: stored } }),
+      };
+    }
+    const before = { liveCounter: { ...stored } };
+    await new Promise((resolve) => (answer = resolve));
+    return { ok: true, json: async () => before };
+  };
+  const card = liveCard({ liveCounter: { ...stored } });
+  doc.body.append(card);
+  const sw = findSwitch(card);
+
+  const reread = focus();
+  await sw.dispatch("click");
+  assert.equal(sw.attributes["aria-checked"], "false");
+  answer();
+  await reread;
+
+  assert.equal(sw.attributes["aria-checked"], "false");
+});
+
 test("a card no longer on the page stops listening for focus", async () => {
   const card = liveCard({ liveCounter: { ...stored } });
   doc.body.append(card);
+  assert.equal(focusListeners.length, 1);
   doc.body.replaceChildren();
 
   await focus();
