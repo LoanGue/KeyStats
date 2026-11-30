@@ -62,11 +62,13 @@ export function crossPointer() {
  */
 export function baseOption() {
   return {
-    // Courte et en sortie douce, comme le reste du tableau de bord (motion.css) ; aucune sous reduced-motion.
+    // Assez longue pour être vue : les courbes se tracent, les barres montent, et un changement de
+    // filtre fait glisser les séries vers leurs nouvelles valeurs (drawKept), au rythme des chiffres
+    // clés (count-up.js). Aucune sous reduced-motion.
     animation: !reducedMotion(),
-    animationDuration: 300,
+    animationDuration: 800,
     animationEasing: "cubicOut",
-    animationDurationUpdate: 250,
+    animationDurationUpdate: 700,
     animationEasingUpdate: "cubicOut",
     textStyle: { fontFamily: token("--font") },
     grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
