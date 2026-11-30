@@ -482,6 +482,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `tests/KeyStats.Core.Tests`: `AnalyzerTests` is split by capability into
+  partial files (sessions, typos, shortcuts, characters, privacy), with no
+  test changed (#261).
 - `KeyStats.Dashboard`: the Régularité card of the Rythme page says only
   text (prose) sessions count, not code or mixed ones, and that days recorded
   before that rule keep their former values until a recompute from the raw
