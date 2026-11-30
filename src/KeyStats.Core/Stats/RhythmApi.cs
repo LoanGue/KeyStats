@@ -16,9 +16,8 @@ public sealed record RhythmCapitals(long Opposite, long SameSide, long CapsLock)
 /// <param name="DayTablesUnfiltered">Vrai avec un filtre d'appli, de nature ou de clavier : toute la page vient des tables par jour, qui l'ignorent.</param>
 /// <param name="MedianDelayMs">Délai médian entre deux caractères d'une session ; null sans enchaînement mesuré.</param>
 /// <param name="Bigrams">
-/// Enchaînements tapés au moins <see cref="RhythmApi.MinCount"/> fois : les <see cref="RhythmApi.MaxBigrams"/> plus coûteux,
-/// plus lents que la médiane d'au moins <see cref="BigramTable.MinDelayMs"/>, plus les <see cref="RhythmApi.MaxBigrams"/> au plus
-/// fort taux de faute non nul, du plus coûteux au moins coûteux.
+/// Enchaînements mesurés au moins <see cref="RhythmApi.MinCount"/> fois : les <see cref="RhythmApi.MaxBigrams"/> au plus fort gain
+/// possible, à la plus forte lenteur anormale et au plus fort taux de faute non nul, du plus fort gain au plus faible.
 /// </param>
 /// <param name="Hold">Durée d'appui des touches de caractère et de l'espace, cases de 10 ms à 2 s.</param>
 /// <param name="CharPresses">Appuis sur une touche de caractère, répétitions exclues.</param>

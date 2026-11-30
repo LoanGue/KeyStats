@@ -465,6 +465,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Rythme page: bigrams rank by potential gain (#559) instead of cost against
+  the global median, so hard but regular bigrams no longer lead the card.
+  `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile; both read
+  inside the log buckets, the quartile moved a quarter bucket towards the
+  median so that a bigram held in one bucket has no gain), `gainMs` =
+  count × (`medianMs` − `fastMs`) and
+  `slowness`, a frequency-free z-score of the median's logarithm against all
+  measured latencies of the period; `delayMs` and `costMs` are gone. The card
+  "Bigrammes où gagner le plus" sorts by gain, abnormal slowness or error rate.
 - `KeyStats.Dashboard`: a filter change keeps each chart of the page and
   moves its series from the old values to the new ones, in 250 ms, instead
   of drawing it again from nothing (#556). A card keeps its chart under the
@@ -474,10 +483,13 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Core`: `StatsAccumulator` keys every per-day row and `key_minute`
   by app, session kind and keyboard, and `StatsWriter` writes and merges on
   that full key, histogram re-reads included (#569, step 2 of #550). The
-  caller sets the current app and keyboard; adds made while a session is
-  open stay apart, are neither written nor cleared by a periodic save, and
-  take the session's kind when it closes. Callers do not set dimensions yet,
-  so rows still land in the unknown bucket as before.
+  caller sets the current app and keyboard. Callers do not set dimensions
+  yet, so rows still land in the unknown bucket as before.
+
+- `KeyStats.Core`: keystroke stats added while a session is open stay apart
+  in `StatsAccumulator`, are neither written nor cleared by a periodic save,
+  and take the session's kind when it closes (#582, step 2 of #550). Callers
+  do not open session scopes yet.
 
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
@@ -538,6 +550,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: a database reopened after a fault keeps the Caps Lock and
+  Num Lock state, and a lock change made in an excluded app before the fault
+  is still written to the raw stream at the next recorded window (#565).
 - `KeyStats.Agent`: the nightly backup checks the folder before its first
   copy into it (#558). A `keystats.db` holding another database there (a
   `backupFolder` edited by hand in `settings.json`) is never written: the

@@ -148,6 +148,15 @@ public sealed class Recorder
         }
     }
 
+    /// <summary>Base rouverte : l'état des verrous et leur report encore dû passent de l'enregistrement remplacé à celui-ci.</summary>
+    public void TakeLocksFrom(Recorder previous, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        var locks = previous.Analyzer.Locks;
+        Analyzer.Process(new InputEvent(nowMs, EventKind.Locks, 0, 0, (byte)locks));
+        _locksOwed = previous._locksOwed || (previous._inCountersOnlyWindow && locks != previous._locksAtCountersOnlyEntry);
+    }
+
     /// <summary>Appelé quand la file est vide : conclut ce qui doit l'être et écrit toutes les 60 s.</summary>
     public void Tick(long nowMs)
     {

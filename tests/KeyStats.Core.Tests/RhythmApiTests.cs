@@ -59,21 +59,25 @@ public sealed class RhythmApiTests : IDisposable
     private Rhythm Read(string query) => RhythmApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
 
     [Fact]
-    public void Bigrammes_classes_par_cout_au_dessus_du_delai_median()
+    public void Bigrammes_classes_par_gain_possible()
     {
         var r = Read("period=week");
         Assert.Equal(("2026-11-21", "2026-11-27", false), (r.From, r.To, r.DayTablesUnfiltered));
         // 110 des 185 délais mesurés tombent dans la case 16 et aucun plus bas : la médiane est le milieu de cette case.
         Assert.Equal(s_lat.Middle(16), r.MedianDelayMs!.Value, 6);
-        // « ab » (5 fois) et « x↵ » (caractère de contrôle) sont écartés, « qu » et « ␣l », à la médiane et sans faute, aussi ;
-        // la semaine précédente ne compte pas.
+        // « ab » (5 fois) et « x↵ » (caractère de contrôle) sont écartés ; la semaine précédente ne compte pas. Chaque
+        // bigramme tient dans une case, donc sans gain : restent les plus lents que d'habitude, fautifs aussi, dans l'ordre ordinal.
+        // « qu » et « ␣l », à la médiane et sans faute, n'y sont pas.
         Assert.Equal(["ce", "es"], r.Bigrams.Select(b => b.A + b.B));
         var ce = r.Bigrams[0];
         Assert.Equal(20, ce.Count);
-        Assert.Equal(s_lat.Middle(24) - s_lat.Middle(16), ce.DelayMs, 6);
-        Assert.Equal(20 * ce.DelayMs, ce.CostMs, 6);
+        // Lu dans la case 24 : la médiane en est le milieu, et le délai rapide la rejoint.
+        Assert.Equal(s_lat.Middle(24), ce.MedianMs, 6);
+        Assert.Equal((ce.MedianMs, 0.0), (ce.FastMs, ce.GainMs));
         Assert.Equal(4.0 / 24, ce.ErrorRate, 6);
         Assert.Equal((50, 5.0 / 55), (r.Bigrams[1].Count, r.Bigrams[1].ErrorRate));
+        // Plus lent que d'habitude : « ce » (case 24), puis « es » (case 20).
+        Assert.True(ce.Slowness > r.Bigrams[1].Slowness && r.Bigrams[1].Slowness > 0);
     }
 
     [Fact]

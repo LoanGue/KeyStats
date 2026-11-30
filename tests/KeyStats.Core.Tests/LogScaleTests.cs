@@ -26,4 +26,19 @@ public sealed class LogScaleTests
     [Fact]
     public void Quantile_d_un_histogramme_vide_est_NaN() =>
         Assert.True(double.IsNaN(s_scale.Quantile(new int[LogScale.Buckets], 0.5)));
+
+    [Fact]
+    public void Quantile_interpole_dans_sa_case_sur_l_echelle_logarithmique()
+    {
+        // 40 valeurs dans a puis 40 dans b : Q25 au milieu de a, la médiane au haut de a, Q75 au milieu de b.
+        int a = s_scale.Bucket(0.5), b = s_scale.Bucket(1);
+        var counts = new int[LogScale.Buckets];
+        counts[a] = 40;
+        counts[b] = 40;
+
+        Assert.Equal(s_scale.Middle(a), s_scale.InterpolatedQuantile(counts, 0.25), 9);
+        Assert.Equal(s_scale.UpperBound(a), s_scale.InterpolatedQuantile(counts, 0.5), 9);
+        Assert.Equal(s_scale.Middle(b), s_scale.InterpolatedQuantile(counts, 0.75), 9);
+        Assert.True(double.IsNaN(s_scale.InterpolatedQuantile(new int[LogScale.Buckets], 0.5)));
+    }
 }
