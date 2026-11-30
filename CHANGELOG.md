@@ -47,6 +47,12 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Core`: `/api/overview` returns `spread`, the sample standard
   deviation from one session to the next of the real speed (`realWpmSd`) and
   of text accuracy (`accuracySd`), null under two sessions (#629).
+- `KeyStats.Dashboard`: the Vue d'ensemble speed and accuracy tiles carry a
+  reading key: which direction is better, the spread from one session to the
+  next, and for speed the published mean and standard deviation from Dhakal
+  et al., CHI 2018 (transcription of English sentences, cited in a tooltip).
+  Accuracy has no published reference: the study counts errors left in the
+  final text, not corrected ones (#629).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: a backup folder refused because it
   holds another `keystats.db` is reported in the `backup_failure` meta key
   with the code `foreign`, and the Réglages backup card says that the folder

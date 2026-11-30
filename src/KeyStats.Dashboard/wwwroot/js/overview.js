@@ -3,6 +3,7 @@
 import { getJson } from "./api.js";
 import { duration, nf, nf1 } from "./format.js";
 import { renderProgress } from "./progress.js";
+import { DHAKAL_2018, readingKey } from "./reading-key.js";
 import { el, showEmptyPeriod } from "./states.js";
 
 const signed = (n, text) => (n > 0 ? "+" : n < 0 ? "−" : "±") + text;
@@ -18,7 +19,10 @@ function relative(now, before) {
 export const keysNote = (filters) =>
   filters.kind ? "appuis dans les sessions de cette nature" : "appuis";
 
-// Chaque indicateur : libellé, valeur affichée, précision sous la valeur (selon les filtres), écart avec la période précédente.
+const { wpm } = DHAKAL_2018;
+
+// Chaque indicateur : libellé, valeur affichée, précision sous la valeur (selon les filtres), écart avec la période
+// précédente et, pour une moyenne, sa clé de lecture (sens, écart type d'une session à l'autre, repère publié).
 const figures = [
   {
     label: "Touches",
@@ -48,6 +52,14 @@ const figures = [
       const gap = Math.round(t.realWpm) - Math.round(p.realWpm);
       return signed(gap, `${nf.format(Math.abs(gap))}\u00a0mots/min`);
     },
+    key: (spread) => ({
+      sense: "up",
+      spread:
+        spread.realWpmSd == null
+          ? null
+          : `±\u00a0${nf.format(Math.round(spread.realWpmSd))}\u00a0mots/min d'une session à l'autre`,
+      reference: `${nf1.format(wpm.mean)}\u00a0±\u00a0${nf1.format(wpm.sd)}\u00a0mots/min`,
+    }),
   },
   {
     label: "Précision",
@@ -59,10 +71,18 @@ const figures = [
       const pts = Math.round((t.accuracy - p.accuracy) * 1000) / 10;
       return signed(pts, `${nf1.format(Math.abs(pts))}\u00a0pt`);
     },
+    // Pas de repère publié : l'étude compte les fautes laissées dans le texte final, pas celles reprises.
+    key: (spread) => ({
+      sense: "up",
+      spread:
+        spread.accuracySd == null
+          ? null
+          : `±\u00a0${nf1.format(spread.accuracySd * 100)}\u00a0pt d'une session de texte à l'autre`,
+    }),
   },
 ];
 
-function renderFigures(current, previous, filters) {
+export function renderFigures({ current, previous, spread }, filters) {
   const section = el("section", "kpis");
   section.setAttribute("aria-label", "Indicateurs");
   for (const f of figures) {
@@ -76,6 +96,7 @@ function renderFigures(current, previous, filters) {
       el("span", "kpi-value", f.value(current)),
       el("span", "kpi-note", note),
     );
+    if (f.key) card.append(readingKey(f.key(spread)));
     section.append(card);
   }
   return section;
@@ -84,15 +105,12 @@ function renderFigures(current, previous, filters) {
 export async function renderOverview(view, ctx) {
   const data = await getJson(`/api/overview${ctx.query}`);
   if (!ctx.isCurrent()) return;
-  const { current, previous } = data;
+  const { current } = data;
   if (!current.keys && !current.sessions) {
     showEmptyPeriod(view, ctx);
     return;
   }
   const progress = renderProgress(data);
-  view.replaceChildren(
-    renderFigures(current, previous, ctx.filters),
-    progress.section,
-  );
+  view.replaceChildren(renderFigures(data, ctx.filters), progress.section);
   progress.attach();
 }
