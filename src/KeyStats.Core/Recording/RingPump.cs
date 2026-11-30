@@ -13,7 +13,7 @@ public readonly record struct PumpCounters(long Events, long Errors, long Unknow
 /// Les <see cref="RecorderCommands"/> sont appliquées entre les frappes, dans l'ordre du temps.
 /// Une exception est comptée pour l'événement ou la commande fautifs seuls ; les suivants passent.
 /// Base en faute (<see cref="Recorder.IsFaulted"/>) : <paramref name="reopen"/> rouvre la base et
-/// donne un enregistrement neuf, qui reprend la fenêtre et la pause en cours.
+/// donne un enregistrement neuf, qui reprend la fenêtre, la pause et l'état des verrous en cours.
 /// </summary>
 /// <param name="reopen">Ferme la base en faute, la rouvre et y crée un enregistrement ; nul pour ne jamais rouvrir.</param>
 /// <param name="devices">Remplace le numéro d'appareil de la capture par la ligne <c>device</c> ; nul pour le garder tel quel.</param>
@@ -95,13 +95,14 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
             Volatile.Write(ref _errors, _errors + 1);
             return;
         }
-        var pause = recorder.ExternalPause;
-        _retired += recorder.Counters;
+        var previous = recorder;
+        _retired += previous.Counters;
         recorder = next;
+        next.TakeLocksFrom(previous, nowMs);
         Volatile.Write(ref _reopens, _reopens + 1);
         // Le temps depuis le dernier pouls réussi devient une pause Stopped : ses statistiques sont perdues.
         next.RecordStart(nowMs);
-        if (pause != 0) next.BeginPause(pause, nowMs);
+        if (previous.ExternalPause is var pause && pause != 0) next.BeginPause(pause, nowMs);
         if (_lastFocus is { } f) next.OnFocus(new FocusChange { Ms = nowMs, Exe = f.Exe, Title = f.Title, Flags = f.Flags });
     }
 
