@@ -84,6 +84,24 @@ public sealed class BackupApiTests : IDisposable
         Assert.Equal(JsonValueKind.Null, after.GetProperty("failureCode").ValueKind);
     }
 
+    [Fact]
+    public async Task Date_d_une_autre_base_du_dossier_jamais_montree_et_son_refus_reste_visible()
+    {
+        _tmp.Db.SetMeta(MetaKeys.MasterPublicKey, [1, 2, 3]);
+        string mirror = Path.Combine(DataDir, "backup", "keystats.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(mirror)!);
+        using (var other = KeyStatsDb.Open(mirror, wal: false))
+        {
+            other.SetMeta(MetaKeys.MasterPublicKey, [9, 9, 9]);
+            other.SetMeta(MetaKeys.BackupMs, BitConverter.GetBytes(41_500L));
+        }
+        BackupFailure.Write(_tmp.Db, new BackupFailure(41_000, BackupFailure.Foreign));
+
+        var view = await Get();
+        Assert.Equal(JsonValueKind.Null, view.GetProperty("lastMs").ValueKind);
+        Assert.Equal("foreign", view.GetProperty("failureCode").GetString());
+    }
+
     [Theory]
     [InlineData(new byte[] { 1, 2, 3 })]
     [InlineData(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 })]

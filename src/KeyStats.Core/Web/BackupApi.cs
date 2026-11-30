@@ -70,7 +70,7 @@ public static class BackupApi
     {
         string? folder = SettingsStore.Load(SettingsStore.PathFor(dbPath)).Settings.BackupFolder;
         string mirror = BackupMirror.PathFor(dbPath, folder);
-        long? last = LastRun(mirror);
+        long? last = LastRun(dbPath, mirror);
         // Une sauvegarde réussie depuis le tableau de bord, plus récente que l'échec, le rend caduc.
         var failure = LastFailure(dbPath) is { } f && (last is null || f.FailedMs > last) ? f : (BackupFailure?)null;
         return new BackupView(System.IO.Path.GetDirectoryName(mirror)!, folder is not null, last, failure?.FailedMs, failure?.Code);
@@ -138,11 +138,12 @@ public static class BackupApi
         }
     }
 
-    private static long? LastRun(string mirror)
+    private static long? LastRun(string dbPath, string mirror)
     {
         try
         {
-            return BackupMirror.LastRunMs(mirror);
+            // Une autre base du même nom dans le dossier n'est pas une sauvegarde de celle-ci : sa date n'est pas montrée.
+            return BackupMirror.IsMirrorOf(dbPath, mirror, acceptKeyless: true) ? BackupMirror.LastRunMs(mirror) : null;
         }
         catch (Exception)
         {

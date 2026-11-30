@@ -75,7 +75,9 @@ internal sealed class BackupScheduler : IDisposable
         var target = Volatile.Read(ref _target);
         try
         {
-            target.Plan ??= new BackupPlan(BackupMirror.LastRunMs(target.Mirror));
+            // La date d'un fichier pas encore reconnu comme miroir n'est pas la nôtre : un miroir d'une autre
+            // installation, tenu à jour ailleurs, repousserait sans fin la vérification et son refus.
+            target.Plan ??= new BackupPlan(IsOurs(target) ? BackupMirror.LastRunMs(target.Mirror) : null);
             if (_disposed || !target.Plan.ShouldRun(now, tick, _zone())) return;
             if (!IsOurs(target))
             {
@@ -128,7 +130,7 @@ internal sealed class BackupScheduler : IDisposable
     /// <summary>
     /// Avant la première copie dans un dossier : une autre base du même nom (dossier réglé à la main dans
     /// <c>settings.json</c>) n'est jamais écrite. Le refus est noté une fois par dossier et revu à chaque essai, une
-    /// heure plus tard. Un fichier que SQLite déclare endommagé ne peut pas prouver son origine : il est renommé
+    /// heure plus tard, et chaque essai refusé réécrit l'heure du dernier échec. Un fichier que SQLite déclare endommagé ne peut pas prouver son origine : il est renommé
     /// sans être ouvert en écriture (<see cref="DamagedMirror"/>), puis un miroir neuf est fait. Une source illisible
     /// lève une exception, comptée comme un échec ordinaire et non comme un refus.
     /// </summary>
