@@ -9,7 +9,7 @@ installDocument();
 // Jetons CSS : sans navigateur, des valeurs neutres suffisent.
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
 globalThis.matchMedia = () => ({ matches: false });
-const { chartOption, grains, renderProgress } =
+const { chartOption, grains, progressKey, renderProgress } =
   await import("../../src/KeyStats.Dashboard/wwwroot/js/progress.js");
 
 const day = (iso, realWpm, partial = false) => ({
@@ -73,4 +73,47 @@ test("writing time is plotted in minutes and written like other durations", () =
     option.tooltip.formatter([{ dataIndex: 1 }]),
     "<b>vendredi 27 novembre 2026</b><br>42\u00a0min",
   );
+});
+
+test("the speed key gives the day-to-day spread without the current day, and the published mark", () => {
+  const days = [
+    day("2026-11-25", 50),
+    day("2026-11-26", 60),
+    day("2026-11-27", 90, true),
+  ];
+  const key = progressKey(days, "vitesse", grains.jour);
+  assert.equal(key.sense, "up");
+  assert.equal(key.spread, "±\u00a05,0\u00a0mots/min d'un jour à l'autre");
+  assert.equal(key.reference, "51,6\u00a0±\u00a020,2\u00a0mots/min");
+});
+
+test("each point weighs its writing time in the spread", () => {
+  const days = [
+    { ...day("2026-11-25", 50), writingMs: 3 * 3_600_000 },
+    day("2026-11-26", 60),
+  ];
+  const key = progressKey(days, "vitesse", grains.jour);
+  assert.equal(key.spread, "±\u00a04,3\u00a0mots/min d'un jour à l'autre");
+});
+
+test("accuracy has a weekly spread in points and no published mark", () => {
+  const weeks = [
+    { monday: "2026-11-09", partial: false, writingMs: 1, accuracy: 0.94 },
+    { monday: "2026-11-16", partial: false, writingMs: 1, accuracy: 0.96 },
+  ];
+  const key = progressKey(weeks, "precision", grains.semaine);
+  assert.equal(key.spread, "±\u00a01,0\u00a0pt d'une semaine à l'autre");
+  assert.equal(key.reference, undefined);
+});
+
+test("writing time has no reading key", () => {
+  assert.equal(progressKey(data.days, "temps", grains.jour), null);
+  const { section } = renderProgress(data);
+  try {
+    assert.ok(section.find("↑ plus haut = mieux"));
+    section.find("Temps d'écriture").dispatch("click");
+    assert.equal(section.find("↑ plus haut = mieux"), null);
+  } finally {
+    section.find("Vitesse réelle").dispatch("click");
+  }
 });

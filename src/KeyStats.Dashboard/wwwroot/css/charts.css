@@ -148,7 +148,14 @@
 }
 
 /* Sous un graphique, les lignes se suivent quand la place le permet. */
-.chart-card > .reading-key {
+.chart-card > .reading-key,
+.progress > .reading-key,
+.keyboard-body > .reading-key {
   flex-flow: row wrap;
   column-gap: 16px;
+}
+/* La légende de la courbe (.progress p) ne doit pas reprendre la clé. */
+.progress > .reading-key {
+  font-size: 12px;
+  color: var(--muted-strong);
 }

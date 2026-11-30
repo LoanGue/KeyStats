@@ -21,8 +21,11 @@ public sealed record KeyboardDigit(int Digit, long TopRow, long Numpad);
 /// <param name="Presses">Appuis sur toutes les touches, y compris celles absentes de <c>Keys</c>.</param>
 /// <param name="Keys">Touches qui ont au moins une mesure, par code croissant.</param>
 /// <param name="Digits">Chiffres de 0 à 9.</param>
+/// <param name="HoldQ1Ms">Premier quartile des durées d'appui des touches qui écrivent, comme <c>hold</c> de
+/// <c>/api/rhythm</c> ; null sans mesure.</param>
+/// <param name="HoldQ3Ms">Troisième quartile des mêmes durées ; null sans mesure.</param>
 public sealed record Keyboard(string From, string To, long Presses, IReadOnlyList<KeyboardKey> Keys,
-    IReadOnlyList<KeyboardDigit> Digits);
+    IReadOnlyList<KeyboardDigit> Digits, double? HoldQ1Ms, double? HoldQ3Ms);
 
 /// <param name="Minute">Minute de l'horloge murale locale (0 à 1439) : 10 h 05 vaut 605, quel que soit le jour.</param>
 public sealed record KeyMinute(int Minute, long Presses);
@@ -66,7 +69,8 @@ public static class KeyboardApi
         var presses = KeyboardTables.Presses(db, filter.MinuteWhere(clock, range));
         var scope = filter.Where(range);
         var errors = KeyboardTables.ErrorRates(db, scope);
-        var holds = KeyboardTables.HoldMedians(db, scope);
+        var byKey = DayHistograms.BySub(db, scope, HistogramKind.HoldMs);
+        var holds = KeyboardTables.HoldMedians(byKey);
         var delays = KeyboardTables.DelayMedians(db, scope);
         var codes = new SortedSet<int>(presses.Keys);
         codes.UnionWith(errors.Keys);
@@ -75,8 +79,9 @@ public static class KeyboardApi
         var keys = codes.Select(c => new KeyboardKey(c, presses.GetValueOrDefault(c),
             errors.TryGetValue(c, out double e) ? e : null, holds.TryGetValue(c, out double h) ? h : null,
             delays.TryGetValue(c, out double d) ? d : null)).ToList();
+        var hold = KeyLoad.Hold(byKey);
         return new Keyboard(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), presses.Values.Sum(), keys,
-            KeyboardTables.Digits(db, scope));
+            KeyboardTables.Digits(db, scope), hold.Q1Ms, hold.Q3Ms);
     }
 
     public static KeyboardMinutes Minutes(KeyStatsDb db, LocalDayClock clock, StatsFilter filter, int key)

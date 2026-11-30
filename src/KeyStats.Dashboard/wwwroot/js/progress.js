@@ -3,7 +3,10 @@
 import { chartFailed, describedBy, fillTable } from "./chart-card.js";
 import { baseOption, loadCharts, mount, token, valueAxis } from "./charts.js";
 import { dayTick, duration, isoDayLong, isoWeek, nf1 } from "./format.js";
+import { DHAKAL_2018, readingKey, sd } from "./reading-key.js";
 import { el } from "./states.js";
+
+const { wpm } = DHAKAL_2018;
 
 // Mesures de la courbe : valeur d'un jour ou d'une semaine (null = aucune session), unité et légende.
 const measures = {
@@ -12,14 +15,20 @@ const measures = {
     unit: "mots/min",
     legend: "Vitesse réelle en mots par minute, corrections déduites",
     of: (w) => (w.realWpm == null ? null : Math.round(w.realWpm * 10) / 10),
+    raw: (w) => w.realWpm,
     format: (v) => `${nf1.format(v)}\u00a0mots/min`,
+    spread: (s) => `±\u00a0${nf1.format(s)}\u00a0mots/min`,
+    reference: `${nf1.format(wpm.mean)}\u00a0±\u00a0${nf1.format(wpm.sd)}\u00a0mots/min`,
   },
   precision: {
     label: "Précision",
     unit: "% de frappes justes",
     legend: "Part des frappes qui ne sont pas effacées ensuite",
     of: (w) => (w.accuracy == null ? null : Math.round(w.accuracy * 1000) / 10),
+    raw: (w) => (w.accuracy == null ? null : w.accuracy * 100),
     format: (v) => `${nf1.format(v)}\u202f%`,
+    // Pas de repère publié : l'étude de référence ne compte que les fautes laissées, pas les frappes effacées.
+    spread: (s) => `±\u00a0${nf1.format(s)}\u00a0pt`,
   },
   temps: {
     label: "Temps d'écriture",
@@ -46,6 +55,7 @@ export const grains = {
     tick: (d) => dayTick.format(new Date(`${d.day}T12:00:00`)),
     head: (d) => isoDayLong(d.day),
     unit: "jours",
+    between: "d'un jour à l'autre",
     current: "aujourd'hui n'est pas fini, donc partiel",
   },
   semaine: {
@@ -56,6 +66,7 @@ export const grains = {
     tick: (w) => `S${isoWeek(w.monday)}`,
     head: (w) => `Semaine ${isoWeek(w.monday)}`,
     unit: "semaines",
+    between: "d'une semaine à l'autre",
     current: "la dernière semaine est en cours, donc partielle",
   },
 };
@@ -130,6 +141,27 @@ export function chartOption(points, id, g) {
   };
 }
 
+/**
+ * Clé de lecture sous la courbe : sens, écart type des points tracés et repère publié s'il y en a un.
+ * Le point en cours, partiel, est laissé de côté ; chaque point pèse son temps d'écriture, comme dans les moyennes,
+ * et compte avant l'arrondi de la courbe.
+ * null pour le temps d'écriture, qui n'a pas de sens meilleur.
+ */
+export function progressKey(points, id, g) {
+  const m = measures[id];
+  if (!m.spread) return null;
+  const kept = points.filter((p) => !p.partial && m.raw(p) != null);
+  const spread = sd(
+    kept.map((p) => m.raw(p)),
+    kept.map((p) => p.writingMs),
+  );
+  return {
+    sense: "up",
+    spread: spread == null ? null : `${m.spread(spread)} ${g.between}`,
+    reference: m.reference,
+  };
+}
+
 /** Valeurs de la courbe pour le tableau masqué des lecteurs d'écran. */
 const tableRows = (points, m, g) =>
   points.map((p) => {
@@ -183,7 +215,8 @@ export function renderProgress(data) {
   const chartNode = el("div", "progress-chart");
   const { hidden, table } = describedBy(chartNode);
   head.append(title, controls);
-  section.append(head, chartNode, hidden);
+  let key = el("p", "reading-key");
+  section.append(head, chartNode, key, hidden);
 
   const option = () =>
     chartOption(grains[grain].points(data), measure, grains[grain]);
@@ -203,6 +236,11 @@ export function renderProgress(data) {
     grainPick.press(grain);
     measurePick.press(measure);
     fillTable(table, [g.column, m.label], tableRows(points, m, g));
+    const spec = progressKey(points, measure, g);
+    const next = spec ? readingKey(spec) : el("p", "reading-key");
+    next.hidden = !spec;
+    key.replaceWith(next);
+    key = next;
     if (chart) chart.setOption(option(), true);
   }
   draw();
