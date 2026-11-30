@@ -29,6 +29,7 @@ internal sealed class LockReport
     /// <summary>
     /// Après l'écriture de la ligne : vrai si un report est dû et que la fenêtre l'accepte ; il est alors
     /// considéré comme écrit. Une sortie de fenêtre exclue n'en crée un que si les verrous ont changé.
+    /// Chaque appel suit un <see cref="Enter"/> : celui-ci remet à jour la sortie en cours, même après une exception.
     /// </summary>
     public bool TakeOwed(bool accepted, LockKeys locks)
     {

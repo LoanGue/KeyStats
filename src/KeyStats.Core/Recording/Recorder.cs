@@ -34,7 +34,7 @@ public sealed class Recorder
     private long _rawFocusId;
     // Tant qu'aucune fenêtre n'est connue, on ne garde pas de brut : il pourrait venir d'une appli exclue.
     private bool _countersOnly = true;
-    private readonly LockReport _locks = new();
+    private readonly LockReport _lockReport = new();
     private long _lastWriteMs;
     private long _batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped;
     // Début du refus continu de la base, long.MinValue tant que la dernière écriture a réussi.
@@ -102,7 +102,7 @@ public sealed class Recorder
     public void OnFocus(FocusChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        _locks.Enter(change.Flags.CountersOnly(), Analyzer.Locks);
+        _lockReport.Enter(change.Flags.CountersOnly(), Analyzer.Locks);
         // Fermé par défaut : si quoi que ce soit échoue plus bas, rien de cette fenêtre n'entre dans le brut.
         _countersOnly = true;
         _focusId = null;
@@ -131,7 +131,7 @@ public sealed class Recorder
         // Commit raté : l'id désigne une ligne annulée, le brut ne doit pas s'y rattacher.
         _focusId = ok ? focusId : null;
         _countersOnly = change.Flags.CountersOnly();
-        if (_locks.TakeOwed(!_countersOnly && _focusId is not null && !_pauses.External, Analyzer.Locks))
+        if (_lockReport.TakeOwed(!_countersOnly && _focusId is not null && !_pauses.External, Analyzer.Locks))
             OnEvent(new InputEvent(change.Ms, EventKind.Locks, 0, 0, (byte)Analyzer.Locks));
     }
 
@@ -143,7 +143,7 @@ public sealed class Recorder
     {
         ArgumentNullException.ThrowIfNull(previous);
         Analyzer.Process(new InputEvent(nowMs, EventKind.Locks, 0, 0, (byte)previous.Analyzer.Locks));
-        _locks.OweAfterReopen();
+        _lockReport.OweAfterReopen();
     }
 
     /// <summary>Appelé quand la file est vide : conclut ce qui doit l'être et écrit toutes les 60 s.</summary>
