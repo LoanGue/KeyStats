@@ -77,9 +77,9 @@ internal sealed class BackupScheduler : IDisposable
         {
             // La date d'un fichier pas encore reconnu comme miroir n'est pas la nôtre : un miroir d'une autre
             // installation, tenu à jour ailleurs, repousserait sans fin la vérification et son refus.
-            target.Plan ??= new BackupPlan(IsOurs(target) ? BackupMirror.LastRunMs(target.Mirror) : null);
+            target.Plan ??= new BackupPlan(IsOurs(target, now) ? BackupMirror.LastRunMs(target.Mirror) : null);
             if (_disposed || !target.Plan.ShouldRun(now, tick, _zone())) return;
-            if (!IsOurs(target))
+            if (!IsOurs(target, now))
             {
                 target.Plan.Failed(tick);
                 Publish(new BackupFailure(now, BackupFailure.Foreign));
@@ -98,7 +98,7 @@ internal sealed class BackupScheduler : IDisposable
             // Le message pourrait citer un chemin : seul le type est gardé. L'heure d'attente part de l'échec,
             // pas du début d'une copie qui a pu durer.
             (target.Plan ??= new BackupPlan(null)).Failed(tick);
-            if (++target.Failures >= FailuresBeforeReset) SetAsideIfDamaged(target);
+            if (++target.Failures >= FailuresBeforeReset) SetAsideIfDamaged(target, now);
         }
         finally
         {
@@ -134,14 +134,14 @@ internal sealed class BackupScheduler : IDisposable
     /// sans être ouvert en écriture (<see cref="DamagedMirror"/>), puis un miroir neuf est fait. Une source illisible
     /// lève une exception, comptée comme un échec ordinaire et non comme un refus.
     /// </summary>
-    private bool IsOurs(Target target)
+    private bool IsOurs(Target target, long now)
     {
         if (target.Verified) return true;
         if (BackupMirror.IsMirrorOf(_source, target.Mirror, acceptKeyless: true)) return target.Verified = true;
         // Un fichier étranger sain le reste : quick_check, qui lit tout le fichier, n'est pas relancé à chaque essai.
         if (!target.Refused && DamagedMirror.IsDamaged(target.Mirror))
         {
-            DamagedMirror.SetAside(target.Mirror);
+            DamagedMirror.SetAside(target.Mirror, now);
             DiagnosticLog.Append(_logPath, "backup-reset", "damaged");
             return target.Verified = true;
         }
@@ -155,13 +155,13 @@ internal sealed class BackupScheduler : IDisposable
     /// qu'un miroir neuf soit fait à la vérification suivante. Un échec d'une autre cause (dossier absent,
     /// source illisible) laisse le miroir en place et le compte repart pour les trois essais suivants.
     /// </summary>
-    private void SetAsideIfDamaged(Target target)
+    private void SetAsideIfDamaged(Target target, long now)
     {
         target.Failures = 0;
         try
         {
             if (!DamagedMirror.IsDamaged(target.Mirror)) return;
-            DamagedMirror.SetAside(target.Mirror);
+            DamagedMirror.SetAside(target.Mirror, now);
             target.Plan = new BackupPlan(null);
             DiagnosticLog.Append(_logPath, "backup-reset", "damaged");
         }
