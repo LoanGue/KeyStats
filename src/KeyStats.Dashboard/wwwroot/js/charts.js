@@ -32,7 +32,34 @@ export const token = (name) =>
 export const reducedMotion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Réglages communs : animation, police, marges et infobulle sombre de la maquette. */
+/** Étiquette d'un repère d'axe, sombre comme l'infobulle. */
+export function pointerLabel(extra) {
+  return {
+    backgroundColor: token("--text"),
+    color: token("--on-primary"),
+    fontSize: 11,
+    padding: [3, 6],
+    borderRadius: 4,
+    ...extra,
+  };
+}
+
+/** Repère en croix : les lignes suivent le pointeur, seule l'étiquette des axes de valeurs s'affiche. */
+export function crossPointer() {
+  return {
+    type: "cross",
+    lineStyle: { color: token("--border-strong"), type: "dashed" },
+    crossStyle: { color: token("--border-strong"), type: "dashed" },
+    label: pointerLabel({ show: false }),
+  };
+}
+
+/**
+ * Réglages communs : animation, police, marges et infobulle sombre de la maquette. L'infobulle suit
+ * l'axe horizontal : elle s'ouvre dès que le pointeur est dans le graphique, sans viser la courbe, et
+ * l'axe vertical porte la valeur à hauteur du pointeur. Un nuage de points la remplace par
+ * scatterTooltip.
+ */
 export function baseOption() {
   return {
     // Courte et en sortie douce, comme le reste du tableau de bord (motion.css) ; aucune sous reduced-motion.
@@ -44,7 +71,9 @@ export function baseOption() {
     textStyle: { fontFamily: token("--font") },
     grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
     tooltip: {
-      trigger: "item",
+      trigger: "axis",
+      axisPointer: crossPointer(),
+      confine: true,
       backgroundColor: token("--text"),
       borderWidth: 0,
       textStyle: { color: token("--on-primary"), fontSize: 12 },
@@ -52,15 +81,47 @@ export function baseOption() {
   };
 }
 
-/** Axe de valeurs gradué en français ; extra le complète ou le remplace. */
+/** Valeur d'un repère : au dixième, sauf si l'axe écrit ses graduations lui-même. */
+const pointerValue = (v) => nf.format(Math.round(v * 10) / 10);
+
+/**
+ * Nuage de points : l'infobulle reste celle du point survolé, l'axe horizontal n'ayant pas de valeur
+ * unique à lire ; les deux axes portent quand même un repère qui suit le pointeur.
+ */
+export function scatterTooltip(base) {
+  const { axisPointer: _, ...tooltip } = base.tooltip;
+  return { ...tooltip, trigger: "item" };
+}
+
+/** Repère d'un axe de nuage : affiché seul, l'infobulle ne suivant pas l'axe. */
+export const scatterPointer = {
+  show: true,
+  triggerTooltip: false,
+  type: "line",
+  lineStyle: { type: "dashed" },
+};
+
+/**
+ * Axe de valeurs gradué en français ; extra le complète ou le remplace. Son repère affiche la valeur
+ * à hauteur du pointeur, écrite comme les graduations.
+ */
 export function valueAxis(extra) {
   const muted = token("--muted");
+  const tick = extra?.axisLabel?.formatter ?? pointerValue;
   return {
     type: "value",
     nameTextStyle: { color: muted, fontSize: 12, align: "left" },
     splitLine: { lineStyle: { color: token("--border") } },
     axisLine: { lineStyle: { color: token("--border-strong") } },
     ...extra,
+    axisPointer: {
+      ...extra?.axisPointer,
+      label: pointerLabel({
+        show: true,
+        formatter: ({ value }) => tick(value),
+        ...extra?.axisPointer?.label,
+      }),
+    },
     axisLabel: {
       color: muted,
       fontSize: 12,

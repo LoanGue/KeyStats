@@ -37,8 +37,6 @@ export function comparisonOption(categories, mine, references) {
     grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
     tooltip: {
       ...baseOption().tooltip,
-      trigger: "axis",
-      axisPointer: { type: "shadow" },
       formatter: (items) => {
         const i = items[0].dataIndex;
         const lines = [
@@ -59,6 +57,7 @@ export function comparisonOption(categories, mine, references) {
     },
     yAxis: valueAxis({
       axisLabel: { formatter: (v) => `${nf.format(Math.round(v * 100))} %` },
+      axisPointer: { label: { formatter: ({ value }) => pct(value) } },
     }),
     series: [
       {

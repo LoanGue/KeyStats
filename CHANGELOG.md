@@ -621,6 +621,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Dashboard`: chart values show without aiming at the curve (#626).
+  Line and bar charts open their tooltip as soon as the pointer is over the
+  plot, following the horizontal axis, and a dashed cross pointer labels the
+  vertical axis with the value at the pointer's height, written like the
+  ticks. The session and accuracy scatters keep the tooltip of the hovered
+  point and gain the same cross pointer with its labels.
+
 - `tests/KeyStats.Core.Tests`: the backup test that holds a write
   transaction in the source no longer bounds the run to 2 s; it asserts that
   the run succeeds while the transaction stays open on the same thread, which
