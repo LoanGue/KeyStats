@@ -137,6 +137,11 @@ public sealed class LettersApiTests : IDisposable
             Assert.Equal((2, 4), (l.Words.Count, l.Words.Median));
         }
         Assert.Equal(0, Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe")).Letters.Sum(x => x.Count));
+
+        // Sous le seul filtre de nature, les lignes d'avant le schéma v4, qui gardaient la nature, restent comptées.
+        var inProse = Read("period=week&kind=prose");
+        Assert.Equal((98L, 8L), (Count(inProse, 'e') + Count(inProse, 'o'), Count(inProse, 'o')));
+        Assert.Equal(9, inProse.Words.Count);
     }
 
     [Fact]

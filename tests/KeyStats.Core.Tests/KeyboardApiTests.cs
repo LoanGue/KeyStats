@@ -106,6 +106,9 @@ public sealed class KeyboardApiTests : IDisposable
         Insert("INSERT INTO day_hist(day, device_id, hist, sub, data) VALUES ($d, $dev, $h, $s, $data)",
             20261126, dev, (int)HistogramKind.HoldMs, KeyA, Histogram(LogScale.Hold.Bucket(300), 2));
         _temp.Db.Exec($"INSERT INTO day_metric(day, device_id, metric, value) VALUES (20261126, {dev}, {(int)DayMetric.NumpadDigit0 + 7}, 4)");
+        int delay = LogScale.BigramLatency.Bucket(400);
+        Insert("INSERT INTO day_bigram(day, device_id, a, b, n, errors, lat) VALUES ($d, $dev, $a, $b, $n, 0, $lat)",
+            20261126, dev, (int)'e', (int)'a', 2, Histogram(delay, 2));
 
         var k = Read($"period=week&device={dev}");
 
@@ -118,6 +121,7 @@ public sealed class KeyboardApiTests : IDisposable
         var a = Key(k, KeyA);
         Assert.Equal(0, a.Presses);
         Assert.NotNull(a.HoldMs);
+        Assert.InRange(a.DelayMs!.Value, LogScale.BigramLatency.LowerBound(delay), LogScale.BigramLatency.UpperBound(delay));
         Assert.Equal([(7, 0L, 4L)], k.Digits.Where(d => d.TopRow + d.Numpad > 0).Select(d => (d.Digit, d.TopRow, d.Numpad)));
     }
 
