@@ -45,6 +45,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
     private readonly Thread _thread;
     private readonly ForegroundWatcher? _watcher;
     private readonly FocusChannel? _focus;
+    private readonly DeviceRegistry? _registry;
     private CaptureCounters _counters;
     private nint _hwnd;
     private ExclusionList? _pendingExclusions;
@@ -52,8 +53,11 @@ internal sealed unsafe class RawInputCapture : IDisposable
 
     /// <param name="signal">Levé après chaque écriture, pour réveiller le consommateur.</param>
     /// <param name="focus">Reçoit les changements de fenêtre active ; nul pour ne pas les suivre.</param>
-    public RawInputCapture(EventRing ring, EventWaitHandle signal, FocusChannel? focus = null, ExclusionList? exclusions = null)
+    /// <param name="devices">Reçoit l'identité de chaque appareil à sa première frappe ; nul pour ne pas la lire.</param>
+    public RawInputCapture(EventRing ring, EventWaitHandle signal, FocusChannel? focus = null, ExclusionList? exclusions = null,
+        DeviceRegistry? devices = null)
     {
+        _registry = devices;
         _ring = ring;
         _writer = new LockedWriter(ring);
         _signal = signal;
@@ -236,7 +240,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
             _writer.Skip(kb->VKey, keyUp);
             return;
         }
-        Push(new InputEvent(_clock.NowMs(), kind, key, DeviceId(device)), kb->VKey, keyUp);
+        Push(new InputEvent(_clock.NowMs(), kind, key, DeviceId(device, DeviceIdentity.Keyboard)), kb->VKey, keyUp);
     }
 
     private void OnMouse(nint device, RAWMOUSE* mouse)
@@ -245,7 +249,7 @@ internal sealed unsafe class RawInputCapture : IDisposable
         if (mouse->usButtonFlags == 0) return; // mouvement seul : le cas le plus fréquent
         Span<InputEvent> events = stackalloc InputEvent[RawInputDecoder.MaxMouseEvents];
         // Pavé tactile de précision : pas d'appareil. Les clics comptent quand même (appareil 0).
-        int n = RawInputDecoder.MouseButtons(mouse->usButtonFlags, _clock.NowMs(), device == 0 ? (ushort)0 : DeviceId(device), events);
+        int n = RawInputDecoder.MouseButtons(mouse->usButtonFlags, _clock.NowMs(), device == 0 ? (ushort)0 : DeviceId(device, DeviceIdentity.Mouse), events);
         for (int i = 0; i < n; i++) Push(events[i]);
     }
 
@@ -276,14 +280,18 @@ internal sealed unsafe class RawInputCapture : IDisposable
         return locks;
     }
 
-    /// <summary>Petit numéro stable par appareil, de 1 à 65535, attribué à la première frappe.</summary>
-    private ushort DeviceId(nint handle)
+    /// <summary>
+    /// Petit numéro par appareil pour cette exécution, de 1 à 65535, attribué à la première frappe. Son identité est
+    /// publiée avant que l'événement parte, pour que l'analyse le range sous la bonne ligne <c>device</c>.
+    /// </summary>
+    private ushort DeviceId(nint handle, int kind)
     {
         if (_devices.TryGetValue(handle, out ushort id)) return id;
         if (_devices.Count >= ushort.MaxValue) return ushort.MaxValue;
         id = (ushort)(_devices.Count + 1);
         _devices.Add(handle, id);
         _counters.Devices = _devices.Count;
+        if (_registry is not null && DeviceIdentity.Read(handle, kind) is { } info) _registry.Publish(id, info);
         return id;
     }
 }

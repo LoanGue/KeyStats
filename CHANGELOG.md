@@ -524,6 +524,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`, `KeyStats.Core`: keyboards and mice are recorded in the
+  `device` table, so the keyboard filter of the dashboard header shows up
+  (#547). At the first keystroke of a Raw Input handle, the agent reads its
+  device path, keeps only its SHA-256 hash and a label (`Clavier intégré`,
+  `Clavier USB 046D:C31C`…), and the analysis thread maps the run-local
+  number to the `device` row: sessions, `key_minute` and the raw stream now
+  carry an id that stays the same across restarts. Data recorded before (one
+  run-local number per keyboard, no `device` row) is adopted once, while the
+  table is still empty: each number gets its own row, `Clavier 1 (avant
+  identification)`, so the first keyboard registered does not inherit that
+  history.
+
 - `KeyStats.Core`, `KeyStats.Dashboard`: choosing a backup folder while the
   data cannot be read (database locked past the timeout, newer schema) no
   longer reports the folder as holding another database (#513).
