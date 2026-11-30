@@ -7,7 +7,8 @@ namespace KeyStats.Agent.Recording;
 /// Sauvegarde nocturne : vérifie toutes les 10 minutes si elle est due (<see cref="BackupPlan"/>),
 /// et met alors à jour le miroir sur un thread du pool, avec ses propres connexions. La capture et
 /// l'analyse continuent pendant ce temps (WAL). Un échec est réessayé une heure plus tard ; la panne est notée
-/// dans <c>agent.log</c> (type d'exception au premier échec, nombre d'échecs au retour). Après
+/// dans <c>agent.log</c> (type d'exception au premier échec, nombre d'échecs au retour) et le dernier échec dans la
+/// base (<see cref="BackupFailure"/>), pour la page Réglages. Après
 /// <see cref="FailuresBeforeReset"/> échecs de suite, un miroir que SQLite déclare endommagé est mis de côté
 /// (<see cref="DamagedMirror"/>) et la vérification suivante en refait un complet.
 /// </summary>
@@ -83,10 +84,12 @@ internal sealed class BackupScheduler : IDisposable
             target.Plan.Succeeded(now);
             target.Failures = 0;
             _outage.Succeeded();
+            Publish(null);
         }
         catch (Exception e)
         {
             _outage.Failed(e.GetType().Name);
+            Publish(new BackupFailure(now, BackupFailure.CodeOf(e)));
             // Le message pourrait citer un chemin : seul le type est gardé. L'heure d'attente part de l'échec,
             // pas du début d'une copie qui a pu durer.
             (target.Plan ??= new BackupPlan(null)).Failed(tick);
@@ -95,6 +98,25 @@ internal sealed class BackupScheduler : IDisposable
         finally
         {
             Volatile.Write(ref _running, 0);
+        }
+    }
+
+    /// <summary>
+    /// Note le dernier échec dans la base, ou l'efface après une réussite. Une base qui refuse l'écriture ne
+    /// change rien à la sauvegarde : seul le type de l'exception est noté dans le journal.
+    /// </summary>
+    private void Publish(BackupFailure? failure)
+    {
+        // Une base disparue n'est pas recréée vide : la sauvegarde suivante en écraserait le miroir.
+        if (!File.Exists(_source)) return;
+        try
+        {
+            using var db = KeyStatsDb.Open(_source);
+            BackupFailure.Write(db, failure);
+        }
+        catch (Exception e)
+        {
+            DiagnosticLog.Append(_logPath, "backup-state-failed", e.GetType().Name);
         }
     }
 
