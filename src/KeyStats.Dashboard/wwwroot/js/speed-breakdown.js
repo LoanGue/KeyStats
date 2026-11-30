@@ -82,6 +82,15 @@ export function hoursCard(sessions) {
     ]),
     option: {
       ...baseOption(),
+      tooltip: {
+        ...baseOption().tooltip,
+        formatter: ([{ dataIndex }]) => {
+          const h = hours[dataIndex];
+          return `<b>${hourRange(dataIndex)}</b><br>${
+            h ? `${wpm(h.value)} · ${sessionCount(h.count)}` : "aucune session"
+          }`;
+        },
+      },
       xAxis: categoryAxis(
         hours.map((_, h) => `${h}\u00a0h`),
         {
@@ -97,12 +106,6 @@ export function hoursCard(sessions) {
           data: hours.map((h) => (h ? Math.round(h.value * 10) / 10 : null)),
           barWidth: "80%",
           itemStyle: { color: token("--chart"), borderRadius: [4, 4, 0, 0] },
-          tooltip: {
-            formatter: ({ dataIndex }) => {
-              const h = hours[dataIndex];
-              return `<b>${hourRange(dataIndex)}</b><br>${wpm(h.value)} · ${sessionCount(h.count)}`;
-            },
-          },
         },
       ],
     },
@@ -152,8 +155,6 @@ export function weeksCard(weeks) {
       yAxis: valueAxis({ name: "mots/min" }),
       tooltip: {
         ...base.tooltip,
-        trigger: "axis",
-        axisPointer: { type: "shadow" },
         formatter: (items) => {
           const w = weeks[items[0].dataIndex];
           return `<b>Semaine ${weekOf(w)}</b><br>Vitesse de frappe : ${speedOf(w.typingWpm)}<br>Débit réel : ${speedOf(w.realWpm)}`;

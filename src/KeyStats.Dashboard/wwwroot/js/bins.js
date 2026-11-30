@@ -27,7 +27,7 @@ export function binsOption(
     grid: { left: 8, right: 8, top: 8, bottom: 28, containLabel: true },
     tooltip: {
       ...baseOption().tooltip,
-      formatter: (p) => {
+      formatter: ([p]) => {
         const b = bins[p.dataIndex];
         return `${span(b)}<br><b>${count(b.count)}</b>`;
       },

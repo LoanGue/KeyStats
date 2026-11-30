@@ -27,7 +27,6 @@ function option(days) {
     ...baseOption(),
     tooltip: {
       ...baseOption().tooltip,
-      trigger: "axis",
       formatter: ([p]) => {
         const d = days[p.dataIndex];
         const text =

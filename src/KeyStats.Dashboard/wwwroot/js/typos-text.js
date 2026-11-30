@@ -54,7 +54,6 @@ export function accuracyCard(data) {
       ...baseOption(),
       tooltip: {
         ...baseOption().tooltip,
-        trigger: "axis",
         formatter: ([p]) => {
           const d = data.days[p.dataIndex];
           const value = d.accuracy == null ? "pas de texte" : pct(d.accuracy);
@@ -78,7 +77,6 @@ export function accuracyCard(data) {
         name: "%",
         scale: true,
         max: 100,
-        axisLabel: { formatter: (v) => nf.format(v) },
       }),
       series: [
         {

@@ -482,6 +482,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: chart values show without aiming at the curve (#626).
+  Line and bar charts open their tooltip as soon as the pointer is over the
+  plot, following the horizontal axis, and a dashed cross pointer labels the
+  vertical axis with the value at the pointer's height, written like the
+  ticks. The session and accuracy scatters keep the tooltip of the hovered
+  point and gain the same cross pointer with its labels.
+
 - `KeyStats.Dashboard`: on the Clavier heatmap, the Taux de faute, Durée
   d'appui and Lenteur measures color keys on a logarithmic scale, so 10 %
   stands apart from 1 % (#627). A key with fewer than 50 presses stays

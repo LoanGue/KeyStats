@@ -1,7 +1,14 @@
 // Graphiques de la page Vitesse tirés des sessions : nuage et médiane glissante, précision, répartition.
 
 import { legend } from "./chart-card.js";
-import { baseOption, token, valueAxis } from "./charts.js";
+import {
+  baseOption,
+  pointerLabel,
+  scatterPointer,
+  scatterTooltip,
+  token,
+  valueAxis,
+} from "./charts.js";
 import { appName } from "./filters.js";
 import {
   dayLong,
@@ -58,6 +65,10 @@ const hourOrDay = (v) => {
 
 const xTime = (formatter, extra) => ({
   type: "time",
+  axisPointer: {
+    ...scatterPointer,
+    label: pointerLabel({ formatter: ({ value }) => when.format(value) }),
+  },
   axisLine: { lineStyle: { color: token("--border-strong") } },
   axisTick: { show: false },
   splitLine: { show: false },
@@ -98,6 +109,7 @@ export function sessionsCard(sessions) {
     ]),
     option: {
       ...base,
+      tooltip: scatterTooltip(base),
       // Une session seule ou une période très courte : une heure de marge de chaque côté.
       xAxis:
         span < 2 * DAY
@@ -106,7 +118,11 @@ export function sessionsCard(sessions) {
               span < HOUR ? { min: first - HOUR, max: lastStart + HOUR } : {},
             )
           : xTime((v) => dayTick.format(v)),
-      yAxis: valueAxis({ name: "mots/min", scale: true }),
+      yAxis: valueAxis({
+        name: "mots/min",
+        scale: true,
+        axisPointer: scatterPointer,
+      }),
       series: [
         {
           type: "scatter",
@@ -164,6 +180,7 @@ export function accuracyCard(sessions) {
     ]),
     option: {
       ...baseOption(),
+      tooltip: scatterTooltip(baseOption()),
       grid: { left: 8, right: 16, top: 32, bottom: 28, containLabel: true },
       xAxis: valueAxis({
         name: "précision (%) →",
@@ -180,8 +197,13 @@ export function accuracyCard(sessions) {
         scale: true,
         max: 100,
         splitLine: { show: false },
+        axisPointer: scatterPointer,
       }),
-      yAxis: valueAxis({ name: "mots/min", scale: true }),
+      yAxis: valueAxis({
+        name: "mots/min",
+        scale: true,
+        axisPointer: scatterPointer,
+      }),
       series: [
         {
           type: "scatter",
@@ -261,6 +283,14 @@ export function distributionCard(sessions) {
     rows: bins.flatMap((n, i) => (n ? [[range(i), nf.format(n)]] : [])),
     option: {
       ...baseOption(),
+      tooltip: {
+        ...baseOption().tooltip,
+        // La tranche vide ajoutée après la dernière n'a rien à dire.
+        formatter: ([{ dataIndex }]) =>
+          dataIndex < bins.length
+            ? `<b>${range(dataIndex)}</b><br>${sessionCount(bins[dataIndex])}`
+            : "",
+      },
       xAxis: valueAxis({
         min: peak == null ? lo : Math.min(lo, Math.floor(peak / BIN) * BIN),
         max: hi,
@@ -274,10 +304,6 @@ export function distributionCard(sessions) {
           data,
           barWidth: "92%",
           itemStyle: { color: token("--chart"), borderRadius: [4, 4, 0, 0] },
-          tooltip: {
-            formatter: ({ dataIndex }) =>
-              `<b>${range(dataIndex)}</b><br>${sessionCount(bins[dataIndex] ?? 0)}`,
-          },
           markLine: {
             symbol: "none",
             silent: true,
