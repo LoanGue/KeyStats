@@ -95,12 +95,11 @@ public sealed class StatsAccumulator
         _pending.MoveTo(_ready, kind, _pool);
     }
 
-    /// <summary>Une touche ; <c>key_minute</c> prend <paramref name="device"/>, l'appli reste celle de <see cref="SetDims"/>.</summary>
-    public void AddKeyPress(long ms, ushort key, ushort device, bool repeat, int appId)
+    /// <summary>Une touche, rangée sous l'appli et le clavier de <see cref="SetDims"/>.</summary>
+    public void AddKeyPress(long ms, ushort key, bool repeat)
     {
         long minute = LocalDayClock.MinuteOf(ms);
-        var dims = _dims with { Device = device };
-        ref KeyCount kc = ref CollectionsMarshal.GetValueRefOrAddDefault(_target.KeyMinutes, (minute, dims, key), out _);
+        ref KeyCount kc = ref CollectionsMarshal.GetValueRefOrAddDefault(_target.KeyMinutes, (minute, _dims, key), out _);
         int day = _clock.DayKey(ms);
         if (repeat)
         {
@@ -110,14 +109,14 @@ public sealed class StatsAccumulator
         }
         kc.Presses++;
         Minute(minute).Keys++;
-        AppHour(LocalDayClock.HourOf(ms), appId).Keys++;
+        AppHour(LocalDayClock.HourOf(ms), _dims.App).Keys++;
         AddMetric(day, DayMetric.KeyPresses, 1);
     }
 
-    public void AddChars(long ms, int appId, int n)
+    public void AddChars(long ms, int n)
     {
         Minute(LocalDayClock.MinuteOf(ms)).Chars += n;
-        AppHour(LocalDayClock.HourOf(ms), appId).Chars += n;
+        AppHour(LocalDayClock.HourOf(ms), _dims.App).Chars += n;
         AddMetric(_clock.DayKey(ms), DayMetric.CharsTyped, n);
     }
 
