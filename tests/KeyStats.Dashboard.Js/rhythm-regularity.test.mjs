@@ -16,8 +16,8 @@ test("the note says only text sessions count and old days need a recompute", () 
   assert.match(note, /jusqu'à un recalcul de l'historique depuis le brut/);
 });
 
-test("the empty state asks for a text session and leaves out code and mixed", () => {
+test("the empty state asks for a text session", () => {
   const { empty } = regularityCard({ intervals: 0 }, null);
   assert.match(empty, /une session de texte d'au moins 20 enchaînements/);
-  assert.match(empty, /les sessions de code et mixtes ne comptent pas/);
+  assert.doesNotMatch(empty, /session d'écriture/);
 });

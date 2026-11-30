@@ -92,8 +92,7 @@ export function regularityCard(g, pauseMs) {
     return {
       ...card,
       empty:
-        "Aucun rythme mesuré sur cette période : il faut une session de texte d'au moins 20 enchaînements dans des mots ; " +
-        "les sessions de code et mixtes ne comptent pas. " +
+        "Aucun rythme mesuré sur cette période : il faut une session de texte d'au moins 20 enchaînements dans des mots. " +
         "Les jours plus anciens que la mesure se remplissent par un recalcul de l'historique depuis le brut.",
     };
   const days = g.days;
