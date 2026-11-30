@@ -1,31 +1,35 @@
-// Carte « Bigrammes qui coûtent le plus » de la page Rythme, triable par coût ou par taux de faute.
+// Carte « Bigrammes où gagner le plus » de la page Rythme, triable par gain possible, lenteur anormale ou taux de faute.
 
-import { duration, nf, pct, shortDelay } from "./format.js";
+import { duration, nf, nf1, pct, shortDelay } from "./format.js";
 import { el } from "./states.js";
 import { key } from "./typos-text.js";
 
 const MAX_ROWS = 15;
 
-/** Temps perdu : « 840 ms », « 12,4 s », puis « 3 min » à partir d'une minute. */
-const lost = (v) => (v < 60000 ? shortDelay(v) : duration(v));
+/** Temps à gagner : « 840 ms », « 12,4 s », puis « 3 min » à partir d'une minute. */
+const gained = (v) => (v < 60000 ? shortDelay(v) : duration(v));
 
-/** Retard signé : « +42 ms », « −8 ms ». */
-const signed = (v) =>
-  `${Math.round(v) < 0 ? "−" : "+"}${shortDelay(Math.abs(v))}`;
+/** Lenteur signée à une décimale : « +1,8 », « −0,4 ». */
+const signed = (v) => `${v < 0 ? "−" : "+"}${nf1.format(Math.abs(v))}`;
 
 const label = (c) => (c === " " ? "␣" : c);
 
-// column : index de la colonne triée, assombrie dans l'en-tête.
+// column : index de la colonne triée, assombrie dans l'en-tête. La route range déjà les bigrammes par gain décroissant.
 const sorts = [
   {
-    label: "Coût",
+    label: "Gain possible",
     column: 3,
-    // Comme la route : un retard sous 0,5 ms s'afficherait « +0 ms ».
-    rows: (all) => all.filter((b) => b.costMs > 0 && b.delayMs >= 0.5),
+    rows: (all) => all.filter((b) => b.gainMs > 0),
+  },
+  {
+    label: "Lenteur anormale",
+    column: 4,
+    rows: (all) =>
+      all.filter((b) => b.slowness > 0).sort((x, y) => y.slowness - x.slowness),
   },
   {
     label: "Taux de faute",
-    column: 4,
+    column: 5,
     rows: (all) =>
       all
         .filter((b) => b.errorRate > 0)
@@ -41,7 +45,7 @@ function bar(className, value, max) {
   return fill;
 }
 
-function row(b, maxCost, maxRate) {
+function row(b, maxGain, maxRate) {
   // Le flex vit dans un span : posé sur la cellule, il lui ôterait son rôle de cellule.
   const pair = el("span", "rhythm-pair");
   pair.append(
@@ -49,10 +53,15 @@ function row(b, maxCost, maxRate) {
     key(b.b, false),
     el("span", "rhythm-pair-text", label(b.a) + label(b.b)),
   );
-  const cost = el("span", "rhythm-cost");
-  cost.append(
-    bar("rhythm-cost-bar", b.costMs, maxCost),
-    el("span", null, b.costMs > 0 ? lost(b.costMs) : "—"),
+  const delay = el("span", "rhythm-delay");
+  delay.append(
+    el("span", null, shortDelay(b.medianMs)),
+    el("span", "rhythm-fast", `rapide ${shortDelay(b.fastMs)}`),
+  );
+  const gain = el("span", "rhythm-gain");
+  gain.append(
+    bar("rhythm-gain-bar", b.gainMs, maxGain),
+    el("span", null, b.gainMs > 0 ? gained(b.gainMs) : "—"),
   );
   const track = el("span", "rhythm-rate-track");
   track.setAttribute("aria-hidden", "true");
@@ -63,8 +72,9 @@ function row(b, maxCost, maxRate) {
   for (const cell of [
     pair,
     nf.format(b.count),
-    signed(b.delayMs),
-    cost,
+    delay,
+    gain,
+    signed(b.slowness),
     rate,
   ]) {
     const td = el("td");
@@ -88,15 +98,15 @@ function emptyRow(columns) {
 
 export function bigramsCard(bigrams) {
   const card = {
-    title: "Bigrammes qui coûtent le plus",
-    note: "Coût = fréquence × retard, le retard étant l'écart avec votre délai médian entre deux touches. Un bigramme fréquent et un peu lent pèse plus qu'un bigramme rare et très lent.",
+    title: "Bigrammes où gagner le plus",
+    note: "Gain possible = fréquence × écart entre le délai médian du bigramme et son délai rapide, celui atteint une fois sur quatre : le temps gagné si chaque passage était tapé comme les meilleurs. Un enchaînement lent mais toujours régulier n'offre donc pas grand-chose. La lenteur anormale ignore la fréquence : elle mesure, en écarts types, combien le bigramme est plus lent que l'ensemble de vos enchaînements.",
     wide: true,
   };
   if (!bigrams.length)
     return {
       ...card,
       empty:
-        "Aucun enchaînement tapé au moins dix fois sur cette période : le coût ne se mesure pas encore.",
+        "Aucun enchaînement tapé au moins dix fois sur cette période : le gain possible ne se mesure pas encore.",
     };
   const group = el("div", "seg small");
   group.setAttribute("role", "group");
@@ -106,8 +116,9 @@ export function bigramsCard(bigrams) {
   const heads = [
     "Bigramme",
     "Fréquence",
-    "Retard moyen",
-    "Coût",
+    "Délai médian",
+    "Gain possible",
+    "Lenteur",
     "Taux de faute",
   ].map((h) => el("th", null, h));
   const headRow = el("tr");
@@ -120,7 +131,7 @@ export function bigramsCard(bigrams) {
   table.append(thead, body);
   const scroll = el("div", "rhythm-scroll");
   scroll.append(table);
-  const maxCost = Math.max(...bigrams.map((b) => b.costMs));
+  const maxGain = Math.max(...bigrams.map((b) => b.gainMs));
   const maxRate = Math.max(...bigrams.map((b) => b.errorRate));
   // Les boutons restent en place : le focus ne se perd pas au changement de tri.
   const buttons = sorts.map((s) => {
@@ -140,7 +151,7 @@ export function bigramsCard(bigrams) {
       else th.removeAttribute("aria-sort");
     });
     const rows = sort.rows([...bigrams]).slice(0, MAX_ROWS);
-    body.replaceChildren(...rows.map((b) => row(b, maxCost, maxRate)));
+    body.replaceChildren(...rows.map((b) => row(b, maxGain, maxRate)));
     if (!rows.length) body.append(emptyRow(heads.length));
   };
   show(sorts[0]);

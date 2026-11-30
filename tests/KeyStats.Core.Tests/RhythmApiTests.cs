@@ -59,21 +59,26 @@ public sealed class RhythmApiTests : IDisposable
     private Rhythm Read(string query) => RhythmApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
 
     [Fact]
-    public void Bigrammes_classes_par_cout_au_dessus_du_delai_median()
+    public void Bigrammes_classes_par_gain_possible()
     {
         var r = Read("period=week");
         Assert.Equal(("2026-11-21", "2026-11-27", false), (r.From, r.To, r.DayTablesUnfiltered));
         // 110 des 185 délais mesurés tombent dans la case 16 et aucun plus bas : la médiane est le milieu de cette case.
         Assert.Equal(s_lat.Middle(16), r.MedianDelayMs!.Value, 6);
-        // « ab » (5 fois) et « x↵ » (caractère de contrôle) sont écartés, « qu » et « ␣l », à la médiane et sans faute, aussi ;
-        // la semaine précédente ne compte pas.
-        Assert.Equal(["ce", "es"], r.Bigrams.Select(b => b.A + b.B));
-        var ce = r.Bigrams[0];
+        // « ab » (5 fois) et « x↵ » (caractère de contrôle) sont écartés ; la semaine précédente ne compte pas. Chaque
+        // bigramme tient dans une case : son gain par passage croît avec la case, le compte départage le reste.
+        Assert.Equal(["qu", "es", "ce", " l"], r.Bigrams.Select(b => b.A + b.B));
+        var ce = r.Bigrams[2];
         Assert.Equal(20, ce.Count);
-        Assert.Equal(s_lat.Middle(24) - s_lat.Middle(16), ce.DelayMs, 6);
-        Assert.Equal(20 * ce.DelayMs, ce.CostMs, 6);
+        // Lus dans la case 24 : la médiane en est le milieu, le premier quartile le quart, sur l'échelle logarithmique.
+        double lo = Math.Log(s_lat.LowerBound(24)), hi = Math.Log(s_lat.UpperBound(24));
+        Assert.Equal(s_lat.Middle(24), ce.MedianMs, 6);
+        Assert.Equal(Math.Exp(lo + (hi - lo) / 4), ce.FastMs, 6);
+        Assert.Equal(20 * (ce.MedianMs - ce.FastMs), ce.GainMs, 6);
         Assert.Equal(4.0 / 24, ce.ErrorRate, 6);
         Assert.Equal((50, 5.0 / 55), (r.Bigrams[1].Count, r.Bigrams[1].ErrorRate));
+        // Plus lent que d'habitude : « ce » (case 24), puis « es » (case 20) ; « qu » et « ␣l », à la médiane, en dessous.
+        Assert.True(ce.Slowness > r.Bigrams[1].Slowness && r.Bigrams[1].Slowness > 0 && r.Bigrams[0].Slowness < 0);
     }
 
     [Fact]
@@ -110,7 +115,7 @@ public sealed class RhythmApiTests : IDisposable
     {
         var r = Read("period=week&app=1");
         Assert.True(r.DayTablesUnfiltered);
-        Assert.Equal(2, r.Bigrams.Count);
+        Assert.Equal(4, r.Bigrams.Count);
     }
 
     [Fact]

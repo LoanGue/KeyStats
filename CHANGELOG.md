@@ -465,6 +465,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Rythme page: bigrams rank by potential gain (#559) instead of cost against
+  the global median, so hard but regular bigrams no longer lead the card.
+  `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile, both read
+  inside the log buckets), `gainMs` = count × (median − first quartile) and
+  `slowness`, a frequency-free z-score of the median's logarithm against all
+  measured latencies of the period; `delayMs` and `costMs` are gone. The card
+  "Bigrammes où gagner le plus" sorts by gain, abnormal slowness or error rate.
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
   and `key_minute` gain `app_id`, `kind` and `device_id` in their primary

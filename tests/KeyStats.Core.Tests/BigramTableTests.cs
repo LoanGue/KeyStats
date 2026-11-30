@@ -33,29 +33,39 @@ public sealed class BigramTableTests : IDisposable
     private BigramTable Read() => BigramTable.Read(_temp.Db, new DayRange(20261121, 20261127));
 
     [Fact]
-    public void Delai_moyen_pondere_par_les_seuls_delais_mesures()
+    public void Gain_lu_dans_les_seuls_delais_mesures()
     {
+        // 20 délais mesurés : la médiane tombe au haut de la case 12, le premier quartile en son milieu.
         var mo = Read().Ranked(10, 20).Single(b => b.A + b.B == "mo");
-        double delay = (s_lat.Middle(12) + s_lat.Middle(20)) / 2 - s_lat.Middle(10);
-        Assert.Equal(delay, mo.DelayMs, 6);
-        Assert.Equal(30 * delay, mo.CostMs, 6);
+        Assert.Equal(s_lat.UpperBound(12), mo.MedianMs, 6);
+        Assert.Equal(s_lat.Middle(12), mo.FastMs, 6);
+        Assert.Equal(30 * (mo.MedianMs - mo.FastMs), mo.GainMs, 6);
         Assert.Equal(1.0 / 31, mo.ErrorRate, 6);
     }
 
     [Fact]
-    public void Union_des_plus_couteux_et_des_plus_fautifs_sans_doublon()
+    public void Union_des_trois_classements_sans_doublon()
     {
-        // Coût : « mo » puis « cd » ; taux de faute : « ab » (10 sur 30) puis « mo ». « qu », à la médiane et sans faute, n'y est pas.
+        // Gain : « qu » puis « mo » ; lenteur : « cd » puis « mo » ; taux de faute : « ab » (10 sur 30) puis « mo ».
         var ranked = Read().Ranked(10, 2);
-        Assert.Equal(["mo", "cd", "ab"], ranked.Select(b => b.A + b.B));
-        Assert.Equal(10.0 / 30, ranked[2].ErrorRate, 6);
+        Assert.Equal(["qu", "mo", "cd", "ab"], ranked.Select(b => b.A + b.B));
+        Assert.Equal(10.0 / 30, ranked[3].ErrorRate, 6);
     }
 
     [Fact]
-    public void Bigramme_a_la_mediane_exclu_du_classement_par_cout()
+    public void Bigramme_regulier_et_lent_sous_un_frequent_irregulier()
     {
-        // « qu » n'a pas de faute : seul le classement par coût pourrait le retenir, et la place ne manque pas.
-        Assert.DoesNotContain(Read().Ranked(10, 20), b => b.A + b.B == "qu");
+        // « zy » est toujours lent (case 25) mais régulier ; « es », fréquent, va de la case 8 à la case 16.
+        AddOn(20261201, 'z', 'y', 20, 0, (25, 20));
+        AddOn(20261201, 'e', 's', 180, 0, (8, 20), (9, 20), (10, 20), (11, 20), (12, 20), (13, 20), (14, 20), (15, 20), (16, 20));
+        AddOn(20261201, 'l', 'e', 500, 0, (5, 500));
+        var ranked = BigramTable.Read(_temp.Db, new DayRange(20261201, 20261201)).Ranked(10, 20);
+        Assert.Equal(["es", "le", "zy"], ranked.Select(b => b.A + b.B));
+        // Rapide, fréquent et régulier : presque rien à gagner par passage.
+        var le = ranked[1];
+        Assert.InRange(le.MedianMs - le.FastMs, 0, 0.05 * le.MedianMs);
+        // La lenteur anormale ne dépend pas de la fréquence : « zy » y passe en tête.
+        Assert.Equal("zy", ranked.MaxBy(b => b.Slowness) is { } top ? top.A + top.B : null);
     }
 
     [Fact]
@@ -66,9 +76,9 @@ public sealed class BigramTableTests : IDisposable
         AddOn(20261127, 'c', 'a', 40, 0, (14, 40));
         AddOn(20261127, 'a', 'a', 20, 10, (11, 20));
         var table = Read();
-        Assert.Equal(["mo", "bd", "ca", "cd", "aa", "ab"], table.Ranked(10, 20).Select(b => b.A + b.B));
-        // Un seul bigramme par classement : « aa » passe devant « ab », à taux et nombre égaux.
-        Assert.Equal(["mo", "aa"], table.Ranked(10, 1).Select(b => b.A + b.B));
+        Assert.Equal(["qu", "mo", "bd", "ca", "cd", "aa", "ab"], table.Ranked(10, 20).Select(b => b.A + b.B));
+        // Un seul bigramme par classement : « qu » au gain, « bd » à la lenteur devant ses égaux, et « aa » passe devant « ab », à taux et nombre égaux.
+        Assert.Equal(["qu", "bd", "aa"], table.Ranked(10, 1).Select(b => b.A + b.B));
     }
 
     [Fact]
