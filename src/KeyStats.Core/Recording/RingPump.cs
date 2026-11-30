@@ -98,6 +98,8 @@ public sealed class RingPump(EventRing ring, FocusChannel focus, Recorder record
         var previous = recorder;
         _retired += previous.Counters;
         recorder = next;
+        // Fichier peut-être remplacé (restauration) : les appareils sont relus dans la base rouverte.
+        devices?.Reset();
         next.TakeLocksFrom(previous, nowMs);
         Volatile.Write(ref _reopens, _reopens + 1);
         // Le temps depuis le dernier pouls réussi devient une pause Stopped : ses statistiques sont perdues.

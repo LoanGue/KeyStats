@@ -136,6 +136,24 @@ public sealed class DeviceRegistryTests
         Assert.Equal(KeyStatsDb.FirstDeviceId + 1, registry.Resolve(2, 0));
     }
 
+    [Fact]
+    public void Apres_remise_a_zero_les_appareils_sont_relus_dans_la_base_en_cours()
+    {
+        using var first = new TempDb();
+        using var restored = new TempDb();
+        var db = first.Db;
+        var registry = new DeviceRegistry(() => db);
+        registry.Publish(1, Laptop);
+        Assert.NotEqual(0, registry.Resolve(1, 0));
+
+        // Base remplacée par une restauration pendant que l'agent tourne : l'ancien id n'y désigne rien.
+        db = restored.Db;
+        registry.Reset();
+
+        ushort id = registry.Resolve(1, 0);
+        Assert.Equal(1, restored.Count($"SELECT COUNT(*) FROM device WHERE id = {id} AND label = 'Clavier intégré'"));
+    }
+
     private static long RecordSession(TempDb tmp, DeviceRegistry? devices, long startMs)
     {
         var ring = new EventRing(512);
