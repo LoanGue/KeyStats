@@ -117,3 +117,10 @@ test("writing time has no reading key", () => {
     section.find("Vitesse réelle").dispatch("click");
   }
 });
+
+test("the spread is computed before the curve rounds each point", () => {
+  // Arrondis, 50,0 et 50,5 donneraient ± 0,3 ; les valeurs brutes donnent ± 0,24.
+  const days = [day("2026-11-25", 50.04), day("2026-11-26", 50.52)];
+  const key = progressKey(days, "vitesse", grains.jour);
+  assert.equal(key.spread, "±\u00a00,2\u00a0mots/min d'un jour à l'autre");
+});
