@@ -49,12 +49,13 @@ public sealed class OverviewApiTests : IDisposable
     [Fact]
     public void Ecarts_types_d_une_session_a_l_autre()
     {
-        // Semaine : 50 et 30 mots/min, une seule session de texte. Mois : 50, 30 et 50 ; précisions 0,95 et 0,95.
+        // Semaine : 50 et 30 mots/min sur 1 min chacune, une seule session de texte. Mois : plus 50 mots/min sur 2 min,
+        // moyenne pondérée 45 ; précisions 0,95 et 0,95.
         var week = Read("period=week").Spread;
-        Assert.Equal(Math.Sqrt(200), week.RealWpmSd!.Value, 9);
+        Assert.Equal(10, week.RealWpmSd!.Value, 9);
         Assert.Null(week.AccuracySd);
         var month = Read("period=month").Spread;
-        Assert.Equal(Math.Sqrt(400.0 / 3), month.RealWpmSd!.Value, 9);
+        Assert.Equal(Math.Sqrt(75), month.RealWpmSd!.Value, 9);
         Assert.Equal(0, month.AccuracySd!.Value, 9);
         Assert.Equal(new OverviewSpread(null, null), Read("period=day").Spread);
     }

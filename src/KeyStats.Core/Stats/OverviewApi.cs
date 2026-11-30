@@ -22,9 +22,12 @@ public sealed record OverviewWeek(string Monday, bool Partial, long WritingMs, d
 /// <param name="Partial">Jour en cours : le dernier de la période, qui finit aujourd'hui.</param>
 public sealed record OverviewDay(string Day, bool Partial, long WritingMs, double? RealWpm, double? Accuracy);
 
-/// <summary>Écart type d'une session à l'autre sur la période (n − 1), null sous deux sessions mesurées.</summary>
-/// <param name="RealWpmSd">Vitesse réelle de chaque session qui a une durée, en mots nets par minute.</param>
-/// <param name="AccuracySd">Précision de chaque session de texte qui a des caractères tapés, de 0 à 1.</param>
+/// <summary>
+/// Écart type d'une session à l'autre sur la période, null sous deux sessions mesurées. Chaque session pèse comme dans
+/// la moyenne affichée : l'écart se mesure autour de cette moyenne, une session courte ne compte pas autant qu'une longue.
+/// </summary>
+/// <param name="RealWpmSd">Vitesse réelle de chaque session qui a une durée, pondérée par sa durée, en mots nets par minute.</param>
+/// <param name="AccuracySd">Précision de chaque session de texte, pondérée par ses caractères tapés, de 0 à 1.</param>
 public sealed record OverviewSpread(double? RealWpmSd, double? AccuracySd);
 
 /// <param name="Previous">Même nombre de jours juste avant ; null pour « tout ».</param>
@@ -66,23 +69,31 @@ public static class OverviewApi
             SpreadOf(db, filter));
     }
 
-    /// <summary>Écarts types des sessions de la période, par sommes et sommes des carrés en une requête.</summary>
+    /// <summary>Écarts types pondérés des sessions de la période, par Σp, Σp·x et Σp·x² en une requête.</summary>
     private static OverviewSpread SpreadOf(KeyStatsDb db, StatsFilter filter)
     {
         var scope = filter.Where(filter.Range);
         using var cmd = db.Command(
-            "SELECT COUNT(w), TOTAL(w), TOTAL(w * w), COUNT(a), TOTAL(a), TOTAL(a * a) FROM (SELECT "
+            "SELECT COUNT(w), TOTAL(d), TOTAL(d * w), TOTAL(d * w * w), COUNT(a), TOTAL(t), TOTAL(t * a), TOTAL(t * a * a) FROM (SELECT "
+            + "CASE WHEN end_ms > start_ms THEN end_ms - start_ms END AS d, "
             + "CASE WHEN end_ms > start_ms THEN chars * 12000.0 / (end_ms - start_ms) END AS w, "
+            + $"CASE WHEN kind = {(int)SessionKind.Prose} AND typed > 0 THEN typed END AS t, "
             + $"CASE WHEN kind = {(int)SessionKind.Prose} AND typed > 0 THEN 1.0 - CAST(typos AS REAL) / typed END AS a "
             + "FROM session WHERE " + scope.Sql + ")", scope.Values);
         using var r = cmd.ExecuteReader();
         r.Read();
-        return new OverviewSpread(Sd(r.GetInt64(0), r.GetDouble(1), r.GetDouble(2)), Sd(r.GetInt64(3), r.GetDouble(4), r.GetDouble(5)));
+        return new OverviewSpread(
+            Sd(r.GetInt64(0), r.GetDouble(1), r.GetDouble(2), r.GetDouble(3)),
+            Sd(r.GetInt64(4), r.GetDouble(5), r.GetDouble(6), r.GetDouble(7)));
     }
 
-    /// <summary>Écart type d'échantillon depuis n, Σx et Σx² ; null sous deux valeurs.</summary>
-    private static double? Sd(long n, double sum, double squares) =>
-        n < 2 ? null : Math.Sqrt(Math.Max(0, (squares - sum * sum / n) / (n - 1)));
+    /// <summary>Écart type pondéré depuis n, Σp, Σp·x et Σp·x² ; null sous deux valeurs.</summary>
+    private static double? Sd(long n, double weights, double sum, double squares)
+    {
+        if (n < 2 || weights <= 0) return null;
+        double mean = sum / weights;
+        return Math.Sqrt(Math.Max(0, squares / weights - mean * mean));
+    }
 
     private static OverviewTotals TotalsOf(KeyStatsDb db, StatsFilter filter, DayRange range)
     {
