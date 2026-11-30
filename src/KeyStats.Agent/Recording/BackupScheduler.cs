@@ -138,12 +138,18 @@ internal sealed class BackupScheduler : IDisposable
     {
         if (target.Verified) return true;
         if (BackupMirror.IsMirrorOf(_source, target.Mirror, acceptKeyless: true)) return target.Verified = true;
-        // Un fichier étranger sain le reste : quick_check, qui lit tout le fichier, n'est pas relancé à chaque essai.
-        if (!target.Refused && DamagedMirror.IsDamaged(target.Mirror))
+        // Un fichier étranger sain le reste : quick_check, qui lit tout le fichier, n'est plus relancé. Un fichier
+        // illisible (verrouillé par un antivirus, un client de synchronisation) est revu à l'essai suivant.
+        if (!target.Sound)
         {
-            DamagedMirror.SetAside(target.Mirror, now);
-            DiagnosticLog.Append(_logPath, "backup-reset", "damaged");
-            return target.Verified = true;
+            var health = DamagedMirror.Inspect(target.Mirror);
+            if (health is MirrorHealth.Damaged)
+            {
+                DamagedMirror.SetAside(target.Mirror, now);
+                DiagnosticLog.Append(_logPath, "backup-reset", "damaged");
+                return target.Verified = true;
+            }
+            target.Sound = health is MirrorHealth.Sound;
         }
         if (!target.Refused) DiagnosticLog.Append(_logPath, "backup-refused", "foreign");
         target.Refused = true;
@@ -179,5 +185,6 @@ internal sealed class BackupScheduler : IDisposable
         public int Failures { get; set; }
         public bool Verified { get; set; }
         public bool Refused { get; set; }
+        public bool Sound { get; set; }
     }
 }

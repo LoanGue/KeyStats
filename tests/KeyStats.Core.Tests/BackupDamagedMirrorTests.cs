@@ -31,6 +31,16 @@ public sealed class BackupDamagedMirrorTests : IDisposable
     }
 
     [Fact]
+    public void Fichier_verrouille_ou_absent_illisible_et_pas_sain()
+    {
+        Assert.Equal(MirrorHealth.Unreadable, DamagedMirror.Inspect(Mirror));
+        WriteMirror();
+        Assert.Equal(MirrorHealth.Sound, DamagedMirror.Inspect(Mirror));
+        using (new FileStream(Mirror, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal(MirrorHealth.Unreadable, DamagedMirror.Inspect(Mirror));
+    }
+
+    [Fact]
     public void Page_ecrasee_apres_l_en_tete_reconnue()
     {
         WriteMirror();
