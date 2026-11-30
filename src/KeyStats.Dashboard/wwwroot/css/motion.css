@@ -1,7 +1,9 @@
 /*
  * Mouvement : court (150 à 300 ms), en sortie douce, en réponse à une action ou à un changement de page.
  * Une seule entrée orchestrée, celle des cartes à l'arrivée sur une page ; un changement de filtre
- * estompe l'ancien contenu puis fond le nouveau. Rien de tout cela sous prefers-reduced-motion: reduce.
+ * estompe l'ancien contenu puis fond le nouveau. Les chiffres clés (count-up.js) et les graphiques
+ * (charts.js) prennent plus de temps, 700 à 800 ms, pour qu'on les voie arriver à leur valeur. Rien de
+ * tout cela sous prefers-reduced-motion: reduce.
  */
 :root {
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -9,6 +11,18 @@
   --motion: 220ms;
   --motion-stagger: 35ms;
   --motion-dim: 0.55;
+}
+
+/* Chiffres clés comptés (COUNTED de count-up.js) : chiffres de même largeur, le texte ne tremble pas. */
+.kpi-value,
+.speed-peak-value,
+.typos-figure-value,
+.typos-tile-value,
+.letters-value,
+.rhythm-figure strong,
+.rhythm-overlap-head strong,
+.key-tile-value {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: no-preference) {
