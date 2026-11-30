@@ -99,14 +99,14 @@ function emptyRow(columns) {
 export function bigramsCard(bigrams) {
   const card = {
     title: "Bigrammes où gagner le plus",
-    note: "Gain possible = fréquence × écart entre le délai médian du bigramme et son délai rapide, celui atteint une fois sur quatre : le temps gagné si chaque passage était tapé comme les meilleurs. Un enchaînement lent mais toujours régulier n'offre donc pas grand-chose. La lenteur anormale ignore la fréquence : elle mesure, en écarts types, combien le bigramme est plus lent que l'ensemble de vos enchaînements.",
+    note: "Gain possible = fréquence × écart entre le délai médian du bigramme et son délai rapide, celui atteint une fois sur quatre, à la précision de mesure près : le temps gagné si chaque passage était tapé comme les meilleurs. Un enchaînement toujours régulier, même lent, n'offre donc rien. La lenteur anormale ignore la fréquence : elle mesure, en écarts types, combien le bigramme est plus lent que l'ensemble de vos enchaînements.",
     wide: true,
   };
   if (!bigrams.length)
     return {
       ...card,
       empty:
-        "Aucun enchaînement tapé au moins dix fois sur cette période : le gain possible ne se mesure pas encore.",
+        "Aucun enchaînement mesuré au moins dix fois sans pause sur cette période : le gain possible ne se mesure pas encore.",
     };
   const group = el("div", "seg small");
   group.setAttribute("role", "group");

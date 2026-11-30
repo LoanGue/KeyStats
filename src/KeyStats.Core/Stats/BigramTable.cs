@@ -9,7 +9,10 @@ namespace KeyStats.Core.Stats;
 /// <param name="B">Caractère tapé juste après <paramref name="A"/>.</param>
 /// <param name="Count">Fois où l'enchaînement a été tapé dans une session.</param>
 /// <param name="MedianMs">Délai médian de l'enchaînement, lu dans ses propres mesures (sans pause).</param>
-/// <param name="FastMs">Son premier quartile : le délai atteint une fois sur quatre.</param>
+/// <param name="FastMs">
+/// Son premier quartile, le délai atteint une fois sur quatre, rapproché de la médiane d'un quart de case : l'écart que
+/// l'interpolation crée à l'intérieur d'une case n'est pas mesuré. Égal à la médiane quand tous les délais tiennent dans une case.
+/// </param>
 /// <param name="GainMs">
 /// Gain possible sur la période : <paramref name="Count"/> × (<paramref name="MedianMs"/> − <paramref name="FastMs"/>), le temps
 /// gagné si chaque passage était tapé comme les bons. Les délais ne portent que sur les enchaînements mesurés, le compte sur tous.
@@ -80,7 +83,11 @@ internal sealed class BigramTable
             .Where(p => Sum(p.Value.Latency) >= minCount)
             .Select(p =>
             {
-                double median = scale.InterpolatedQuantile(p.Value.Latency, 0.5), fast = scale.InterpolatedQuantile(p.Value.Latency, 0.25);
+                // Dans une case, l'interpolation met un quart de case entre Q25 et Q50 sans rien en savoir : on le retire.
+                double median = scale.InterpolatedQuantile(p.Value.Latency, 0.5);
+                double q25 = scale.InterpolatedQuantile(p.Value.Latency, 0.25);
+                double fast = q25 * Math.Exp(scale.LogWidth(scale.Bucket(q25)) / 4);
+                if (fast > median * (1 - 1e-9)) fast = median; // arrondis du calcul, pour un gain exactement nul
                 double slowness = _logSd > 0 ? (Math.Log(median) - _logMean) / _logSd : 0;
                 return new RhythmBigram(p.Key.A.ToString(), p.Key.B.ToString(), p.Value.Count, median, fast,
                     p.Value.Count * (median - fast), slowness, (double)p.Value.Errors / (p.Value.Count + p.Value.Errors));
@@ -92,7 +99,10 @@ internal sealed class BigramTable
         return [.. Ordered(byGain.Union(bySlowness).Union(byErrors).OrderByDescending(b => b.GainMs))];
     }
 
-    /// <summary>Moyenne et écart type du logarithme des délais, chaque case comptée à son milieu.</summary>
+    /// <summary>
+    /// Moyenne et écart type du logarithme des délais, chaque case comptée à son milieu. La médiane d'un bigramme est
+    /// interpolée, mais les deux coïncident pour un bigramme tenu dans une case.
+    /// </summary>
     private static (double Mean, double Sd) LogMoments(int[] counts)
     {
         var scale = LogScale.BigramLatency;

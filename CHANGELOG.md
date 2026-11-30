@@ -467,8 +467,10 @@ All notable changes to this project are documented here. The format follows
 
 - Rythme page: bigrams rank by potential gain (#559) instead of cost against
   the global median, so hard but regular bigrams no longer lead the card.
-  `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile, both read
-  inside the log buckets), `gainMs` = count × (median − first quartile) and
+  `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile; both read
+  inside the log buckets, the quartile moved a quarter bucket towards the
+  median so that a bigram held in one bucket has no gain), `gainMs` =
+  count × (`medianMs` − `fastMs`) and
   `slowness`, a frequency-free z-score of the median's logarithm against all
   measured latencies of the period; `delayMs` and `costMs` are gone. The card
   "Bigrammes où gagner le plus" sorts by gain, abnormal slowness or error rate.

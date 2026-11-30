@@ -30,6 +30,10 @@ public sealed class LogScale
     public double Min { get; }
     public double Max { get; }
 
+    /// <summary>Largeur de la case en logarithme népérien, les cases ouvertes bornées comme <see cref="Middle"/>.</summary>
+    public double LogWidth(int bucket) =>
+        Math.Log(Math.Min(UpperBound(bucket), Max * 1.5) / Math.Max(LowerBound(bucket), Min / 2));
+
     public int Bucket(double value)
     {
         if (value <= Min) return 0;
