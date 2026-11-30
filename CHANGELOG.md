@@ -44,6 +44,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Core`, `KeyStats.Dashboard`: the header's application filter
+  lists only the apps with statistics in the selected period and keyboard,
+  plus the selected app, by product name, falling back to the executable name
+  without `.exe` (#621). `GET /api/filters` takes the `period`, `app` and
+  `device` filters (400 on an invalid one), and the dashboard reloads the list
+  when they change.
 - `KeyStats.Agent`: the product name of each application (`FileDescription`,
   else `ProductName`, from the executable's version information) is read off
   the capture thread, once per executable and agent run, and stored in the

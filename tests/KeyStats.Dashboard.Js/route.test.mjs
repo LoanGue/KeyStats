@@ -1,12 +1,19 @@
 // Fragment d'adresse et filtres de l'en-tête (route.js, filters.js).
+// Les tests qui chargent les options passent en dernier : readFilters lit ensuite la liste chargée.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  appName,
   filterQuery,
+  loadOptions,
+  optionsQuery,
   readFilters,
 } from "../../src/KeyStats.Dashboard/wwwroot/js/filters.js";
-import { parseRoute } from "../../src/KeyStats.Dashboard/wwwroot/js/route.js";
+import {
+  parseRoute,
+  routeParams,
+} from "../../src/KeyStats.Dashboard/wwwroot/js/route.js";
 
 const read = (query) => readFilters(new URLSearchParams(query));
 const known = (id) => ["ensemble", "vitesse"].includes(id);
@@ -43,4 +50,60 @@ test("parseRoute falls back on an unknown or missing page", () => {
   assert.equal(parseRoute("#/nowhere", known, "ensemble").id, "ensemble");
   assert.equal(parseRoute("", known, "ensemble").id, "ensemble");
   assert.equal(parseRoute("#vitesse", known, "ensemble").id, "vitesse");
+});
+
+test("optionsQuery keeps the raw filters of the address, in a fixed order", () => {
+  assert.equal(
+    optionsQuery(routeParams("#/vitesse?device=2&kind=code&app=9&period=all")),
+    "?period=all&app=9&device=2",
+  );
+  assert.equal(optionsQuery(routeParams("#/vitesse")), "");
+});
+
+test("loadOptions follows the filters of the address and keeps the list until they change", async (t) => {
+  const asked = [];
+  const answers = {
+    "/api/filters?period=day": {
+      status: 200,
+      body: { apps: [{ id: 1, name: "Visual Studio Code" }], devices: [] },
+    },
+    "/api/filters?period=all": {
+      status: 200,
+      body: {
+        apps: [
+          { id: 1, name: "Visual Studio Code" },
+          { id: 2, name: "winword" },
+        ],
+        devices: [],
+      },
+    },
+    "/api/filters?period=decade": { status: 400, body: "" },
+    "/api/filters": { status: 200, body: { apps: [], devices: [] } },
+  };
+  t.mock.method(globalThis, "fetch", async (path) => {
+    asked.push(path);
+    const { status, body } = answers[path];
+    return {
+      ok: status === 200,
+      status,
+      json: async () => body,
+      text: async () => "",
+    };
+  });
+
+  await loadOptions(routeParams("#/ensemble?period=day"));
+  await loadOptions(routeParams("#/vitesse?period=day"));
+  assert.deepEqual(asked, ["/api/filters?period=day"]);
+  assert.equal(appName(2), "Application 2");
+
+  await loadOptions(routeParams("#/ensemble?period=all"));
+  assert.equal(appName(2), "winword");
+  assert.deepEqual(read("period=all&app=2"), { period: "all", app: "2" });
+
+  const options = await loadOptions(routeParams("#/ensemble?period=decade"));
+  assert.deepEqual(options.apps, []);
+  assert.deepEqual(asked.slice(2), [
+    "/api/filters?period=decade",
+    "/api/filters",
+  ]);
 });

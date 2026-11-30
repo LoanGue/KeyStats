@@ -5,7 +5,7 @@ import { getJson } from "./api.js";
 import { releaseDetached } from "./charts.js";
 import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
-import { parseRoute } from "./route.js";
+import { parseRoute, routeParams } from "./route.js";
 import { keyHeader } from "./key-state.js";
 import { markRefreshing, playEntrance } from "./motion.js";
 import { showNotice } from "./notice.js";
@@ -76,6 +76,9 @@ function renderNav(id, filters) {
 
 async function render() {
   const current = ++renderId;
+  // La liste des applications suit la période et le clavier de l'adresse ; sans elle, les filtres restent lisibles.
+  await loadOptions(routeParams(location.hash)).catch(() => {});
+  if (current !== renderId) return;
   const { id, filters } = parseHash();
   const page = pages[id];
   // Une valeur ignorée disparaît aussi de l'adresse, sans entrée d'historique.
@@ -141,7 +144,7 @@ function setup() {
 }
 
 async function start() {
-  await Promise.allSettled([refreshStatus(), loadOptions()]);
+  await refreshStatus();
   window.addEventListener("hashchange", render);
   // L'agent peut être arrêté ou relancé pendant que la fenêtre est ouverte.
   // La vue affichée a reçu l'ancien état : elle est redessinée s'il a changé.
