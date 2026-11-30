@@ -243,6 +243,20 @@ public sealed class KeyboardApiTests : IDisposable
     }
 
     [Fact]
+    public void Heure_murale_apres_l_heure_sautee_au_printemps()
+    {
+        var paris = new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"));
+        const ushort keyD = 0x20;
+        // Le 29 mars 2026 compte 23 heures à Paris : 120 minutes après minuit, il est déjà 3 h.
+        long midnight = LocalDayClock.MinuteOf(paris.MidnightUtcMs(LocalDayClock.DateOf(20260329)));
+        _temp.Db.Exec($"INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES ({midnight + 120}, {keyD}, {_laptop}, 3, 0)");
+
+        var filter = StatsFilter.Parse(WebQuery.Parse("period=day"), 20260329, () => 20260301)!;
+        var m = KeyboardApi.Minutes(_temp.Db, paris, filter, keyD);
+        Assert.Equal([new KeyMinute(180, 3)], m.Minutes);
+    }
+
+    [Fact]
     public void Minute_et_jour_locaux_et_non_utc()
     {
         var paris = new LocalDayClock(TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris"));
