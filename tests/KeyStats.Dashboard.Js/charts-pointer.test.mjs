@@ -10,6 +10,13 @@ globalThis.matchMedia = () => ({ matches: false });
 const { baseOption, scatterPointer, scatterTooltip, valueAxis } =
   await import("../../src/KeyStats.Dashboard/wwwroot/js/charts.js");
 
+test("charts draw in and morph slowly enough to be seen", () => {
+  const option = baseOption();
+  assert.equal(option.animation, true);
+  for (const ms of [option.animationDuration, option.animationDurationUpdate])
+    assert.ok(ms >= 600 && ms <= 900, `${ms} ms`);
+});
+
 test("the shared tooltip follows the axis with a cross pointer", () => {
   const { tooltip } = baseOption();
   assert.equal(tooltip.trigger, "axis");
