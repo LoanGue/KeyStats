@@ -123,10 +123,11 @@ public sealed partial class KeyStatsDb : IDisposable
     public int GetOrAddApp(string exe, string? name = null)
     {
         int id = AppId(exe.ToLowerInvariant());
-        if (name is { Length: > 0 } && _named.Add(id))
+        if (name is { Length: > 0 } && !_named.Contains(id))
         {
             using var rename = Command("UPDATE app SET name = $n WHERE id = $id AND name IS NOT $n", name, id);
             rename.ExecuteNonQuery();
+            _named.Add(id);
         }
         return id;
     }

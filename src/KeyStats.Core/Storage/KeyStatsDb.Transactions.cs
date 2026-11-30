@@ -142,11 +142,15 @@ public sealed partial class KeyStatsDb
 
     private bool InTransactionNative => SQLitePCL.raw.sqlite3_get_autocommit(_conn.Handle) == 0;
 
-    /// <summary>Les ids mis en cache pendant la transaction annulée n'existent plus.</summary>
+    /// <summary>
+    /// Les ids mis en cache pendant la transaction annulée n'existent plus, et les noms de produit écrits avec elle
+    /// sont perdus : ils seront réécrits au prochain passage de l'appli.
+    /// </summary>
     private void OnRollback()
     {
         RollbackCount++;
         _apps.Clear();
+        _named.Clear();
         _layoutIds.Clear();
         _layouts.Clear();
     }

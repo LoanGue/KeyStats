@@ -28,6 +28,18 @@ public sealed class AppNameTests
     }
 
     [Fact]
+    public void Nom_ecrit_dans_une_transaction_annulee_reecrit_au_passage_suivant()
+    {
+        using var tmp = new TempDb();
+        int app = tmp.Db.GetOrAddApp("code.exe");
+        using (tmp.Db.BeginTransaction()) tmp.Db.GetOrAddApp("code.exe", "Visual Studio Code");
+        Assert.Null(Name(tmp.Db, app));
+
+        tmp.Db.GetOrAddApp("code.exe", "Visual Studio Code");
+        Assert.Equal("Visual Studio Code", Name(tmp.Db, app));
+    }
+
+    [Fact]
     public void Migration_5_ajoute_le_nom_vide_aux_applis_connues()
     {
         using var tmp = new TempDb();
