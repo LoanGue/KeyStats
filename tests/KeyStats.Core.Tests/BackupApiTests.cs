@@ -254,15 +254,27 @@ public sealed class BackupApiTests : IDisposable
         // L'agent tient le verrou, écrit son choix puis le rend. Sur son propre thread : SaveFolder n'attend le verrou
         // qu'une seconde, et une tâche du pool peut démarrer plus tard quand la suite complète l'occupe (#643).
         var held = new FileStream(settings + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        Exception? agentError = null;
         var agent = new Thread(() =>
         {
-            Thread.Sleep(150);
-            File.WriteAllText(settings, """{ "liveCounter": { "enabled": false } }""");
-            held.Dispose();
+            try
+            {
+                Thread.Sleep(150);
+                File.WriteAllText(settings, """{ "liveCounter": { "enabled": false } }""");
+            }
+            catch (Exception e)
+            {
+                agentError = e; // relevée après Join : une exception sur ce thread arrêterait l'hôte des tests
+            }
+            finally
+            {
+                held.Dispose();
+            }
         });
         agent.Start();
         Assert.Equal("saved", BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere));
         agent.Join();
+        Assert.Null(agentError);
         var load = SettingsStore.Load(settings);
         Assert.False(load.Settings.LiveCounter.Enabled);
         Assert.Equal(_elsewhere, load.Settings.BackupFolder);
