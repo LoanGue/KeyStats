@@ -22,15 +22,21 @@ public sealed record OverviewWeek(string Monday, bool Partial, long WritingMs, d
 /// <param name="Partial">Jour en cours : le dernier de la période, qui finit aujourd'hui.</param>
 public sealed record OverviewDay(string Day, bool Partial, long WritingMs, double? RealWpm, double? Accuracy);
 
+/// <summary>Écart type d'une session à l'autre sur la période (n − 1), null sous deux sessions mesurées.</summary>
+/// <param name="RealWpmSd">Vitesse réelle de chaque session qui a une durée, en mots nets par minute.</param>
+/// <param name="AccuracySd">Précision de chaque session de texte qui a des caractères tapés, de 0 à 1.</param>
+public sealed record OverviewSpread(double? RealWpmSd, double? AccuracySd);
+
 /// <param name="Previous">Même nombre de jours juste avant ; null pour « tout ».</param>
 /// <param name="Weeks">
 /// Semaines calendaires (lundi à dimanche) qui couvrent la période, au moins les 12 dernières, filtres d'appli, de nature
 /// et de clavier appliqués.
 /// </param>
 /// <param name="Days">Jours de la période, au moins les 7 derniers, sous les mêmes filtres.</param>
+/// <param name="Spread">Dispersion de la vitesse et de la précision des sessions de la période.</param>
 public sealed record Overview(
     string From, string To, OverviewTotals Current, OverviewTotals? Previous, IReadOnlyList<OverviewWeek> Weeks,
-    IReadOnlyList<OverviewDay> Days);
+    IReadOnlyList<OverviewDay> Days, OverviewSpread Spread);
 
 /// <summary>Route <c>/api/overview</c> : chiffres clés de la période et progression jour par jour et semaine par semaine.</summary>
 public static class OverviewApi
@@ -56,8 +62,27 @@ public static class OverviewApi
             TotalsOf(db, filter, filter.Range),
             filter.Previous is { } previous ? TotalsOf(db, filter, previous) : null,
             WeeksOf(db, filter),
-            DaysOf(db, filter));
+            DaysOf(db, filter),
+            SpreadOf(db, filter));
     }
+
+    /// <summary>Écarts types des sessions de la période, par sommes et sommes des carrés en une requête.</summary>
+    private static OverviewSpread SpreadOf(KeyStatsDb db, StatsFilter filter)
+    {
+        var scope = filter.Where(filter.Range);
+        using var cmd = db.Command(
+            "SELECT COUNT(w), TOTAL(w), TOTAL(w * w), COUNT(a), TOTAL(a), TOTAL(a * a) FROM (SELECT "
+            + "CASE WHEN end_ms > start_ms THEN chars * 12000.0 / (end_ms - start_ms) END AS w, "
+            + $"CASE WHEN kind = {(int)SessionKind.Prose} AND typed > 0 THEN 1.0 - CAST(typos AS REAL) / typed END AS a "
+            + "FROM session WHERE " + scope.Sql + ")", scope.Values);
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        return new OverviewSpread(Sd(r.GetInt64(0), r.GetDouble(1), r.GetDouble(2)), Sd(r.GetInt64(3), r.GetDouble(4), r.GetDouble(5)));
+    }
+
+    /// <summary>Écart type d'échantillon depuis n, Σx et Σx² ; null sous deux valeurs.</summary>
+    private static double? Sd(long n, double sum, double squares) =>
+        n < 2 ? null : Math.Sqrt(Math.Max(0, (squares - sum * sum / n) / (n - 1)));
 
     private static OverviewTotals TotalsOf(KeyStatsDb db, StatsFilter filter, DayRange range)
     {

@@ -44,6 +44,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Core`: `/api/overview` returns `spread`, the sample standard
+  deviation from one session to the next of the real speed (`realWpmSd`) and
+  of text accuracy (`accuracySd`), null under two sessions (#629).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: a backup folder refused because it
   holds another `keystats.db` is reported in the `backup_failure` meta key
   with the code `foreign`, and the Réglages backup card says that the folder
