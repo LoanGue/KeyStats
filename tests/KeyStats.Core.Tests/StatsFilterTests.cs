@@ -85,7 +85,7 @@ public sealed class StatsFilterTests : IDisposable
         var db = _temp.Db;
         int word = db.GetOrAddApp("winword.exe"), code = db.GetOrAddApp("code.exe");
         db.GetOrAddApp("jamais.exe");
-        db.GetOrAddDevice([1], "Clavier du portable", 1);
+        int keyboard = db.GetOrAddDevice([1], "Clavier du portable", 1);
         db.GetOrAddDevice([2], "Souris", 2);
         db.Exec($"INSERT INTO app_hour VALUES (1, {code}, 1, 1, 0, 0), (2, {word}, 1, 1, 0, 0), (3, {word}, 1, 1, 0, 0)");
         db.Exec("INSERT INTO day_metric(day, metric, value) VALUES (20261030, 1, 5), (20261102, 1, 7)");
@@ -96,7 +96,7 @@ public sealed class StatsFilterTests : IDisposable
 
         var response = router.Handle("GET", WebRouter.Origin + FiltersApi.Path);
         Assert.Equal(
-            $$"""{"apps":[{"id":{{code}},"name":"code.exe"},{"id":{{word}},"name":"winword.exe"}],"devices":[{"id":1,"name":"Clavier du portable"}],"firstDay":"2026-10-30","today":"2026-11-27"}""",
+            $$"""{"apps":[{"id":{{code}},"name":"code.exe"},{"id":{{word}},"name":"winword.exe"}],"devices":[{"id":{{keyboard}},"name":"Clavier du portable"}],"firstDay":"2026-10-30","today":"2026-11-27"}""",
             Encoding.UTF8.GetString(response.Body));
         Assert.Equal(new DayRange(20261030, Today), stats.Filter(WebQuery.Parse("period=all"))!.Range);
     }
