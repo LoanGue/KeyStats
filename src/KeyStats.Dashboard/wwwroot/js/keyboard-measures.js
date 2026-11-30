@@ -2,6 +2,13 @@
 
 import { nf, pct, shortDelay } from "./format.js";
 
+/**
+ * Appuis en dessous desquels un taux de faute, une durée ou une lenteur ne colore pas la touche : sur
+ * 50 appuis, une faute pèse au plus 2 points et une médiane ne tient pas à quelques frappes. Une touche
+ * rare (« & » tapée trois fois, une faute) reste ainsi hors de l'échelle au lieu de l'écraser.
+ */
+export const minPresses = 50;
+
 /** Écart à la moyenne des touches : « +12 % », « −8 % ». */
 export const gap = (r) => {
   const v = Math.round((r - 1) * 100);
@@ -11,7 +18,8 @@ export const gap = (r) => {
 /**
  * Mesures du sélecteur. value(k, data) : nombre, ou null sans mesure ; text : sa forme lisible ;
  * root : niveaux sur la racine carrée, de zéro au maximum (des appuis très inégaux restent distinguables) ;
- * warm : rampe chaude, pour les mesures où une valeur élevée est un défaut.
+ * sinon, niveaux sur le logarithme, pour que 10 % se détache de 1 %, et seulement pour les touches
+ * d'au moins minPresses appuis ; warm : rampe chaude, pour les mesures où une valeur élevée est un défaut.
  */
 export const measures = {
   appuis: {
@@ -48,7 +56,7 @@ export const measures = {
   lenteur: {
     label: "Lenteur",
     legend: "Lenteur",
-    help: "Délai médian avant cette touche, comparé à la moyenne des touches.",
+    help: `Délai médian avant cette touche, comparé à la moyenne des touches d'au moins ${minPresses} appuis.`,
     value: (k, data) =>
       k.delayMs != null && data.meanDelay ? k.delayMs / data.meanDelay : null,
     text: (r) => `${gap(r)} par rapport à la moyenne`,
@@ -56,9 +64,14 @@ export const measures = {
   },
 };
 
-/** Données de la route, avec la moyenne des délais médians et les touches rangées par code. */
+/**
+ * Données de la route, avec la moyenne des délais médians et les touches rangées par code. La moyenne
+ * ne compte que les touches d'au moins minPresses appuis, s'il y en a : une touche rare ne la déplace pas.
+ */
 export function prepare(data) {
-  const delays = data.keys.map((k) => k.delayMs).filter((d) => d != null);
+  const measured = data.keys.filter((k) => k.delayMs != null);
+  const steady = measured.filter((k) => k.presses >= minPresses);
+  const delays = (steady.length ? steady : measured).map((k) => k.delayMs);
   return {
     ...data,
     meanDelay: delays.length
