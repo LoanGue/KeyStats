@@ -70,7 +70,7 @@ public sealed class ShortcutsApiTests : IDisposable
     public void Raccourcis_les_plus_utilises_win_gauche_et_droite_reunis()
     {
         var s = Read("period=week");
-        Assert.Equal(("2026-11-21", "2026-11-27", false), (s.From, s.To, s.DayTablesUnfiltered));
+        Assert.Equal(("2026-11-21", "2026-11-27"), (s.From, s.To));
         // La semaine d'avant (Ctrl+Z) ne compte pas ; Ctrl+V passe avant Ctrl+C, sommé sur deux jours.
         Assert.Equal(
             ["Ctrl+C:50", "Ctrl+V:45", "Alt+Tab:12", "Ctrl+Gauche:8", "Ctrl+Maj+Tab:6", "Win:5", "Win+Maj+S:4", "Ctrl+Alt+Suppr:1"],
@@ -145,9 +145,24 @@ public sealed class ShortcutsApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_de_session_signale()
+    public void Filtre_de_clavier_sur_toute_la_page()
     {
-        Assert.True(Read("period=week&app=3").DayTablesUnfiltered);
+        // Lignes du schéma v4 rangées sous un clavier ; celles du constructeur, plus anciennes, n'en ont pas.
+        int device = _temp.Db.GetOrAddDevice([1], "Portable", 1);
+        _temp.Db.Exec($"INSERT INTO day_shortcut(day, device_id, mods, key, n) VALUES (20261126, {device}, {(int)Ctrl}, {KeyOf('s')}, 7)");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, device_id, metric, value) VALUES (20261125, {device}, {(int)DayMetric.WordBackspaces}, 2)");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, device_id, metric, value) VALUES (20261126, {device}, {(int)DayMetric.Overlaps}, 11)");
+        int[] chord = new int[StatsAccumulator.ChordBuckets];
+        chord[2] = 9;
+        _temp.Db.Exec($"INSERT INTO day_hist(day, device_id, hist, sub, data) VALUES (20261126, {device}, {(int)HistogramKind.Chord}, 0, X'{Convert.ToHexString(HistogramCodec.Encode(chord))}')");
+
+        var s = Read($"period=week&device={device}");
+
+        Assert.Equal(["Ctrl+S:7"], s.Top.Select(t => string.Join('+', t.Keys) + ":" + t.Count));
+        Assert.Equal([(1, 0L), (2, 9L)], s.Chords.Select(c => (c.Keys, c.Presses)));
+        Assert.Equal(new OverlapSplit(11, 0, 7 + 2), s.Overlap);
+        Assert.Empty(s.Pairs);
+        Assert.Equal(new ComboCell(2, "2026-11-25"), s.Combos[0].Cells[4]);
     }
 
     public void Dispose() => _temp.Dispose();

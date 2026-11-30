@@ -14,12 +14,16 @@ function relative(now, before) {
   return signed(pct, `${Math.abs(pct)}\u202f%`);
 }
 
-// Chaque indicateur : libellé, valeur affichée, précision sous la valeur, écart avec la période précédente.
+/** Précision sous le nombre de touches : une frappe hors session n'a pas de nature, un filtre de nature l'écarte. */
+export const keysNote = (filters) =>
+  filters.kind ? "appuis dans les sessions de cette nature" : "appuis";
+
+// Chaque indicateur : libellé, valeur affichée, précision sous la valeur (selon les filtres), écart avec la période précédente.
 const figures = [
   {
     label: "Touches",
     value: (t) => nf.format(t.keys),
-    note: () => "appuis",
+    note: (t, filters) => keysNote(filters),
     delta: (t, p) => relative(t.keys, p.keys),
   },
   {
@@ -58,15 +62,15 @@ const figures = [
   },
 ];
 
-function renderFigures(current, previous) {
+function renderFigures(current, previous, filters) {
   const section = el("section", "kpis");
   section.setAttribute("aria-label", "Indicateurs");
   for (const f of figures) {
     const card = el("div", "card kpi");
     const delta = previous ? f.delta(current, previous) : null;
     const note = delta
-      ? `${f.note(current)} · ${delta} vs précédente`
-      : f.note(current);
+      ? `${f.note(current, filters)} · ${delta} vs précédente`
+      : f.note(current, filters);
     card.append(
       el("span", "kpi-label", f.label),
       el("span", "kpi-value", f.value(current)),
@@ -86,6 +90,9 @@ export async function renderOverview(view, ctx) {
     return;
   }
   const progress = renderProgress(weeks);
-  view.replaceChildren(renderFigures(current, previous), progress.section);
+  view.replaceChildren(
+    renderFigures(current, previous, ctx.filters),
+    progress.section,
+  );
   progress.attach();
 }

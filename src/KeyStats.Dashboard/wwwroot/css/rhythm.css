@@ -242,9 +242,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
 }
-.rhythm-flow .chart-footnote {
-  grid-column: 1 / -1;
-}
 .rhythm-stat {
   display: flex;
   flex-direction: column;

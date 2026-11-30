@@ -86,7 +86,7 @@ public static class BackupApi
         if (!System.IO.Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) return "invalid";
         string full = System.IO.Path.GetFullPath(folder);
         string mirror = BackupMirror.PathFor(dbPath, full);
-        if (BackupMirror.IsSource(dbPath, mirror)) return "invalid";
+        if (FolderIdentity.IsSameFile(dbPath, mirror)) return "invalid";
         bool ours;
         try
         {

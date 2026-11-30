@@ -32,7 +32,7 @@ A change to a tested module runs its suite. Anything that draws or reads the pag
 node tools/sample-site/serve.mjs        # http://127.0.0.1:8500/, optional port argument
 ```
 
-The script serves `wwwroot` as it stands on disk, so an edit shows on reload. Each `GET /api/<route>` answers `tools/sample-site/api/<route>.json`. The query string is ignored, so every period, filter, session or application gets the same answer. Write routes (`POST`) answer 501. The script listens on `127.0.0.1` only. It is a development tool: the dashboard itself still opens no port.
+The script serves `wwwroot` as it stands on disk, so an edit shows on reload. Each `GET /api/<route>` answers `tools/sample-site/api/<route>.json`. The query string is ignored, so every period, filter, session or application gets the same answer. Write routes (`POST`) answer 501. The script listens on `127.0.0.1` only. It is a development tool: the dashboard itself still opens no port. `SampleSiteFixturesTests` reads each file against its response record and fails on an unknown or missing field, or on a file with no entry in its route table: a new file or a changed record updates that table or the sample in the same change.
 
 The sample is synthetic. Its states are switched by editing a file: for example, `"unlocked": true` in `key.json` opens the Détail page and the window titles. A change to a route's JSON shape updates its sample file in the same PR.
 

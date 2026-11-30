@@ -325,6 +325,7 @@ public sealed class Analyzer
     private void Text(TextAction action, ushort k, char c, long ms, ushort device, bool repeat)
     {
         if (!_session.IsOpen) _session.Open(ms, _appId, _titleId, device);
+        else _session.AdoptDevice(device);
         bool overlap = false;
         if (!repeat && action is TextAction.Char or TextAction.DeadKey)
         {

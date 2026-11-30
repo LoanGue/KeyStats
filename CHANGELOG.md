@@ -48,6 +48,14 @@ All notable changes to this project are documented here. The format follows
   holds another `keystats.db` is reported in the `backup_failure` meta key
   with the code `foreign`, and the Réglages backup card says that the folder
   holds another database, left intact (#573).
+- `tests/KeyStats.Core.Tests`: `SampleSiteFixturesTests` reads every file of
+  `tools/sample-site/api` with the generated JSON contexts, refusing unknown
+  and missing required fields, and checks that each file has its response
+  type, so a change to a response record cannot leave its sample behind
+  (#479).
+  It also checks that every `/api/` route constant of Core is either a GET
+  route with its sample file or a listed POST-only route, so a new GET route
+  cannot ship without sample data (#611).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: the agent writes the last failed
   nightly backup into the `backup_failure` meta key of the database (UTC time
   and a short code, never a path or a message), and the next successful backup
@@ -474,6 +482,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: the Régularité card of the Rythme page says only
+  text (prose) sessions count, not code or mixed ones, and that days recorded
+  before that rule keep their former values until a recompute from the raw
+  data (#464).
+- `KeyStats.Dashboard`, README: under a kind filter, the Touches figure of
+  the overview says it counts the keystrokes of sessions of that kind only,
+  since keystrokes outside sessions have no kind (#600, step 7 of #550). The
+  README describes the header filters and the rows recorded before schema v4,
+  which a filter on a dimension their table lacked leaves out until a
+  recompute from the raw.
 - `KeyStats.Core`: the lock report written to the raw stream after an
   excluded window is tracked by `LockReport`, outside `Recorder`, with no
   change in behaviour (#577).
@@ -515,6 +533,13 @@ All notable changes to this project are documented here. The format follows
   `/api/letters` lose `dayTablesUnfiltered`, and both pages drop their
   "filter does not apply" notes. As on the accented characters card, the
   per-key error rate drops pre-v4 `day_char` rows under a filter.
+- `KeyStats.Core`, Rythme and Raccourcis pages: the header's app, kind and
+  keyboard filters apply to the per-day tables behind both pages (#599, step 6
+  of #550): bigrams, hold times, fingers, overlaps, capitals, rhythm
+  regularity, shortcuts, held keys and combinations. `/api/rhythm` and
+  `/api/shortcuts` lose `dayTablesUnfiltered`, and the shared "filter does
+  not apply" note (`unfilteredKeys` in `chart-card.js`) is gone with its last
+  users.
 
 - `KeyStats.Core`: the analyzer files per-day rows and `key_minute` under the
   focused app, the keyboard of each keystroke and the kind of the session the
@@ -593,6 +618,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: an extended local backup folder (`\\?\C:\...`) is no
+  longer taken for a network folder when the agent loads its settings, so
+  the check that refuses the data folder itself applies to it; the
+  identity checks shared by the backup and the settings live in
+  `FolderIdentity` (#564).
+- `KeyStats.Core`: a session opened while its keyboard could not be saved
+  in the `device` table (database refusing writes) takes the first device
+  that resolves, so the session detail finds its later keystrokes (#580).
 - `KeyStats.Core`: after a database reopen, the Caps Lock and Num Lock
   state is always written to the raw stream at the next recorded window, so a
   lock change lost with the faulted batch no longer makes a recompute differ

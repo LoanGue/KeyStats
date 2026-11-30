@@ -3,6 +3,7 @@ using System.Text.Json;
 using KeyStats.Core.Settings;
 using KeyStats.Core.Storage;
 using KeyStats.Core.Web;
+using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Core.Tests;
 
@@ -116,6 +117,7 @@ public sealed class BackupApiTests : IDisposable
         Assert.Equal("access", BackupFailure.CodeOf(new UnauthorizedAccessException()));
         Assert.Equal("missing", BackupFailure.CodeOf(new DirectoryNotFoundException()));
         Assert.Equal("io", BackupFailure.CodeOf(new IOException()));
+        Assert.Equal("sqlite", BackupFailure.CodeOf(new SqliteException("busy", 5)));
         Assert.Equal("other", BackupFailure.CodeOf(new InvalidOperationException()));
     }
 

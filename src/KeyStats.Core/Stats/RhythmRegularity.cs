@@ -21,18 +21,19 @@ public sealed record RhythmRegularity(
 
 internal static class RhythmRegularityTable
 {
-    public static RhythmRegularity Read(KeyStatsDb db, DayRange range)
+    /// <summary>Lit sous <paramref name="scope"/> ; <paramref name="range"/> donne les jours de la série.</summary>
+    public static RhythmRegularity Read(KeyStatsDb db, DayScope scope, DayRange range)
     {
         var metrics = new Dictionary<(int Day, DayMetric Metric), long>();
         using (var cmd = db.Command(
-            $"SELECT day, metric, TOTAL(value) FROM day_metric WHERE day >= $from AND day <= $to "
+            $"SELECT day, metric, TOTAL(value) FROM day_metric WHERE {scope.Sql} "
             + $"AND metric BETWEEN {(int)DayMetric.RhythmIntervals} AND {(int)DayMetric.RhythmWordStartHesitations} GROUP BY day, metric",
-            range.FromDay, range.ToDay))
+            scope.Values))
         using (var r = cmd.ExecuteReader())
         {
             while (r.Read()) metrics[(r.GetInt32(0), (DayMetric)r.GetInt32(1))] = (long)r.GetDouble(2);
         }
-        var ratios = DayHistograms.ByDay(db, DayScope.Of(range), HistogramKind.IntervalRatio);
+        var ratios = DayHistograms.ByDay(db, scope, HistogramKind.IntervalRatio);
         var all = new int[StatsAccumulator.HistogramSize(HistogramKind.IntervalRatio)];
         var days = new List<RhythmRegularityDay>(range.Days);
         long intervals = 0, hitches = 0;

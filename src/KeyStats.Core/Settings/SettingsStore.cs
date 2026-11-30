@@ -66,8 +66,8 @@ public static class SettingsStore
     {
         try
         {
-            if (IsRemote(folder)) return false;
-            return BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, folder));
+            if (FolderIdentity.IsRemote(folder)) return false;
+            return FolderIdentity.IsSameFile(dbPath, BackupMirror.PathFor(dbPath, folder));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -75,11 +75,6 @@ public static class SettingsStore
             return false;
         }
     }
-
-    /// <summary>Type du lecteur lu dans la table des lecteurs, sans accès au dossier lui-même.</summary>
-    private static bool IsRemote(string folder) =>
-        folder.StartsWith(@"\\", StringComparison.Ordinal)
-        || new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
 
     /// <summary>
     /// Écrit <paramref name="settings"/> en entier, sous le verrou des écrivains, sans relire le fichier : les

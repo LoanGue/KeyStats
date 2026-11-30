@@ -46,11 +46,11 @@ internal sealed class BigramTable
     /// <summary>Délai médian de tous les enchaînements mesurés ; null sans mesure.</summary>
     public double? MedianMs { get; private set; }
 
-    public static BigramTable Read(KeyStatsDb db, DayRange range)
+    public static BigramTable Read(KeyStatsDb db, DayScope scope)
     {
         var table = new BigramTable();
         var all = new int[LogScale.Buckets];
-        using (var cmd = db.Command("SELECT a, b, n, errors, lat FROM day_bigram WHERE day >= $from AND day <= $to", range.FromDay, range.ToDay))
+        using (var cmd = db.Command($"SELECT a, b, n, errors, lat FROM day_bigram WHERE {scope.Sql}", scope.Values))
         using (var r = cmd.ExecuteReader())
         {
             while (r.Read())

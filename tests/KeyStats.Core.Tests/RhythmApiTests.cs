@@ -62,7 +62,7 @@ public sealed class RhythmApiTests : IDisposable
     public void Bigrammes_classes_par_gain_possible()
     {
         var r = Read("period=week");
-        Assert.Equal(("2026-11-21", "2026-11-27", false), (r.From, r.To, r.DayTablesUnfiltered));
+        Assert.Equal(("2026-11-21", "2026-11-27"), (r.From, r.To));
         // 110 des 185 délais mesurés tombent dans la case 16 et aucun plus bas : la médiane est le milieu de cette case.
         Assert.Equal(s_lat.Middle(16), r.MedianDelayMs!.Value, 6);
         // « ab » (5 fois) et « x↵ » (caractère de contrôle) sont écartés ; la semaine précédente ne compte pas. Chaque
@@ -110,11 +110,24 @@ public sealed class RhythmApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_de_session_signale_les_tables_par_jour_non_filtrees()
+    public void Filtre_d_appli_sur_toute_la_page()
     {
-        var r = Read("period=week&app=1");
-        Assert.True(r.DayTablesUnfiltered);
-        Assert.Equal(2, r.Bigrams.Count);
+        // Lignes du schéma v4 rangées sous une appli ; celles du constructeur, plus anciennes, n'en ont pas.
+        int app = _temp.Db.GetOrAddApp("winword.exe");
+        _temp.Db.Exec($"INSERT INTO day_bigram(day, app_id, a, b, n, errors, lat) VALUES (20261126, {app}, {(int)'o'}, {(int)'u'}, 12, 0, {OneBucket(20, 12)})");
+        _temp.Db.Exec($"INSERT INTO day_hist(day, app_id, hist, sub, data) VALUES (20261126, {app}, {(int)HistogramKind.HoldMs}, {0x10}, {OneBucket(LogScale.Hold.Bucket(100), 4)})");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, app_id, metric, value) VALUES (20261126, {app}, {(int)DayMetric.CharPresses}, 30)");
+        _temp.Db.Exec($"INSERT INTO day_metric(day, app_id, metric, value) VALUES (20261126, {app}, {(int)DayMetric.RhythmIntervals}, 25)");
+
+        var r = Read($"period=week&app={app}");
+
+        Assert.Equal(s_lat.Middle(20), r.MedianDelayMs!.Value, 6);
+        Assert.Equal(4, r.Hold.Bins.Sum(b => b.Count));
+        Assert.Equal((30, 0), (r.CharPresses, r.Overlaps));
+        Assert.Equal(new RhythmCapitals(0, 0, 0), r.Capitals);
+        Assert.Equal(25, r.Regularity.Intervals);
+        Assert.Equal(25, r.Regularity.Days.Single(d => d.Day == "2026-11-26").Intervals);
+        Assert.Equal(0, Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe")).CharPresses);
     }
 
     [Fact]
