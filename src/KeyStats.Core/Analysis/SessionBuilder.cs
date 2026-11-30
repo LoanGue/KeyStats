@@ -120,6 +120,7 @@ public sealed class SessionBuilder : ICorrectionSink
         _appId = appId;
         _titleId = titleId;
         _device = device;
+        _stats.OpenSessionScope();
     }
 
     /// <summary>Le titre de la fenêtre a changé : la session garde le dernier.</summary>
@@ -246,6 +247,8 @@ public sealed class SessionBuilder : ICorrectionSink
     {
         if (!IsOpen) return null;
         IsOpen = false;
+        // Les lignes de fin de session vont à son appli et à son clavier, puis toutes prennent sa nature.
+        _stats.SetDims(_appId, _device);
         FinishWord();
         int day = _stats.DayKey(_startMs);
         int net = Math.Max(0, _produced - _deleted);
@@ -254,6 +257,7 @@ public sealed class SessionBuilder : ICorrectionSink
         if (!Qualifies(net, duration))
         {
             foreach (var o in _chars) _stats.AddChar(o.Day, SessionKind.None, o.C);
+            _stats.CloseSessionScope(SessionKind.None);
             Clear();
             return null;
         }
@@ -294,6 +298,7 @@ public sealed class SessionBuilder : ICorrectionSink
             Kspc = net > 0 ? (double)_textKeys / net : 0,
         };
         Commit(record);
+        _stats.CloseSessionScope(kind);
         Clear();
         return record;
     }
