@@ -47,6 +47,19 @@ public sealed class OverviewApiTests : IDisposable
     }
 
     [Fact]
+    public void Ecarts_types_d_une_session_a_l_autre()
+    {
+        // Semaine : 50 et 30 mots/min, une seule session de texte. Mois : 50, 30 et 50 ; précisions 0,95 et 0,95.
+        var week = Read("period=week").Spread;
+        Assert.Equal(Math.Sqrt(200), week.RealWpmSd!.Value, 9);
+        Assert.Null(week.AccuracySd);
+        var month = Read("period=month").Spread;
+        Assert.Equal(Math.Sqrt(400.0 / 3), month.RealWpmSd!.Value, 9);
+        Assert.Equal(0, month.AccuracySd!.Value, 9);
+        Assert.Equal(new OverviewSpread(null, null), Read("period=day").Spread);
+    }
+
+    [Fact]
     public void Filtre_de_nature_compte_les_touches_de_cette_nature_et_sans_texte_pas_de_precision()
     {
         var o = Read("period=week&kind=code");
