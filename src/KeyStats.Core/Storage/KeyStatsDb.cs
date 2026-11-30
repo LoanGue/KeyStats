@@ -151,6 +151,7 @@ public sealed partial class KeyStatsDb : IDisposable
     /// <summary>
     /// Premier id d'un appareil identifié. Avant l'identification, le brut portait le numéro d'appareil de
     /// l'exécution (1, 2, 3… par ordre d'apparition, souris comprises) : aucun appareil identifié ne le reprend.
+    /// Un appareil déjà enregistré plus bas (base de développement d'avant ce seuil) garde son id.
     /// </summary>
     public const int FirstDeviceId = 1000;
 
@@ -171,7 +172,8 @@ public sealed partial class KeyStatsDb : IDisposable
     /// <summary>
     /// Avant l'identification des appareils, sessions et <c>key_minute</c> portaient un numéro propre à l'exécution,
     /// sans ligne <c>device</c>. Tant que la table est vide, chacun de ces numéros reçoit la sienne, pour que le
-    /// premier appareil enregistré n'hérite pas de cet historique sous le même id.
+    /// premier appareil enregistré n'hérite pas de cet historique sous le même id. <see cref="FirstDeviceId"/> couvre
+    /// en plus les clics du brut, dont le numéro n'apparaît ni dans <c>session</c> ni dans <c>key_minute</c>.
     /// </summary>
     public void AdoptUnknownDevices()
     {
