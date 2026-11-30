@@ -550,6 +550,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: after a database reopen, the Caps Lock and Num Lock
+  state is always written to the raw stream at the next recorded window, so a
+  lock change lost with the faulted batch no longer makes a recompute differ
+  from the live stats (#578).
 - `KeyStats.Core`: identified keyboards and mice get ids from 1000 up, so
   none takes the run-local number that old raw events (mouse clicks among
   them) still carry (#570).
