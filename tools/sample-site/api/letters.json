@@ -1,7 +1,6 @@
 {
   "from": "2026-11-21",
   "to": "2026-11-27",
-  "dayTablesUnfiltered": false,
   "letters": [
     {"letter": "a", "count": 13508, "french": 0.08464111604561242, "english": 0.08167081670816709},
     {"letter": "b", "count": 2976, "french": 0.012909230488054308, "english": 0.014920149201492016},

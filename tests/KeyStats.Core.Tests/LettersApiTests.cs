@@ -108,7 +108,6 @@ public sealed class LettersApiTests : IDisposable
         Assert.Equal(0, Count(l, 'e'));
         Assert.Equal(3, l.Words.Count);
         Assert.Null(l.Words.Prose);
-        Assert.False(l.DayTablesUnfiltered);
     }
 
     [Fact]
@@ -123,14 +122,21 @@ public sealed class LettersApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_d_appli_signale_que_les_tables_par_jour_l_ignorent()
+    public void Filtres_d_appli_et_de_clavier_appliques_aux_lettres_et_aux_mots()
     {
-        int app = _temp.Db.GetOrAddApp("winword.exe");
+        int app = _temp.Db.GetOrAddApp("winword.exe"), device = _temp.Db.GetOrAddDevice([1], "Portable", 1);
+        int prose = (int)SessionKind.Prose;
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, app_id, device_id, ch, n) VALUES (20261126, {prose}, {app}, {device}, {(int)'o'}, 8)");
+        _temp.Db.Exec($"INSERT INTO day_wordlen(day, kind, app_id, device_id, len, n) VALUES (20261126, {prose}, {app}, {device}, 4, 2)");
 
-        var l = Read($"period=week&app={app}");
-
-        Assert.True(l.DayTablesUnfiltered);
-        Assert.Equal(100, l.Letters.Sum(x => x.Count));
+        // Les lignes du constructeur, d'avant le schéma v4, n'ont ni appli ni clavier.
+        foreach (var l in new[] { Read($"period=week&app={app}"), Read($"period=week&device={device}") })
+        {
+            Assert.Equal(8, l.Letters.Sum(x => x.Count));
+            Assert.Equal(8, Count(l, 'o'));
+            Assert.Equal((2, 4), (l.Words.Count, l.Words.Median));
+        }
+        Assert.Equal(0, Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe")).Letters.Sum(x => x.Count));
     }
 
     [Fact]

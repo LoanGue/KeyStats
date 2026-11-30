@@ -128,7 +128,7 @@ export function hourRows(day, minutes) {
 }
 
 /** Spécification de chartCard pour la touche k (de keyboard-layout) et ses minutes. */
-export function detailCard(k, name, data, minutes, footnote) {
+export function detailCard(k, name, data, minutes) {
   const info = data.byCode.get(k.code) ?? { presses: 0 };
   const cap = el("kbd", "key-cap", k.shown);
   cap.setAttribute("aria-hidden", "true");
@@ -146,7 +146,6 @@ export function detailCard(k, name, data, minutes, footnote) {
     aside: cap,
     body,
     className: "key-detail-card",
-    footnote,
   };
   if (!minutes.day) {
     body.append(

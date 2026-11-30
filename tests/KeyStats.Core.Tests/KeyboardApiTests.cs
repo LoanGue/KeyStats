@@ -87,23 +87,54 @@ public sealed class KeyboardApiTests : IDisposable
     public void Appuis_par_touche_sur_la_periode()
     {
         var k = Read("period=week");
-        Assert.Equal(("2026-11-21", "2026-11-27", false), (k.From, k.To, k.DayTablesUnfiltered));
+        Assert.Equal(("2026-11-21", "2026-11-27"), (k.From, k.To));
         Assert.Equal(100, k.Presses);
         Assert.Equal(60, Key(k, KeyE).Presses);
         Assert.Equal(40, Key(k, KeyA).Presses);
     }
 
     [Fact]
-    public void Filtre_de_clavier_sur_les_appuis_seulement()
+    public void Filtre_de_clavier_sur_toutes_les_mesures()
     {
-        var k = Read($"period=week&device={_external}");
-        Assert.True(k.DayTablesUnfiltered);
+        // Lignes du schéma v4 rangées sous le clavier externe ; celles du constructeur, plus anciennes, n'en ont pas.
+        int dev = _external, prose = (int)SessionKind.Prose;
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, device_id, ch, n) VALUES (20261126, {prose}, {dev}, {(int)'e'}, 50)");
+        _temp.Db.Exec($"""
+            INSERT INTO day_error_pair(day, kind, device_id, typed, wanted, type, n)
+            VALUES (20261126, {prose}, {dev}, {(int)'e'}, {(int)'r'}, {(int)ErrorType.Substitution}, 5)
+            """);
+        Insert("INSERT INTO day_hist(day, device_id, hist, sub, data) VALUES ($d, $dev, $h, $s, $data)",
+            20261126, dev, (int)HistogramKind.HoldMs, KeyA, Histogram(LogScale.Hold.Bucket(300), 2));
+        _temp.Db.Exec($"INSERT INTO day_metric(day, device_id, metric, value) VALUES (20261126, {dev}, {(int)DayMetric.NumpadDigit0 + 7}, 4)");
+
+        var k = Read($"period=week&device={dev}");
+
         Assert.Equal(10, k.Presses);
         var e = Key(k, KeyE);
         Assert.Equal(10, e.Presses);
-        // Les tables par jour ne connaissent pas le clavier.
-        Assert.Equal(0.05, e.ErrorRate!.Value, 6);
-        Assert.DoesNotContain(k.Keys, x => x.Code == KeyA);
+        Assert.Equal(0.1, e.ErrorRate!.Value, 6);
+        Assert.Null(e.HoldMs);
+        Assert.Null(e.DelayMs);
+        var a = Key(k, KeyA);
+        Assert.Equal(0, a.Presses);
+        Assert.NotNull(a.HoldMs);
+        Assert.Equal([(7, 0L, 4L)], k.Digits.Where(d => d.TopRow + d.Numpad > 0).Select(d => (d.Digit, d.TopRow, d.Numpad)));
+    }
+
+    [Fact]
+    public void Filtre_de_nature_ecarte_la_prose_d_avant_le_schema_v4_du_taux_de_faute()
+    {
+        // day_char gardait la nature avant le schéma v4, pas day_error_pair : compter ces caractères sans leurs fautes
+        // ferait baisser le taux.
+        int prose = (int)SessionKind.Prose;
+        _temp.Db.Exec($"INSERT INTO day_char(day, kind, device_id, ch, n) VALUES (20261126, {prose}, {_laptop}, {(int)'e'}, 20)");
+        _temp.Db.Exec($"""
+            INSERT INTO day_error_pair(day, kind, device_id, typed, wanted, type, n)
+            VALUES (20261126, {prose}, {_laptop}, {(int)'e'}, {(int)'r'}, {(int)ErrorType.Substitution}, 1)
+            """);
+
+        Assert.Equal(0.05, Key(Read("period=week&kind=prose"), KeyE).ErrorRate!.Value, 6);
+        Assert.Equal(6.0 / 120, Key(Read("period=week"), KeyE).ErrorRate!.Value, 6);
     }
 
     [Fact]

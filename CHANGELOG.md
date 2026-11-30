@@ -498,6 +498,14 @@ All notable changes to this project are documented here. The format follows
   dimension leaves them out until a recompute from the raw. The accented
   characters card drops pre-v4 `day_char` rows under a filter, since their
   errors lost the kind.
+- `KeyStats.Core`, Clavier and Lettres et mots pages: the header filters apply
+  to every per-day table these pages read (#598, step 5 of #550). The error
+  rate, hold time, delay and digits of the Clavier page follow the app, kind
+  and keyboard filters like the presses; the Lettres et mots page follows the
+  app and keyboard filters as well as the kind. `/api/keyboard` and
+  `/api/letters` lose `dayTablesUnfiltered`, and both pages drop their
+  "filter does not apply" notes. As on the accented characters card, the
+  per-key error rate drops pre-v4 `day_char` rows under a filter.
 
 - `KeyStats.Core`: the analyzer files per-day rows and `key_minute` under the
   focused app, the keyboard of each keystroke and the kind of the session the

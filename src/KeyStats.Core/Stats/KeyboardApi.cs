@@ -18,14 +18,10 @@ public sealed record KeyboardKey(int Code, long Presses, double? ErrorRate, doub
 /// <param name="Numpad">Chiffres tapés sur le pavé numérique.</param>
 public sealed record KeyboardDigit(int Digit, long TopRow, long Numpad);
 
-/// <param name="DayTablesUnfiltered">
-/// Vrai avec un filtre d'appli, de nature ou de clavier. Les appuis suivent les filtres ; le taux de faute,
-/// la durée d'appui, le délai et les chiffres couvrent toute la période.
-/// </param>
 /// <param name="Presses">Appuis sur toutes les touches, y compris celles absentes de <c>Keys</c>.</param>
 /// <param name="Keys">Touches qui ont au moins une mesure, par code croissant.</param>
 /// <param name="Digits">Chiffres de 0 à 9.</param>
-public sealed record Keyboard(string From, string To, bool DayTablesUnfiltered, long Presses, IReadOnlyList<KeyboardKey> Keys,
+public sealed record Keyboard(string From, string To, long Presses, IReadOnlyList<KeyboardKey> Keys,
     IReadOnlyList<KeyboardDigit> Digits);
 
 /// <param name="Minute">Minute depuis minuit local (0 à 1439, jusqu'à 1499 un jour de changement d'heure).</param>
@@ -66,9 +62,10 @@ public static class KeyboardApi
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
         var presses = KeyboardTables.Presses(db, filter.MinuteWhere(clock, range));
-        var errors = KeyboardTables.ErrorRates(db, range);
-        var holds = KeyboardTables.HoldMedians(db, range);
-        var delays = KeyboardTables.DelayMedians(db, range);
+        var scope = filter.Where(range);
+        var errors = KeyboardTables.ErrorRates(db, scope);
+        var holds = KeyboardTables.HoldMedians(db, scope);
+        var delays = KeyboardTables.DelayMedians(db, scope);
         var codes = new SortedSet<int>(presses.Keys);
         codes.UnionWith(errors.Keys);
         codes.UnionWith(holds.Keys);
@@ -76,8 +73,8 @@ public static class KeyboardApi
         var keys = codes.Select(c => new KeyboardKey(c, presses.GetValueOrDefault(c),
             errors.TryGetValue(c, out double e) ? e : null, holds.TryGetValue(c, out double h) ? h : null,
             delays.TryGetValue(c, out double d) ? d : null)).ToList();
-        return new Keyboard(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), filter.HasSessionFilter,
-            presses.Values.Sum(), keys, KeyboardTables.Digits(db, range));
+        return new Keyboard(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), presses.Values.Sum(), keys,
+            KeyboardTables.Digits(db, scope));
     }
 
     public static KeyboardMinutes Minutes(KeyStatsDb db, LocalDayClock clock, StatsFilter filter, int key)

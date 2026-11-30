@@ -1,7 +1,6 @@
 {
   "from": "2026-11-21",
   "to": "2026-11-27",
-  "dayTablesUnfiltered": false,
   "presses": 78770,
   "keys": [
     {"code": 1, "presses": 260, "errorRate": null, "holdMs": 89.4, "delayMs": null},
