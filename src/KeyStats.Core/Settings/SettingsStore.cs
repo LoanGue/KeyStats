@@ -66,30 +66,14 @@ public static class SettingsStore
     {
         try
         {
-            if (IsRemote(folder)) return false;
-            return BackupMirror.IsSource(dbPath, BackupMirror.PathFor(dbPath, folder));
+            if (FolderIdentity.IsRemote(folder)) return false;
+            return FolderIdentity.IsSameFile(dbPath, BackupMirror.PathFor(dbPath, folder));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             // Chemin que le système refuse : le miroir y échouerait, sans jamais toucher à la base.
             return false;
         }
-    }
-
-    /// <summary>
-    /// Type du lecteur lu dans la table des lecteurs, sans accès au dossier lui-même. Un chemin étendu
-    /// (<c>\\?\C:\…</c>, <c>\\.\C:\…</c>) est local, sauf sous <c>UNC\</c>.
-    /// </summary>
-    private static bool IsRemote(string folder)
-    {
-        string full = Path.GetFullPath(folder);
-        if (full.StartsWith(@"\\?\", StringComparison.Ordinal) || full.StartsWith(@"\\.\", StringComparison.Ordinal))
-        {
-            full = full[4..];
-            if (full.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return full.StartsWith(@"\\", StringComparison.Ordinal)
-            || new DriveInfo(Path.GetPathRoot(full)!).DriveType is DriveType.Network or DriveType.NoRootDirectory;
     }
 
     /// <summary>
