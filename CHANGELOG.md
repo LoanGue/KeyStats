@@ -669,6 +669,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Removed
 
+- `KeyStats.Dashboard`: the Contenu (texte, code, mixte) filter of the header
+  and the `kind=` parameter of the page addresses and of the stats API (#622).
+  The session kind stays internal: the typo analysis still runs on text
+  sessions only. An old address carrying `kind=` loads without that filter.
 - `KeyStats.Dashboard`: the unlock block from before the design, below the
   page; the header buttons and the unlock dialog replace it.
 

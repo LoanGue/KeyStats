@@ -39,8 +39,8 @@ public sealed class CsvExportTests : IDisposable
 
     private static long At(int y, int mo, int d, int h, int mi) => new DateTimeOffset(y, mo, d, h, mi, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
 
-    private static StatsFilter Filter(int? app = null, SessionKind? kind = null, int? device = null) =>
-        new(StatsPeriod.All, new DayRange(20261125, 20261126), null, app, kind, device);
+    private static StatsFilter Filter(int? app = null, int? device = null) =>
+        new(StatsPeriod.All, new DayRange(20261125, 20261126), null, app, device);
 
     private void Add(int day, long start, int app, int device, SessionKind kind, int chars, int typed, int typos, long activeMs, long durationMs) =>
         _temp.Db.Exec($"""
@@ -88,7 +88,7 @@ public sealed class CsvExportTests : IDisposable
     public void Les_filtres_de_session_s_appliquent_aux_jours_et_aux_sessions()
     {
         Assert.Equal(2, Lines(CsvExport.Days(_temp.Db, Filter(app: _code))).Length);
-        string[] sessions = Lines(CsvExport.Sessions(_temp.Db, Paris, Filter(kind: SessionKind.Prose)));
+        string[] sessions = Lines(CsvExport.Sessions(_temp.Db, Paris, Filter(app: _word)));
         Assert.Equal(3, sessions.Length);
         Assert.All(sessions[1..], line => Assert.Contains(";winword.exe;prose;", line, StringComparison.Ordinal));
     }
@@ -121,7 +121,7 @@ public sealed class CsvExportTests : IDisposable
         Assert.Equal(["touche;code;appuis;répétitions", "E;0x012;10;0"],
             Lines(CsvExport.Keys(_temp.Db, Paris, Filter(app: _code))));
         Assert.Equal(["touche;code;appuis;répétitions", "Espace;0x039;50;0", "E;0x012;30;2"],
-            Lines(CsvExport.Keys(_temp.Db, Paris, Filter(kind: SessionKind.Prose))));
+            Lines(CsvExport.Keys(_temp.Db, Paris, Filter(app: _word))));
     }
 
     [Fact]

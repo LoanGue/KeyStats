@@ -75,7 +75,7 @@ public sealed class ExportApiTests : IDisposable
     [Fact]
     public async Task Periode_des_filtres_ou_personnalisee()
     {
-        var week = await Export("""{"filters":"period=week&kind=prose","days":true}""");
+        var week = await Export("""{"filters":"period=week&app=1","days":true}""");
         Assert.Equal(["keystats-jours-2026-11-21_2026-11-27.csv"], Files(week));
         var custom = await Export("""{"filters":"period=week","from":"2026-11-03","to":"2026-11-05","keys":true}""");
         Assert.Equal(["keystats-touches-2026-11-03_2026-11-05.csv"], Files(custom));

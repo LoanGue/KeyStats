@@ -41,7 +41,7 @@ internal static class TypoDayTables
     /// <summary>
     /// Caractères accentués tapés en prose et leurs fautes. Une ligne <c>day_char</c> d'avant le schéma v4 garde sa
     /// nature mais pas l'appli ni le clavier, alors que les fautes du même jour sont passées sous la nature 0 : sous un
-    /// filtre, elle est écartée, sinon un filtre de nature compterait ses frappes sans leurs fautes.
+    /// filtre, elle est écartée.
     /// Une ligne d'après v4 rangée sous l'appli et le clavier inconnus (0) est écartée de même ; ce cas reste marginal.
     /// </summary>
     public static List<TyposChar> Accents(KeyStatsDb db, DayScope scope)

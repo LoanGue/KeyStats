@@ -61,9 +61,9 @@ public sealed class OverviewApiTests : IDisposable
     }
 
     [Fact]
-    public void Filtre_de_nature_compte_les_touches_de_cette_nature_et_sans_texte_pas_de_precision()
+    public void Filtre_d_appli_sans_texte_pas_de_precision()
     {
-        var o = Read("period=week&kind=code");
+        var o = Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe"));
         Assert.Equal(new OverviewTotals(200, 1, 30, 40_000, 30, null), o.Current);
         Assert.Equal(new OverviewTotals(0, 0, 0, 0, null, null), o.Previous);
     }
@@ -91,7 +91,7 @@ public sealed class OverviewApiTests : IDisposable
     [Fact]
     public void Semaines_filtrees_comme_les_sessions()
     {
-        var weeks = Read("period=week&kind=code").Weeks;
+        var weeks = Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe")).Weeks;
         Assert.Equal(new OverviewWeek("2026-11-23", true, 40_000, 30, null), weeks[^1]);
         Assert.Equal(0, weeks[^2].WritingMs);
     }
@@ -124,7 +124,7 @@ public sealed class OverviewApiTests : IDisposable
     [Fact]
     public void Jours_filtres_comme_les_sessions()
     {
-        var days = Read("period=week&kind=code").Days;
+        var days = Read("period=week&app=" + _temp.Db.GetOrAddApp("code.exe")).Days;
         Assert.Equal((0L, 40_000L), (days[^2].WritingMs, days[^3].WritingMs));
     }
 
@@ -136,14 +136,6 @@ public sealed class OverviewApiTests : IDisposable
     {
         var days = Read(query).Days;
         Assert.Equal((count, first, "2026-11-27"), (days.Count, days[0].Day, days[^1].Day));
-    }
-
-    [Fact]
-    public void Appli_et_nature_combinees()
-    {
-        int word = _temp.Db.GetOrAddApp("winword.exe");
-        Assert.Equal(1, Read($"period=week&app={word}&kind=prose").Current.Sessions);
-        Assert.Equal(0, Read($"period=week&app={word}&kind=code").Current.Sessions);
     }
 
     [Fact]

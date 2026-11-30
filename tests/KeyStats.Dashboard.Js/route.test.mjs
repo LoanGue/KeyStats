@@ -11,15 +11,12 @@ import { parseRoute } from "../../src/KeyStats.Dashboard/wwwroot/js/route.js";
 const read = (query) => readFilters(new URLSearchParams(query));
 const known = (id) => ["ensemble", "vitesse"].includes(id);
 
-test("readFilters keeps known period and kind values", () => {
-  assert.deepEqual(read("period=month&kind=code"), {
-    period: "month",
-    kind: "code",
-  });
+test("readFilters keeps a known period and drops the former kind filter", () => {
+  assert.deepEqual(read("period=month&kind=code"), { period: "month" });
 });
 
 test("readFilters drops unknown values and the hidden week period", () => {
-  assert.deepEqual(read("period=week&kind=poetry&other=1"), {});
+  assert.deepEqual(read("period=week&other=1"), {});
   assert.deepEqual(read("period=decade"), {});
 });
 
@@ -29,8 +26,8 @@ test("readFilters ignores app and device ids before options load", () => {
 
 test("filterQuery writes the filters in a fixed order, or nothing", () => {
   assert.equal(
-    filterQuery({ kind: "prose", period: "year" }),
-    "?period=year&kind=prose",
+    filterQuery({ device: "2", period: "year" }),
+    "?period=year&device=2",
   );
   assert.equal(filterQuery({}), "");
 });
