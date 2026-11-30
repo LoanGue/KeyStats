@@ -58,8 +58,11 @@ test("the accuracy spread weighs each day by its typed characters, with no refer
 
 test("the hold card cites the per-person reference and the user's quartiles", () => {
   const hold = { medianMs: 90, q1Ms: 70, q3Ms: 120, bins: [] };
+  // Les deux bornes passent par le même format, même quand la seconde dépasse une seconde.
+  const long = holdCard({ ...hold, q1Ms: 850, q3Ms: 1100 }, 0, 0);
+  assert.match(text(long.key.spread), /entre 850 ms et 1,1 s/);
   const spec = holdCard(hold, 1000, 250);
-  assert.match(text(spec.key.spread), /entre 70 et 120/);
+  assert.match(text(spec.key.spread), /entre 70 ms et 120 ms/);
   assert.match(text(spec.key.reference), /116 ± 24 ms en moyenne par personne/);
   assert.match(text(spec.after), /Repère publié : 25 ± 17 %/);
   assert.equal(holdCard({ ...hold, q1Ms: null }, 0, 0).key.spread, null);

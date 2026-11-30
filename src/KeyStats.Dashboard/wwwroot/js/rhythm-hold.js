@@ -64,7 +64,7 @@ export function holdCard(hold, charPresses, overlaps) {
       spread:
         hold.q1Ms == null
           ? null
-          : `la moitié des appuis entre ${nf.format(Math.round(hold.q1Ms))} et ${ms(hold.q3Ms)}`,
+          : `la moitié des appuis entre ${ms(hold.q1Ms)} et ${ms(hold.q3Ms)}`,
       reference: `${nf.format(Math.round(holdMs.mean))}\u00a0±\u00a0${nf.format(Math.round(holdMs.sd))}\u00a0ms en moyenne par personne`,
     },
     after: overlap(charPresses, overlaps),
