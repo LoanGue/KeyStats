@@ -67,6 +67,31 @@ public sealed class LogScale
         }
         return Max;
     }
+
+    /// <summary>
+    /// Quantile <paramref name="q"/> lu à l'intérieur de sa case : interpolé sur l'échelle logarithmique entre les bornes de
+    /// la case (cases ouvertes bornées comme <see cref="Middle"/>), comme si ses valeurs y étaient réparties régulièrement.
+    /// NaN si vide.
+    /// </summary>
+    public double InterpolatedQuantile(ReadOnlySpan<int> counts, double q)
+    {
+        long total = 0;
+        foreach (int c in counts) total += c;
+        if (total == 0) return double.NaN;
+        double target = q * total;
+        long run = 0;
+        for (int i = 0; i < counts.Length; i++)
+        {
+            if (counts[i] == 0) continue;
+            if (run + counts[i] >= target)
+            {
+                double lo = Math.Log(Math.Max(LowerBound(i), Min / 2)), hi = Math.Log(Math.Min(UpperBound(i), Max * 1.5));
+                return Math.Exp(lo + (hi - lo) * Math.Max(0, target - run) / counts[i]);
+            }
+            run += counts[i];
+        }
+        return Max * 1.5;
+    }
 }
 
 /// <summary>Format des histogrammes en base : un entier variable par case, zéros de fin omis.</summary>
