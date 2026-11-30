@@ -1,7 +1,7 @@
 // Page Raccourcis : raccourcis les plus utilisés, chevauchements et touches tenues ensemble (/api/shortcuts).
 
 import { getJson } from "./api.js";
-import { chartCard, drawCharts, unfilteredKeys } from "./chart-card.js";
+import { chartCard, drawCharts } from "./chart-card.js";
 import { nf } from "./format.js";
 import { combosCard } from "./shortcuts-combos.js";
 import { keycap, overlapCard } from "./shortcuts-overlap.js";
@@ -72,13 +72,11 @@ export async function renderShortcuts(view, ctx) {
     showEmptyPeriod(view, ctx);
     return;
   }
-  // Toute la page vient des tables par jour, qui ignorent l'application, la nature et le clavier.
-  const footnote = data.dayTablesUnfiltered ? unfilteredKeys : undefined;
   const cards = [
     topCard(data.top),
     overlapCard(data.overlap, data.durations, data.pairs),
     combosCard(data.groups, data.combos, data.chords),
-  ].map((c) => chartCard({ ...c, footnote }));
+  ].map((c) => chartCard(c));
   const grid = el("div", "chart-grid");
   grid.append(...cards.map((c) => c.section));
   view.replaceChildren(grid);

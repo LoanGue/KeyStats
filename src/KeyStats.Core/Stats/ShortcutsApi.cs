@@ -27,7 +27,6 @@ public sealed record ComboCell(long Count, string? LastDay);
 /// <param name="Cells">Une case par groupe de <see cref="Shortcuts.Groups"/>, dans le même ordre.</param>
 public sealed record ComboRow(string Modifier, IReadOnlyList<ComboCell> Cells);
 
-/// <param name="DayTablesUnfiltered">Vrai avec un filtre d'appli, de nature ou de clavier : toute la page vient des tables par jour, qui l'ignorent.</param>
 /// <param name="Top">Les <see cref="ShortcutsApi.MaxShortcuts"/> raccourcis les plus utilisés, du plus fréquent au moins fréquent.</param>
 /// <param name="Chords">Appuis selon le nombre de touches tenues, de 1 au dernier nombre observé (15 = 15 ou plus).</param>
 /// <param name="Durations">Durée des chevauchements entre deux touches de caractère, cases logarithmiques de 5 ms à 1 s.</param>
@@ -37,7 +36,7 @@ public sealed record ComboRow(string Modifier, IReadOnlyList<ComboCell> Cells);
 /// </param>
 /// <param name="Groups">Groupes de touches en colonne de <see cref="Combos"/>.</param>
 public sealed record Shortcuts(
-    string From, string To, bool DayTablesUnfiltered, IReadOnlyList<ShortcutUse> Top, IReadOnlyList<ChordCount> Chords,
+    string From, string To, IReadOnlyList<ShortcutUse> Top, IReadOnlyList<ChordCount> Chords,
     OverlapSplit Overlap, TimeDistribution Durations, IReadOnlyList<OverlapPair> Pairs, IReadOnlyList<string> Groups,
     IReadOnlyList<ComboRow> Combos);
 
@@ -64,8 +63,9 @@ public static class ShortcutsApi
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(filter);
         var range = filter.Range;
-        var rows = ShortcutTables.Rows(db, range);
-        var m = TypoDayTables.Metrics(db, DayScope.Of(range));
+        var scope = filter.Where(range);
+        var rows = ShortcutTables.Rows(db, scope);
+        var m = TypoDayTables.Metrics(db, scope);
         // Appuis réels : les répétitions d'un Ctrl+Retour arrière maintenu ne sont pas des raccourcis de plus. Les jours
         // enregistrés avant leur comptage à part les mêlent encore aux appuis.
         long wordBackspaces = Math.Max(0,
@@ -73,10 +73,10 @@ public static class ShortcutsApi
         var split = new OverlapSplit(m.GetValueOrDefault(DayMetric.Overlaps),
             m.GetValueOrDefault(DayMetric.ShiftOppositeCapitals) + m.GetValueOrDefault(DayMetric.ShiftSameSideCapitals),
             ShortcutTables.HeldCount(rows) + wordBackspaces);
-        var overlaps = DayHistograms.BySub(db, DayScope.Of(range), HistogramKind.OverlapMs);
-        return new Shortcuts(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay), filter.HasSessionFilter,
-            ShortcutTables.Top(rows, MaxShortcuts), ShortcutTables.Chords(db, range), split,
+        var overlaps = DayHistograms.BySub(db, scope, HistogramKind.OverlapMs);
+        return new Shortcuts(StatsFilter.Iso(range.FromDay), StatsFilter.Iso(range.ToDay),
+            ShortcutTables.Top(rows, MaxShortcuts), ShortcutTables.Chords(db, scope), split,
             ShortcutTables.Durations(overlaps), ShortcutTables.Pairs(overlaps, MinPairCount, MaxPairs), ShortcutTables.GroupNames,
-            ShortcutTables.Combos(rows, wordBackspaces > 0 ? (wordBackspaces, ShortcutTables.LastDay(db, range, DayMetric.WordBackspaces)) : null));
+            ShortcutTables.Combos(rows, wordBackspaces > 0 ? (wordBackspaces, ShortcutTables.LastDay(db, scope, DayMetric.WordBackspaces)) : null));
     }
 }

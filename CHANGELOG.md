@@ -511,6 +511,13 @@ All notable changes to this project are documented here. The format follows
   `/api/letters` lose `dayTablesUnfiltered`, and both pages drop their
   "filter does not apply" notes. As on the accented characters card, the
   per-key error rate drops pre-v4 `day_char` rows under a filter.
+- `KeyStats.Core`, Rythme and Raccourcis pages: the header's app, kind and
+  keyboard filters apply to the per-day tables behind both pages (#599, step 6
+  of #550): bigrams, hold times, fingers, overlaps, capitals, rhythm
+  regularity, shortcuts, held keys and combinations. `/api/rhythm` and
+  `/api/shortcuts` lose `dayTablesUnfiltered`, and the shared "filter does
+  not apply" note (`unfilteredKeys` in `chart-card.js`) is gone with its last
+  users.
 
 - `KeyStats.Core`: the analyzer files per-day rows and `key_minute` under the
   focused app, the keyboard of each keystroke and the kind of the session the
