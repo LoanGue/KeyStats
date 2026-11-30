@@ -37,24 +37,34 @@ internal static unsafe class DeviceIdentity
             return kind == Keyboard ? "Clavier intégré" : "Pavé tactile ou souris intégrée";
         string? vid = Hex4(upper, "VID"), pid = Hex4(upper, "PID");
         if (vid is null || pid is null) return what;
-        string bus = upper.Contains("{00001124-", StringComparison.Ordinal) || upper.Contains("BTHENUM", StringComparison.Ordinal) ? "Bluetooth" : "USB";
+        bool bluetooth = upper.Contains("{00001124-", StringComparison.Ordinal) // HID classique
+            || upper.Contains("{00001812-", StringComparison.Ordinal) // HID over GATT (BLE)
+            || upper.Contains("BTHENUM", StringComparison.Ordinal);
+        string bus = bluetooth ? "Bluetooth" : "USB";
         return $"{what} {bus} {vid}:{pid}";
     }
 
-    /// <summary>Les 4 chiffres d'un <c>VID_046D</c> (USB) ou d'un <c>VID&amp;0002046D</c> (Bluetooth, source puis identifiant ; <c>PID&amp;B342</c> sans source).</summary>
+    /// <summary>
+    /// Les 4 chiffres d'un <c>VID_046D</c> (USB), ou les 4 derniers d'un <c>VID&amp;0002046D</c> (Bluetooth, source puis
+    /// identifiant) ou d'un <c>VID&amp;02046D</c> (BLE, source sur 2 chiffres). Le tag doit suivre un séparateur.
+    /// </summary>
     private static string? Hex4(string upper, string tag)
     {
-        int at = upper.IndexOf(tag, StringComparison.Ordinal);
-        if (at < 0 || at + tag.Length >= upper.Length) return null;
-        int start = at + tag.Length + 1;
-        int digits = 0;
-        while (start + digits < upper.Length && char.IsAsciiHexDigit(upper[start + digits])) digits++;
-        return upper[at + tag.Length] switch
+        for (int at = upper.IndexOf(tag, StringComparison.Ordinal); at >= 0; at = upper.IndexOf(tag, at + 1, StringComparison.Ordinal))
         {
-            '_' when digits >= 4 => upper.Substring(start, 4),
-            '&' when digits >= 8 => upper.Substring(start + 4, 4),
-            '&' when digits >= 4 => upper.Substring(start, 4),
-            _ => null,
-        };
+            if (at == 0 || upper[at - 1] is not ('#' or '&' or '_' or '\\')) continue;
+            int start = at + tag.Length + 1;
+            if (start > upper.Length) return null;
+            int digits = 0;
+            while (start + digits < upper.Length && char.IsAsciiHexDigit(upper[start + digits])) digits++;
+            if (digits < 4) return null;
+            return upper[at + tag.Length] switch
+            {
+                '_' => upper.Substring(start, 4),
+                '&' => upper.Substring(start + digits - 4, 4),
+                _ => null,
+            };
+        }
+        return null;
     }
 }
