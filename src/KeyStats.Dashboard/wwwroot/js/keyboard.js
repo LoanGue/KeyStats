@@ -51,7 +51,7 @@ const busiest = (data) =>
   )?.code ?? null;
 
 /** Carte de chaleur, redessinée à chaque mesure choisie ; state.selected est la touche choisie. */
-function heatCard(data, state, onPick) {
+export function heatCard(data, state, onPick) {
   let measure = "appuis";
   const note = el("span");
   note.setAttribute("aria-live", "polite");

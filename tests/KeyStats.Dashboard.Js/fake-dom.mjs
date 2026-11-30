@@ -10,7 +10,7 @@ class FakeNode {
     this.listeners = {};
     this.textContent = "";
     this.hidden = false;
-    this.classList = { toggle() {} };
+    this.classList = { add() {}, remove() {}, toggle() {} };
     this.style = {};
     this.dataset = {};
   }
