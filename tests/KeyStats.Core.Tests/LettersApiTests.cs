@@ -34,7 +34,7 @@ public sealed class LettersApiTests : IDisposable
     private void AddLength(int day, SessionKind kind, int len, int n) =>
         _temp.Db.Exec($"INSERT INTO day_wordlen(day, kind, len, n) VALUES ({day}, {(int)kind}, {len}, {n})");
 
-    private LettersStats Read(string query) => LettersApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, 20261101)!);
+    private LettersStats Read(string query) => LettersApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), Today, () => 20261101)!);
 
     private static long Count(LettersStats l, char c) => l.Letters.Single(x => x.Letter == c.ToString()).Count;
 

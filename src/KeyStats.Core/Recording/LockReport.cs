@@ -13,7 +13,7 @@ internal sealed class LockReport
     private bool _inCountersOnlyWindow;
     // Verrous à l'entrée de cette fenêtre : seul un changement pendant son passage est reporté dans le brut.
     private LockKeys _atEntry;
-    // Changement de verrous pas encore écrit dans le brut : reporté jusqu'à une fenêtre qui l'accepte.
+    // État des verrous pas encore écrit dans le brut (un changement, ou la reprise après une réouverture) : reporté jusqu'à une fenêtre qui l'accepte.
     private bool _owed;
     // Sortie d'une fenêtre exclue en cours : le report n'est dû qu'une fois la ligne de la nouvelle fenêtre écrite.
     private bool _leaving;
@@ -39,10 +39,6 @@ internal sealed class LockReport
         return true;
     }
 
-    /// <summary>Base rouverte : un report dû, ou un changement dans la fenêtre exclue en cours, passe à celui-ci.</summary>
-    public void CarryFrom(LockReport previous, LockKeys locks)
-    {
-        ArgumentNullException.ThrowIfNull(previous);
-        _owed = previous._owed || (previous._inCountersOnlyWindow && locks != previous._atEntry);
-    }
+    /// <summary>Base rouverte : l'état des verrous est toujours reporté, un lot perdu avec la faute a pu en emporter un changement.</summary>
+    public void OweAfterReopen() => _owed = true;
 }

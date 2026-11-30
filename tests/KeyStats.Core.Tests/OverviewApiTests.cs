@@ -29,7 +29,7 @@ public sealed class OverviewApiTests : IDisposable
                 {activeMs}, 0, 0, 0, {typos}, 0, 0, 0, 0, 0, 0, 1)
             """);
 
-    private Overview Read(string query, int today = Today) => OverviewApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), today, 20261101)!);
+    private Overview Read(string query, int today = Today) => OverviewApi.Read(_temp.Db, StatsFilter.Parse(WebQuery.Parse(query), today, () => 20261101)!);
 
     [Fact]
     public void Chiffres_de_la_semaine_et_de_la_precedente()

@@ -369,4 +369,37 @@ public sealed class RingPumpTests
 
         Assert.Equal(1, restored.Count("SELECT COUNT(*) FROM session s JOIN device d ON d.id = s.device_id WHERE d.label = 'Clavier intégré'"));
     }
+
+    [Fact]
+    public void Verr_Maj_appuye_dans_une_fenetre_enregistree_dont_le_brut_est_perdu_releve_apres_la_reouverture()
+    {
+        using var tmp = new TempDb();
+        using var master = MasterKey.Generate();
+        var clock = new LocalDayClock(TimeZoneInfo.Utc);
+        using var reopener = new Reopener(tmp, clock, master);
+        var ring = new EventRing(512);
+        var channel = new FocusChannel();
+        var rec = new Recorder(tmp.Db, Reopener.Archive(tmp.Db, master), clock, Typist.Start);
+        var pump = new RingPump(ring, channel, rec, reopen: reopener.Open);
+        Assert.True(rec.RecordStart(Typist.Start));
+        channel.Publish(Focus(Typist.Start, "winword.exe"), ring);
+        // Verr. Maj dans une fenêtre enregistrée, puis faute avant l'écriture du lot : ce brut est perdu.
+        var caps = new Typist(Typist.Start + 10).Key(KeyCode.CapsLock);
+        foreach (var e in caps.Events) Assert.True(ring.TryWrite(e));
+        pump.Drain();
+        tmp.Db.MarkFaultedForTests();
+        pump.Tick(caps.Ms + RingPump.TickLagMs + 100);
+        Assert.NotSame(rec, pump.Recorder);
+
+        long end = Write(ring, Text, caps.Ms + 1000);
+        pump.Drain();
+        Assert.True(pump.Close(end + 1000));
+
+        string capitals = $"SELECT coalesce(SUM(value), 0) FROM day_metric WHERE metric = {(int)DayMetric.CapsLockCapitals}";
+        long live = tmp.Count(capitals);
+        Assert.True(live > 0);
+        using var db = KeyStatsDb.Open(tmp.DbPath);
+        Assert.Equal(DayReplay.Done, new HistoryReplay(db, clock, AnalysisSettings.Default).Replay(20261102, master).Outcome);
+        Assert.Equal(live, tmp.Count(capitals));
+    }
 }

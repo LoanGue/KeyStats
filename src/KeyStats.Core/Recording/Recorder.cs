@@ -135,13 +135,15 @@ public sealed class Recorder
             OnEvent(new InputEvent(change.Ms, EventKind.Locks, 0, 0, (byte)Analyzer.Locks));
     }
 
-    /// <summary>Base rouverte : l'état des verrous et leur report encore dû passent de l'enregistrement remplacé à celui-ci.</summary>
+    /// <summary>
+    /// Base rouverte : l'état des verrous passe de l'enregistrement remplacé à celui-ci, et il est toujours reporté
+    /// dans le brut. Un changement fait dans une fenêtre exclue, ou dans un lot perdu avec la faute, n'y figure pas.
+    /// </summary>
     public void TakeLocksFrom(Recorder previous, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(previous);
-        var locks = previous.Analyzer.Locks;
-        Analyzer.Process(new InputEvent(nowMs, EventKind.Locks, 0, 0, (byte)locks));
-        _locks.CarryFrom(previous._locks, locks);
+        Analyzer.Process(new InputEvent(nowMs, EventKind.Locks, 0, 0, (byte)previous.Analyzer.Locks));
+        _locks.OweAfterReopen();
     }
 
     /// <summary>Appelé quand la file est vide : conclut ce qui doit l'être et écrit toutes les 60 s.</summary>
