@@ -69,7 +69,8 @@ public static class FiltersApi
 
     /// <summary>
     /// Choix pour <paramref name="filter"/> : la liste des applis suit la période et le clavier, pas le filtre
-    /// d'appli lui-même, sinon elle se réduirait à l'appli choisie ; celle-ci y reste même sans données.
+    /// d'appli lui-même, sinon elle se réduirait à l'appli choisie ; celle-ci y reste même sans données. Les sessions
+    /// comptent aussi : elles portent l'appli depuis toujours, les tables par jour seulement depuis le schéma v4.
     /// </summary>
     public static FilterOptions Read(StatsContext stats, StatsFilter filter)
     {
@@ -88,7 +89,8 @@ public static class FiltersApi
         var scope = (filter with { AppId = null }).Where(filter.Range);
         var apps = new List<NamedId>();
         using var cmd = db.Command(
-            $"SELECT id, exe, name FROM app WHERE id IN (SELECT DISTINCT app_id FROM day_metric WHERE {scope.Sql}) OR id = $selected",
+            $"SELECT id, exe, name FROM app WHERE id IN (SELECT app_id FROM day_metric WHERE {scope.Sql} "
+            + $"UNION SELECT app_id FROM session WHERE {scope.Sql}) OR id = $selected",
             [.. scope.Values, filter.AppId]);
         using var r = cmd.ExecuteReader();
         while (r.Read()) apps.Add(new NamedId(r.GetInt32(0), DisplayName(r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2))));

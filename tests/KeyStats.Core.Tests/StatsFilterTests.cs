@@ -114,7 +114,19 @@ public sealed class StatsFilterTests : IDisposable
         Assert.Contains($$"""{"apps":[{"id":{{code}},"name":"Visual Studio Code"}]""", Get($"?device={keyboard}&app={code}"));
         Assert.Contains($$"""{"apps":[{"id":{{old}},"name":"ancien"},{"id":{{code}},"name":"Visual Studio Code"}]""", Get($"?device={keyboard}&app={old}"));
         Assert.Equal(400, router.Handle("GET", WebRouter.Origin + FiltersApi.Path + "?period=siecle").Status);
+
         Assert.Equal(new DayRange(20261030, Today), stats.Filter(WebQuery.Parse("period=all"))!.Range);
+
+        // Jour d'avant le schéma v4 : day_metric n'y porte pas l'appli, la session si.
+        int notes = db.GetOrAddApp("notepad.exe");
+        db.Exec("INSERT INTO day_metric(day, app_id, kind, device_id, metric, value) VALUES (20260601, 0, 0, 0, 1, 9)");
+        db.Exec($"""
+            INSERT INTO session (day, start_ms, end_ms, app_id, title_id, device_id, kind, chars, typed, deleted, keys, text_keys, repeats,
+                active_ms, gross_cpm, net_cpm, real_cpm, peak_cpm, typos, collateral, corrections, unanalyzed, retyped, reformulations, overlaps, kspc)
+            VALUES (20260601, 0, 1, {notes}, NULL, {keyboard}, 1, 100, 100, 0, 100, 100, 0, 60000, 300, 0, 250, NULL, 0, 0, 0, 0, 0, 0, 0, 1)
+            """);
+        Assert.Contains($$"""{"id":{{notes}},"name":"notepad"}""", Get("?period=all"));
+        Assert.DoesNotContain("notepad", Get(""));
     }
 
     [Theory]
