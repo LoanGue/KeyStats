@@ -3,6 +3,19 @@ using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Core.Storage;
 
+/// <summary>Ce que <c>quick_check</c> a pu dire d'un fichier.</summary>
+public enum MirrorHealth
+{
+    /// <summary>Ouvert et sain (ou base en WAL, laissée fermée).</summary>
+    Sound,
+
+    /// <summary>Déclaré endommagé par SQLite.</summary>
+    Damaged,
+
+    /// <summary>Absent, verrouillé, sans droits ou d'une version plus récente : rien n'a pu être vérifié.</summary>
+    Unreadable,
+}
+
 /// <summary>
 /// Miroir endommagé : reconnu par SQLite (<c>PRAGMA quick_check</c>, ou une ouverture refusée pour
 /// corruption), puis mis de côté sous <c>keystats.db.20261130T171500Z.damaged</c> (heure UTC de la mise de
@@ -22,22 +35,28 @@ public static class DamagedMirror
     /// Une base en WAL non plus : ce n'est pas un miroir (toujours en journal DELETE), et l'ouvrir créerait
     /// ses fichiers <c>-shm</c> et <c>-wal</c> à côté d'elle.
     /// </summary>
-    public static bool IsDamaged(string backupPath)
+    public static bool IsDamaged(string backupPath) => Inspect(backupPath) is MirrorHealth.Damaged;
+
+    /// <summary>
+    /// Comme <see cref="IsDamaged"/>, en distinguant un fichier sain d'un fichier qui n'a pas pu être lu :
+    /// seul le premier est sûr de le rester, le second peut s'abîmer une fois libéré.
+    /// </summary>
+    public static MirrorHealth Inspect(string backupPath)
     {
-        if (!File.Exists(backupPath)) return false;
+        if (!File.Exists(backupPath)) return MirrorHealth.Unreadable;
         try
         {
-            if (IsWalSqlite(backupPath)) return false;
+            if (IsWalSqlite(backupPath)) return MirrorHealth.Sound;
             using var db = KeyStatsDb.Open(backupPath, readOnly: true);
-            return db.Scalar("PRAGMA quick_check") is not "ok";
+            return db.Scalar("PRAGMA quick_check") is "ok" ? MirrorHealth.Sound : MirrorHealth.Damaged;
         }
         catch (SqliteException e) when (e.SqliteErrorCode is Corrupt or NotADatabase)
         {
-            return true;
+            return MirrorHealth.Damaged;
         }
         catch (Exception)
         {
-            return false;
+            return MirrorHealth.Unreadable;
         }
     }
 

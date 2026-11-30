@@ -621,6 +621,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: a backup file that was locked at the first check (antivirus,
+  sync client) and became damaged later is now set aside at the next hourly try,
+  without restarting the agent. Only a file that `quick_check` could read and
+  found sound stays refused without being checked again (#574).
 - `KeyStats.Core`, `KeyStats.Agent`: each damaged backup mirror set aside
   keeps its own name, `keystats.db.<UTC time>.damaged` (for example
   `keystats.db.20261130T171500Z.damaged`), with its journal; a second

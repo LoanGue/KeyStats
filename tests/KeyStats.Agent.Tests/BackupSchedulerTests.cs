@@ -94,9 +94,33 @@ public sealed class BackupSchedulerTests : IDisposable
         byte[] garbage = Garbage(mirror);
         using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, null);
 
-        // Le premier essai échoue à lire sa date ; le suivant écarte le fichier, puis copie.
+        // Le premier essai écarte le fichier, puis copie : pas d'heure perdue à lire sa date.
         scheduler.Check(Now, 0);
-        scheduler.Check(Now, BackupPlan.RetryMs);
+
+        Assert.Equal(garbage, File.ReadAllBytes(Assert.Single(SetAside(mirror))));
+        Assert.Equal(Now, BackupMirror.LastRunMs(mirror));
+    }
+
+    [Fact]
+    public void Fichier_verrouille_puis_endommage_ecarte_sans_redemarrage()
+    {
+        string source = Source(null), backup = Path.Combine(_folder, "choisi"), log = Path.Combine(_folder, "agent.log");
+        string mirror = BackupMirror.PathFor(source, backup);
+        Directory.CreateDirectory(backup);
+        using (var db = KeyStatsDb.Open(mirror)) db.Exec("PRAGMA journal_mode = DELETE");
+        using var scheduler = new BackupScheduler(source, backup, () => TimeZoneInfo.Utc, log);
+
+        // Verrouillé (antivirus, synchronisation) : rien n'est lu ni écrit, deux essais, un seul refus noté.
+        using (new FileStream(mirror, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            scheduler.Check(Now, 0);
+            scheduler.Check(Now, BackupPlan.RetryMs);
+        }
+        Assert.Single(File.ReadAllLines(log), l => l.EndsWith(" backup-refused foreign", StringComparison.Ordinal));
+
+        // Libéré mais abîmé entre-temps : quick_check est relancé, le fichier écarté, puis le miroir refait.
+        byte[] garbage = Garbage(mirror);
+        scheduler.Check(Now, 2 * BackupPlan.RetryMs);
 
         Assert.Equal(garbage, File.ReadAllBytes(Assert.Single(SetAside(mirror))));
         Assert.Equal(Now, BackupMirror.LastRunMs(mirror));
