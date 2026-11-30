@@ -502,6 +502,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: the Vue d'ensemble progression curve plots writing
+  time in minutes, written like every other duration ("42 min",
+  "1 h 30 min") on its axis, pointer and tooltip, instead of decimal hours
+  (#625).
 - `KeyStats.Core`, `KeyStats.Dashboard`: the Clavier key detail shows the
   key's use over the period as a smoothed curve over the time of day (#628).
   `/api/keyboard/minutes` sums presses per wall-clock minute of the day and
