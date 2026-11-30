@@ -38,7 +38,7 @@ public sealed class Recorder
     private bool _inCountersOnlyWindow;
     // Verrous à l'entrée de cette fenêtre : seul un changement pendant son passage est reporté dans le brut.
     private LockKeys _locksAtCountersOnlyEntry;
-    // Changement de verrous pas encore écrit dans le brut : reporté jusqu'à une fenêtre qui l'accepte.
+    // État des verrous pas encore écrit dans le brut (un changement, ou la reprise après une réouverture) : reporté jusqu'à une fenêtre qui l'accepte.
     private bool _locksOwed;
     private long _lastWriteMs;
     private long _batches, _writeErrors, _rawDropped, _pausedEvents, _statsDropped;
