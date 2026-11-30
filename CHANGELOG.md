@@ -530,6 +530,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Agent`: the nightly backup checks the folder before its first
+  copy into it (#558). A `keystats.db` holding another database there (a
+  `backupFolder` edited by hand in `settings.json`) is never written: the
+  copy is skipped, retried an hour later, and `agent.log` notes
+  `backup-refused foreign` once per folder. The agent's own mirror made
+  before the key existed is still completed. A damaged file found there is
+  renamed to `keystats.db.damaged` without being opened for writing, and an
+  unreadable source counts as an ordinary failure, not as a foreign folder.
+
 - `KeyStats.Agent`, `KeyStats.Core`: keyboards and mice are recorded in the
   `device` table, so the keyboard filter shows up (#547). The agent keeps
   only the SHA-256 hash of each Raw Input device path and a label (`Clavier

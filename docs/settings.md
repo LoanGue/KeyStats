@@ -30,7 +30,7 @@ UTF-8 JSON, keys in camelCase. Comments (`//`, `/* */`) and trailing commas are 
 | `liveCounter.enabled` | boolean | `true` | Shows the live counter. |
 | `liveCounter.position` | `"topLeft"`, `"topRight"`, `"bottomLeft"` or `"bottomRight"` | `"bottomRight"` | Corner of the work area of the screen being typed on, so the counter stays clear of the taskbar. Case-sensitive. |
 | `liveCounter.opacity` | integer, 20 to 100 | `100` | Opacity of the counter, in percent. |
-| `backupFolder` | absolute path, or `null` | `null` | Folder of the nightly mirror; `null` means `backup\` next to the database. |
+| `backupFolder` | absolute path, or `null` | `null` | Folder of the nightly mirror; `null` means `backup\` next to the database. A folder set by hand gets the same identity check from the agent before its first copy: another database under that name is never written, the copy is skipped and checked again every hour (`backup-refused foreign` in `agent.log`). |
 
 `analysis` takes the properties of `AnalysisSettings` (`src/KeyStats.Core/Analysis/AnalysisSettings.cs`), whose comments give their meaning. Bounds are inclusive.
 
