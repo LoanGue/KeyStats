@@ -16,5 +16,14 @@
     {"monday": "2026-11-09", "partial": false, "writingMs": 42120000, "realWpm": 54.8, "accuracy": 0.956},
     {"monday": "2026-11-16", "partial": false, "writingMs": 50040000, "realWpm": 55.6, "accuracy": 0.96},
     {"monday": "2026-11-23", "partial": true, "writingMs": 21960000, "realWpm": 56.9, "accuracy": 0.962}
+  ],
+  "days": [
+    {"day": "2026-11-21", "partial": false, "writingMs": 5400000, "realWpm": 55.8, "accuracy": 0.959},
+    {"day": "2026-11-22", "partial": false, "writingMs": 0, "realWpm": null, "accuracy": null},
+    {"day": "2026-11-23", "partial": false, "writingMs": 6120000, "realWpm": 56.2, "accuracy": 0.961},
+    {"day": "2026-11-24", "partial": false, "writingMs": 5400000, "realWpm": 58.1, "accuracy": 0.965},
+    {"day": "2026-11-25", "partial": false, "writingMs": 4320000, "realWpm": 55.1, "accuracy": 0.958},
+    {"day": "2026-11-26", "partial": false, "writingMs": 5040000, "realWpm": 57.9, "accuracy": 0.966},
+    {"day": "2026-11-27", "partial": true, "writingMs": 1080000, "realWpm": 57.4, "accuracy": 0.963}
   ]
 }

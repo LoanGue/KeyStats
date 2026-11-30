@@ -90,6 +90,41 @@ public sealed class OverviewApiTests : IDisposable
     }
 
     [Fact]
+    public void Semaines_de_toute_l_annee()
+    {
+        var weeks = Read("period=year").Weeks;
+        Assert.Equal(("2025-11-24", "2026-11-23", 53), (weeks[0].Monday, weeks[^1].Monday, weeks.Count));
+    }
+
+    [Fact]
+    public void Jours_de_la_periode_le_dernier_en_cours()
+    {
+        var days = Read("period=week").Days;
+        Assert.Equal(7, days.Count);
+        Assert.Equal("2026-11-21", days[0].Day);
+        Assert.Equal(new OverviewDay("2026-11-27", true, 0, null, null), days[^1]);
+        Assert.Equal(new OverviewDay("2026-11-26", false, 50_000, 50, 0.95), days[^2]);
+        Assert.Equal(new OverviewDay("2026-11-25", false, 40_000, 30, null), days[^3]);
+    }
+
+    [Fact]
+    public void Jours_filtres_comme_les_sessions()
+    {
+        var days = Read("period=week&kind=code").Days;
+        Assert.Equal((0L, 40_000L), (days[^2].WritingMs, days[^3].WritingMs));
+    }
+
+    [Theory]
+    [InlineData("period=day", 7, "2026-11-21")]
+    [InlineData("period=month", 30, "2026-10-29")]
+    [InlineData("period=all", 27, "2026-11-01")]
+    public void Au_moins_sept_jours_sinon_ceux_de_la_periode(string query, int count, string first)
+    {
+        var days = Read(query).Days;
+        Assert.Equal((count, first, "2026-11-27"), (days.Count, days[0].Day, days[^1].Day));
+    }
+
+    [Fact]
     public void Appli_et_nature_combinees()
     {
         int word = _temp.Db.GetOrAddApp("winword.exe");
