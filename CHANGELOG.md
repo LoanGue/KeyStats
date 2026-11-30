@@ -49,6 +49,9 @@ All notable changes to this project are documented here. The format follows
   and missing required fields, and checks that each file has its response
   type, so a change to a response record cannot leave its sample behind
   (#479).
+  It also checks that every `/api/` route constant of Core is either a GET
+  route with its sample file or a listed POST-only route, so a new GET route
+  cannot ship without sample data (#611).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: the agent writes the last failed
   nightly backup into the `backup_failure` meta key of the database (UTC time
   and a short code, never a path or a message), and the next successful backup
