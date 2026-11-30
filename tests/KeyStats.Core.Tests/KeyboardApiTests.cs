@@ -158,6 +158,18 @@ public sealed class KeyboardApiTests : IDisposable
     }
 
     [Fact]
+    public void Quartiles_d_appui_des_touches_qui_ecrivent()
+    {
+        // Maj, tenue exprès, ne compte pas : sinon le troisième quartile tomberait à deux secondes.
+        AddHistogram(20261126, HistogramKind.HoldMs, KeyCode.LeftShift, LogScale.Hold.Bucket(2000), 50);
+        var k = Read("period=week");
+        int hold = LogScale.Hold.Bucket(100);
+        Assert.InRange(k.HoldQ1Ms!.Value, LogScale.Hold.LowerBound(hold), LogScale.Hold.UpperBound(hold));
+        Assert.InRange(k.HoldQ3Ms!.Value, k.HoldQ1Ms.Value, LogScale.Hold.UpperBound(hold));
+        Assert.Null(Read("period=day").HoldQ1Ms);
+    }
+
+    [Fact]
     public void Caracteres_doubles_par_le_pave_rattaches_a_aucune_touche()
     {
         AddChar(20261126, SessionKind.Prose, '/', 50);

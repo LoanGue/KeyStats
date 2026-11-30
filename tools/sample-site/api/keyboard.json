@@ -103,5 +103,7 @@
     {"digit": 7, "topRow": 90, "numpad": 40},
     {"digit": 8, "topRow": 85, "numpad": 45},
     {"digit": 9, "topRow": 120, "numpad": 30}
-  ]
+  ],
+  "holdQ1Ms": 67.1,
+  "holdQ3Ms": 130.2
 }
