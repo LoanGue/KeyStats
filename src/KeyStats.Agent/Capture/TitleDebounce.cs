@@ -48,7 +48,7 @@ internal sealed class TitleDebounce
         _held = null;
         if (held.Title == _published) return null;
         _published = held.Title;
-        return new FocusChange { Ms = nowMs, Exe = held.Exe, Title = held.Title, Flags = held.Flags };
+        return new FocusChange { Ms = nowMs, Exe = held.Exe, Title = held.Title, Flags = held.Flags, Product = held.Product };
     }
 
     /// <summary>Même fenêtre et mêmes drapeaux : une exclusion, une élévation ou tout autre drapeau passe toujours aussitôt.</summary>

@@ -116,7 +116,7 @@ public sealed class Recorder
         {
             ok = Write(change.Ms, () =>
             {
-                int app = _db.GetOrAddApp(change.Exe);
+                int app = _db.GetOrAddApp(change.Exe, change.Product);
                 long? title = _archive is not null && change.Title is { Length: > 0 } t
                     ? _archive.GetOrAddTitle(app, change.Exe, t, change.Ms) : null;
                 focusId = _db.AddFocus(change.Ms, app, title, null, change.Flags);
