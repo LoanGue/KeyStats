@@ -95,6 +95,8 @@ public sealed class RhythmApiTests : IDisposable
         // Maj est exclue de la durée d'appui : 30 appuis de « e » et 20 de l'espace.
         Assert.Equal(50, r.Hold.Bins.Sum(b => b.Count));
         Assert.Equal(LogScale.Hold.Middle(5), r.Hold.MedianMs!.Value, 6);
+        // Quartiles : le 13e appui sur 50 tombe dans la case 5, le 38e dans la case 6.
+        Assert.Equal((LogScale.Hold.Middle(5), LogScale.Hold.Middle(6)), (r.Hold.Q1Ms!.Value, r.Hold.Q3Ms!.Value));
         var fingers = r.Fingers.ToDictionary(f => f.Finger, f => f.Presses);
         Assert.Equal(10, fingers.Count);
         Assert.Equal((30, 10, 20, 0), (fingers["leftMiddle"], fingers["leftPinky"], fingers["rightThumb"], fingers["rightPinky"]));
