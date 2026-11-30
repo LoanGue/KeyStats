@@ -76,7 +76,7 @@ public sealed class BackupSchedulerTests : IDisposable
         }
         scheduler.Check(later, 2 * BackupPlan.RetryMs);
         Assert.False(File.Exists(mirror));
-        Assert.Equal(garbage, File.ReadAllBytes(mirror + DamagedMirror.Suffix));
+        Assert.Equal(garbage, File.ReadAllBytes(Assert.Single(SetAside(mirror))));
 
         // Pas d'attente d'une heure : le miroir neuf est fait à la vérification suivante.
         scheduler.Check(later, 2 * BackupPlan.RetryMs + 1);
@@ -98,7 +98,7 @@ public sealed class BackupSchedulerTests : IDisposable
         scheduler.Check(Now, 0);
         scheduler.Check(Now, BackupPlan.RetryMs);
 
-        Assert.Equal(garbage, File.ReadAllBytes(mirror + DamagedMirror.Suffix));
+        Assert.Equal(garbage, File.ReadAllBytes(Assert.Single(SetAside(mirror))));
         Assert.Equal(Now, BackupMirror.LastRunMs(mirror));
     }
 
@@ -116,7 +116,7 @@ public sealed class BackupSchedulerTests : IDisposable
         for (int i = 0; i < BackupScheduler.FailuresBeforeReset + 1; i++)
             scheduler.Check(1_800_000_000_000, i * BackupPlan.RetryMs);
         Assert.Equal(before, File.ReadAllBytes(mirror));
-        Assert.False(File.Exists(mirror + DamagedMirror.Suffix));
+        Assert.Empty(SetAside(mirror));
     }
 
     [Fact]
@@ -247,4 +247,8 @@ public sealed class BackupSchedulerTests : IDisposable
         if (key is not null) db.SetMeta(MetaKeys.MasterPublicKey, key);
         return source;
     }
+
+    /// <summary>Fichiers écartés à côté du miroir (<c>keystats.db.&lt;heure UTC&gt;.damaged</c>).</summary>
+    private static string[] SetAside(string mirror) =>
+        Directory.GetFiles(Path.GetDirectoryName(mirror)!, Path.GetFileName(mirror) + ".*" + DamagedMirror.Suffix);
 }

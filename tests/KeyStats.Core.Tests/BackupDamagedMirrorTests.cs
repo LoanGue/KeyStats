@@ -53,27 +53,50 @@ public sealed class BackupDamagedMirrorTests : IDisposable
         Assert.Equal(["keystats.db"], Directory.GetFiles(_folder).Select(Path.GetFileName));
     }
 
+    /// <summary>2026-11-30 17:15:00,250 UTC.</summary>
+    private const long At = 1_796_058_900_250;
+
     [Fact]
-    public void Mise_de_cote_emporte_le_journal_et_remplace_l_ancienne()
+    public void Mise_de_cote_emporte_le_journal_sous_l_heure_UTC()
     {
         File.WriteAllText(Mirror, "miroir");
         File.WriteAllText(Mirror + "-journal", "journal");
-        File.WriteAllText(Mirror + ".damaged", "ancien");
-        File.WriteAllText(Mirror + ".damaged-journal", "ancien journal");
-        DamagedMirror.SetAside(Mirror);
+        string aside = DamagedMirror.SetAside(Mirror, At);
+        Assert.Equal(Mirror + ".20261130T171500Z.damaged", aside);
         Assert.False(File.Exists(Mirror));
         Assert.False(File.Exists(Mirror + "-journal"));
-        Assert.Equal("miroir", File.ReadAllText(Mirror + ".damaged"));
-        Assert.Equal("journal", File.ReadAllText(Mirror + ".damaged-journal"));
+        Assert.Equal("miroir", File.ReadAllText(aside));
+        Assert.Equal("journal", File.ReadAllText(aside + "-journal"));
     }
 
     [Fact]
-    public void Mise_de_cote_sans_journal_retire_l_ancien_journal_ecarte()
+    public void Chaque_mise_de_cote_garde_son_propre_fichier()
     {
+        File.WriteAllText(Mirror, "premier");
+        File.WriteAllText(Mirror + "-journal", "journal du premier");
+        string first = DamagedMirror.SetAside(Mirror, At);
+        // Même seconde : un rang, sans toucher au premier ni à son journal.
+        File.WriteAllText(Mirror, "deuxième");
+        string second = DamagedMirror.SetAside(Mirror, At + 500);
+        File.WriteAllText(Mirror, "troisième");
+        string third = DamagedMirror.SetAside(Mirror, At + 86_400_000);
+
+        Assert.Equal(Mirror + ".20261130T171500Z-2.damaged", second);
+        Assert.Equal(Mirror + ".20261201T171500Z.damaged", third);
+        Assert.Equal("premier", File.ReadAllText(first));
+        Assert.Equal("journal du premier", File.ReadAllText(first + "-journal"));
+        Assert.Equal("deuxième", File.ReadAllText(second));
+        Assert.False(File.Exists(second + "-journal"));
+        Assert.Equal("troisième", File.ReadAllText(third));
+    }
+
+    [Fact]
+    public void Journal_ecarte_seul_garde_son_nom_libre()
+    {
+        // Un journal resté seul sous le nom de cette seconde (miroir non déplacé après lui) n'est pas remplacé.
+        File.WriteAllText(Mirror + ".20261130T171500Z.damaged-journal", "ancien journal");
         File.WriteAllText(Mirror, "miroir");
-        File.WriteAllText(Mirror + ".damaged-journal", "ancien journal");
-        DamagedMirror.SetAside(Mirror);
-        Assert.Equal("miroir", File.ReadAllText(Mirror + ".damaged"));
-        Assert.False(File.Exists(Mirror + ".damaged-journal"));
+        Assert.Equal(Mirror + ".20261130T171500Z-2.damaged", DamagedMirror.SetAside(Mirror, At));
+        Assert.Equal("ancien journal", File.ReadAllText(Mirror + ".20261130T171500Z.damaged-journal"));
     }
 }

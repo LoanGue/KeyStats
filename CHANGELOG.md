@@ -618,6 +618,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`, `KeyStats.Agent`: each damaged backup mirror set aside
+  keeps its own name, `keystats.db.<UTC time>.damaged` (for example
+  `keystats.db.20261130T171500Z.damaged`), with its journal; a second
+  damaged mirror in the same folder no longer replaces the first one, and
+  two in the same second take a rank (`-2`). `DamagedMirror.SetAside` takes
+  the current time and returns the new path (#606).
 - `tests/KeyStats.Core.Tests`: the settings and control-pipe tests run in a
   non-parallel `Timing` collection, and the two settings tests that release
   a file lock do so from a dedicated thread (once the temporary file exists,

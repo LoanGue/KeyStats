@@ -1,11 +1,13 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace KeyStats.Core.Storage;
 
 /// <summary>
 /// Miroir endommagé : reconnu par SQLite (<c>PRAGMA quick_check</c>, ou une ouverture refusée pour
-/// corruption), puis mis de côté sous <c>keystats.db.damaged</c> pour qu'une sauvegarde complète reparte
-/// d'un fichier neuf. Le fichier écarté n'est jamais supprimé ; il reste chiffré comme le miroir.
+/// corruption), puis mis de côté sous <c>keystats.db.20261130T171500Z.damaged</c> (heure UTC de la mise de
+/// côté) pour qu'une sauvegarde complète reparte d'un fichier neuf. Chaque fichier écarté garde son propre nom
+/// et n'est jamais supprimé ; il reste chiffré comme le miroir.
 /// </summary>
 public static class DamagedMirror
 {
@@ -40,18 +42,33 @@ public static class DamagedMirror
     }
 
     /// <summary>
-    /// Renomme le miroir en <c>keystats.db.damaged</c>, à la place d'un fichier écarté plus tôt, avec son
-    /// journal : laissé seul, un journal restant serait rejoué dans le miroir neuf. Le journal part en
+    /// Renomme le miroir en <c>keystats.db.&lt;heure UTC&gt;.damaged</c>, avec son journal : laissé seul, un
+    /// journal restant serait rejoué dans le miroir neuf. Un fichier écarté plus tôt n'est jamais remplacé :
+    /// deux mises de côté dans la même seconde prennent un rang (<c>-2</c>, <c>-3</c>…). Le journal part en
     /// premier, pour qu'un échec entre les deux ne le laisse jamais à côté d'un miroir neuf ; le miroir, déjà
     /// endommagé, reste alors en place sans journal jusqu'au prochain essai.
     /// </summary>
-    public static void SetAside(string backupPath)
+    /// <param name="nowMs">Heure murale, ms UTC.</param>
+    /// <returns>Chemin du fichier écarté.</returns>
+    public static string SetAside(string backupPath, long nowMs)
     {
-        string aside = backupPath + Suffix;
-        string journal = backupPath + "-journal", asideJournal = aside + "-journal";
-        if (File.Exists(journal)) File.Move(journal, asideJournal, overwrite: true);
-        else File.Delete(asideJournal);
-        File.Move(backupPath, aside, overwrite: true);
+        string aside = FreeName(backupPath, nowMs);
+        string journal = backupPath + "-journal";
+        if (File.Exists(journal)) File.Move(journal, aside + "-journal");
+        File.Move(backupPath, aside);
+        return aside;
+    }
+
+    /// <summary>Premier nom libre pour cette seconde, journal compris.</summary>
+    private static string FreeName(string backupPath, long nowMs)
+    {
+        string stamp = DateTimeOffset.FromUnixTimeMilliseconds(nowMs).UtcDateTime
+            .ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        for (int rank = 1; ; rank++)
+        {
+            string name = backupPath + "." + stamp + (rank == 1 ? "" : "-" + rank.ToString(CultureInfo.InvariantCulture)) + Suffix;
+            if (!File.Exists(name) && !File.Exists(name + "-journal")) return name;
+        }
     }
 
     /// <summary>En-tête SQLite avec une version d'écriture 2, celle du journal WAL.</summary>
