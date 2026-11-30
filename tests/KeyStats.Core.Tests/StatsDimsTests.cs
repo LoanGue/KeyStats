@@ -59,4 +59,63 @@ public sealed class StatsDimsTests
         }
         Assert.Equal(0, tmp.Count("SELECT count(*) FROM day_shortcut WHERE app_id = 0"));
     }
+
+    [Fact]
+    public void Ajouts_d_une_session_pris_sous_sa_nature_a_la_fermeture()
+    {
+        var none = new StatsDims(5, SessionKind.None, 2);
+        var code = none with { Kind = SessionKind.Code };
+        var stats = NewStats();
+        stats.SetDims(5, 2);
+        stats.AddShortcut(Day, ShortcutModifiers.Ctrl, 0x53);
+        for (int i = 0; i < 2; i++)
+        {
+            stats.OpenSessionScope();
+            stats.AddKeyPress(Ms, 30, 2, repeat: false, appId: 5);
+            stats.AddShortcut(Day, ShortcutModifiers.Ctrl, 0x53);
+            stats.AddBigram(Day, 'e', 's', 120);
+            stats.AddBigramError(Day, 'e', 's');
+            stats.AddHistogram(Day, HistogramKind.Chord, 0, 2);
+            Assert.True(stats.InSessionScope);
+            Assert.Equal(i, stats.Shortcuts.GetValueOrDefault((Day, code, ShortcutModifiers.Ctrl, (ushort)0x53)));
+            stats.CloseSessionScope(SessionKind.Code);
+        }
+
+        Assert.False(stats.InSessionScope);
+        Assert.Equal(1, stats.Shortcuts[(Day, none, ShortcutModifiers.Ctrl, 0x53)]);
+        Assert.Equal(2, stats.Shortcuts[(Day, code, ShortcutModifiers.Ctrl, 0x53)]);
+        Assert.Equal(2, stats.KeyMinutes[(LocalDayClock.MinuteOf(Ms), code, 30)].Presses);
+        Assert.Equal(3, stats.Metrics[(Day, code, DayMetric.Shortcuts)] + stats.Metrics[(Day, none, DayMetric.Shortcuts)]);
+        var bigram = stats.Bigrams[(Day, code, 'e', 's')];
+        Assert.Equal((2, 2, 2), (bigram.N, bigram.Errors, bigram.Latency!.Sum()));
+        Assert.Equal(2, stats.Histograms[(Day, code, HistogramKind.Chord, 0)][2]);
+    }
+
+    [Fact]
+    public void Ecriture_pendant_une_session_garde_sa_part_et_l_ecrit_ensuite_sous_sa_nature()
+    {
+        using var tmp = new TempDb();
+        var writer = new StatsWriter(tmp.Db);
+        var stats = NewStats();
+        stats.SetDims(5, 2);
+        stats.OpenSessionScope();
+        stats.AddShortcut(Day, ShortcutModifiers.Ctrl, 0x53);
+        stats.AddHistogram(Day, HistogramKind.Chord, 0, 2);
+        stats.AddChar(Day, SessionKind.Prose, 'a');
+
+        writer.Write(stats);
+        stats.Clear();
+        Assert.Equal(1, tmp.Count("SELECT n FROM day_char WHERE app_id = 5 AND kind = 1"));
+        Assert.Equal(0, tmp.Count("SELECT count(*) FROM day_shortcut"));
+        Assert.Equal(0, tmp.Count("SELECT count(*) FROM day_hist"));
+
+        stats.CloseSessionScope(SessionKind.Prose);
+        Assert.False(stats.IsEmpty);
+        writer.Write(stats);
+        stats.Clear();
+        Assert.Equal(1, tmp.Count("SELECT n FROM day_shortcut WHERE app_id = 5 AND kind = 1 AND device_id = 2"));
+        Assert.Equal(1, Hist(tmp, 5, SessionKind.Prose)[2]);
+        Assert.Equal(1, tmp.Count("SELECT n FROM day_char WHERE app_id = 5 AND kind = 1"));
+        Assert.True(stats.IsEmpty);
+    }
 }

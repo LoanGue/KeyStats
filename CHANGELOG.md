@@ -474,8 +474,10 @@ All notable changes to this project are documented here. The format follows
 - `KeyStats.Core`: `StatsAccumulator` keys every per-day row and `key_minute`
   by app, session kind and keyboard, and `StatsWriter` writes and merges on
   that full key, histogram re-reads included (#569, step 2 of #550). The
-  caller sets the current app and keyboard. Callers do not set dimensions
-  yet, so rows still land in the unknown bucket as before.
+  caller sets the current app and keyboard; adds made while a session is
+  open stay apart, are neither written nor cleared by a periodic save, and
+  take the session's kind when it closes. Callers do not set dimensions yet,
+  so rows still land in the unknown bucket as before.
 
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
