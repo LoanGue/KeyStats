@@ -465,6 +465,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`: the lock report written to the raw stream after an
+  excluded window is tracked by `LockReport`, outside `Recorder`, with no
+  change in behaviour (#577).
 - Rythme page: bigrams rank by potential gain (#559) instead of cost against
   the global median, so hard but regular bigrams no longer lead the card.
   `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile; both read
