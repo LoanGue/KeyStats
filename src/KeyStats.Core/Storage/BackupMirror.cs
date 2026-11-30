@@ -50,6 +50,9 @@ public static class BackupMirror
         // Lignes supprimées mises à zéro dans leur page, sans écriture de plus : une enveloppe de clé
         // remplacée (ancienne phrase de secours) ne survit pas dans le miroir.
         db.Exec("PRAGMA secure_delete = FAST");
+        // Sur une machine chargée, ATTACH (ouverture de la base, du -wal et du -shm) prend parfois plusieurs
+        // secondes, que l'agent ait une transaction ouverte ou non : c'est le système de fichiers, pas un
+        // verrou de l'agent. Run tourne sur un thread du pool, hors du fil de capture et d'analyse (#614).
         using (var attach = db.Command("ATTACH $p AS src", sourcePath)) attach.ExecuteNonQuery();
         try
         {
