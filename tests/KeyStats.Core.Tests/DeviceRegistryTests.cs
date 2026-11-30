@@ -2,6 +2,7 @@ using KeyStats.Core.Analysis;
 using KeyStats.Core.Focus;
 using KeyStats.Core.Input;
 using KeyStats.Core.Recording;
+using KeyStats.Core.Storage;
 
 namespace KeyStats.Core.Tests;
 
@@ -120,6 +121,37 @@ public sealed class DeviceRegistryTests
         Assert.True(laptop > 2);
         Assert.Equal(1, tmp.Count("SELECT COUNT(*) FROM session WHERE device_id = 1"));
         Assert.Equal(1, tmp.Count($"SELECT COUNT(*) FROM session WHERE device_id = {laptop}"));
+    }
+
+    [Fact]
+    public void Premier_appareil_identifie_au_dessus_des_anciens_numeros_de_la_capture()
+    {
+        // Les clics de l'ancien brut gardent leur numéro d'exécution (souvent 2) : aucun appareil identifié ne le reprend.
+        using var tmp = new TempDb();
+        var registry = new DeviceRegistry(() => tmp.Db);
+        registry.Publish(1, Laptop);
+        registry.Publish(2, External);
+
+        Assert.Equal(KeyStatsDb.FirstDeviceId, registry.Resolve(1, 0));
+        Assert.Equal(KeyStatsDb.FirstDeviceId + 1, registry.Resolve(2, 0));
+    }
+
+    [Fact]
+    public void Apres_remise_a_zero_les_appareils_sont_relus_dans_la_base_en_cours()
+    {
+        using var first = new TempDb();
+        using var restored = new TempDb();
+        var db = first.Db;
+        var registry = new DeviceRegistry(() => db);
+        registry.Publish(1, Laptop);
+        Assert.NotEqual(0, registry.Resolve(1, 0));
+
+        // Base remplacée par une restauration pendant que l'agent tourne : l'ancien id n'y désigne rien.
+        db = restored.Db;
+        registry.Reset();
+
+        ushort id = registry.Resolve(1, 0);
+        Assert.Equal(1, restored.Count($"SELECT COUNT(*) FROM device WHERE id = {id} AND label = 'Clavier intégré'"));
     }
 
     private static long RecordSession(TempDb tmp, DeviceRegistry? devices, long startMs)

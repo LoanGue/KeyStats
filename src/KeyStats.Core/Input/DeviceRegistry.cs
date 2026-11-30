@@ -52,6 +52,16 @@ public sealed class DeviceRegistry(Func<KeyStatsDb> db)
         return _ids[captureId] = (ushort)id;
     }
 
+    /// <summary>
+    /// Thread d'analyse, base rouverte : les ids gardés sont relus dans la base en cours à la prochaine frappe,
+    /// au cas où le fichier aurait été remplacé (restauration). Les appareils publiés restent connus.
+    /// </summary>
+    public void Reset()
+    {
+        Array.Clear(_ids);
+        Array.Clear(_nextTryMs);
+    }
+
     /// <summary>L'événement avec l'id de la table à la place du numéro de la capture.</summary>
     public InputEvent Persist(in InputEvent e)
     {

@@ -550,6 +550,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `KeyStats.Core`: identified keyboards and mice get ids from 1000 up, so
+  none takes the run-local number that old raw events (mouse clicks among
+  them) still carry (#570).
+- `KeyStats.Core`: after a database reopen, device ids are read again from
+  the reopened file instead of a cache that a restore could have outdated (#570).
 - Dashboard: the Réglages page rereads the live counter setting when the
   window regains focus, so the switch follows a change made from the tray menu
   meanwhile.
