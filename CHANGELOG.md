@@ -465,6 +465,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Rythme page: bigrams rank by potential gain (#559) instead of cost against
+  the global median, so hard but regular bigrams no longer lead the card.
+  `/api/rhythm` bigrams carry `medianMs`, `fastMs` (first quartile; both read
+  inside the log buckets, the quartile moved a quarter bucket towards the
+  median so that a bigram held in one bucket has no gain), `gainMs` =
+  count × (`medianMs` − `fastMs`) and
+  `slowness`, a frequency-free z-score of the median's logarithm against all
+  measured latencies of the period; `delayMs` and `costMs` are gone. The card
+  "Bigrammes où gagner le plus" sorts by gain, abnormal slowness or error rate.
 - `KeyStats.Dashboard`: a filter change keeps each chart of the page and
   moves its series from the old values to the new ones, in 250 ms, instead
   of drawing it again from nothing (#556). A card keeps its chart under the
