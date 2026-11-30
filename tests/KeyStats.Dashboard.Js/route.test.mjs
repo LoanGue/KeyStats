@@ -132,3 +132,29 @@ test("loadOptions keeps the latest request when an older answer arrives last", a
   await older;
   assert.equal(appName(7), "Récente");
 });
+
+test("loadOptions drops a late answer once the view went back to a cached list", async (t) => {
+  const pending = {};
+  t.mock.method(globalThis, "fetch", (path) => {
+    const apps = [
+      { id: 8, name: path.endsWith("day") ? "Liste du jour" : "Liste tardive" },
+    ];
+    return new Promise((resolve) => {
+      pending[path] = () =>
+        resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ apps, devices: [] }),
+          text: async () => "",
+        });
+    });
+  });
+  const first = loadOptions(routeParams("#/ensemble?period=day"));
+  pending["/api/filters?period=day"]();
+  await first;
+  const late = loadOptions(routeParams("#/ensemble?period=year&device=5"));
+  await loadOptions(routeParams("#/ensemble?period=day"));
+  pending["/api/filters?period=year&device=5"]();
+  await late;
+  assert.equal(appName(8), "Liste du jour");
+});

@@ -78,8 +78,8 @@ export function optionsQuery(params) {
  */
 export async function loadOptions(params = new URLSearchParams()) {
   const query = optionsQuery(params);
-  if (options && loadedFor === query) return options;
   asked = query;
+  if (options && loadedFor === query) return options;
   let next;
   try {
     next = await getJson(`/api/filters${query}`);
