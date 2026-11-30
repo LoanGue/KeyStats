@@ -482,14 +482,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- `KeyStats.Core`, `KeyStats.Dashboard`: the Clavier key detail shows when
-  the key is used over the selected period, as a smoothed curve over the time
-  of day, instead of the jagged minute-by-minute series of the last day it
-  served (#628). `/api/keyboard/minutes` now sums the period's presses per
-  wall-clock minute of the day and gives `days`, the local days the key
-  served, in place of `day`; the curve is a circular Gaussian density
-  (20-minute standard deviation) in presses per hour, averaged over those
-  days.
+- `KeyStats.Core`, `KeyStats.Dashboard`: the Clavier key detail shows the
+  key's use over the period as a smoothed curve over the time of day (#628).
+  `/api/keyboard/minutes` sums presses per wall-clock minute of the day and
+  gives `days`, the days the key served, in place of `day`; the curve is a
+  Gaussian density (20-minute deviation) in presses per hour per such day.
 - `KeyStats.Dashboard`: numbers and charts visibly animate (#624). Key
   figures (overview tiles, speed peak, typo, letter, rhythm and key tiles)
   count up from zero to their value in 800 ms with an ease-out, on page
