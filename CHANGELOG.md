@@ -64,6 +64,11 @@ All notable changes to this project are documented here. The format follows
   to the next; key hold time its middle half and the published mean per
   person; the overlap rate and the regularity figures their direction
   (#629).
+- `KeyStats.Dashboard`: the Vue d'ensemble progression curve carries a
+  reading key for speed and accuracy: which direction is better, the spread
+  from one day or week to the next (each point weighted by its writing time,
+  the current partial one left out), and for speed the published mean from
+  Dhakal et al., CHI 2018. Writing time has no key (#629).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: a backup folder refused because it
   holds another `keystats.db` is reported in the `backup_failure` meta key
   with the code `foreign`, and the Réglages backup card says that the folder
