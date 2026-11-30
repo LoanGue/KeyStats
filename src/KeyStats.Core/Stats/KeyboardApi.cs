@@ -39,7 +39,7 @@ public sealed record KeyboardMinutes(int Code, int Days, IReadOnlyList<KeyMinute
 
 /// <summary>
 /// Routes de la page Clavier : <c>/api/keyboard</c> (mesures par touche et origine des chiffres) et
-/// <c>/api/keyboard/minutes?key=</c> (appuis minute par minute d'une touche).
+/// <c>/api/keyboard/minutes?key=</c> (appuis d'une touche selon l'heure de la journée).
 /// </summary>
 public static class KeyboardApi
 {
