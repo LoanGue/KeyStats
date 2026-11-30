@@ -614,6 +614,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `tests/KeyStats.Core.Tests`: the settings and control-pipe tests run in a
+  non-parallel `Timing` collection, and the two settings tests that release
+  a file lock do so from a dedicated thread (once the temporary file exists,
+  for the replacement retry); the control-pipe tests wait up to 15 s for a
+  reply and allow 3 s for a stop that must not wait. A loaded full run no
+  longer exhausts their retry windows (#576).
 - `KeyStats.Core`: an extended local backup folder (`\\?\C:\...`) is no
   longer taken for a network folder when the agent loads its settings, so
   the check that refuses the data folder itself applies to it; the

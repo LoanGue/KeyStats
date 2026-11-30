@@ -3,6 +3,7 @@ using KeyStats.Core.Settings;
 
 namespace KeyStats.Core.Tests;
 
+[Collection(TimingSensitive.Name)]
 public sealed class SettingsTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("keystats-settings-").FullName;
@@ -191,9 +192,15 @@ public sealed class SettingsTests : IDisposable
         File.WriteAllText(Path_, "{}");
         // L'agent lit settings.json (File.ReadAllBytes partage en lecture seulement) au moment du remplacement.
         var reader = new FileStream(Path_, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Delay(150, TestContext.Current.CancellationToken).ContinueWith(_ => reader.Dispose(), TaskScheduler.Default);
-        // Sinon le test passerait sans exercer la reprise (machine très chargée).
-        Assert.False(release.IsCompleted);
+        // Lâché une fois le temporaire écrit, donc pendant les reprises du remplacement : un thread dédié,
+        // que la charge du pool ne retarde pas au-delà de la fenêtre de reprise (une demi-seconde).
+        var release = Task.Factory.StartNew(() =>
+        {
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (!File.Exists(Path_ + ".tmp") && DateTime.UtcNow < deadline) Thread.Sleep(5);
+            Thread.Sleep(2 * SettingsStore.MoveDelayMs);
+            reader.Dispose();
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         SettingsStore.Save(Path_, new KeyStatsSettings { ExcludedApps = ["Signal.exe"] });
         await release;
         Assert.Equal(["Signal.exe"], SettingsStore.Load(Path_).Settings.ExcludedApps!);
