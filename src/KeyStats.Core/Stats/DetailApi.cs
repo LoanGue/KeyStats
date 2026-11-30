@@ -55,7 +55,7 @@ public static class DetailApi
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(filter);
-        var (where, values) = filter.SessionWhere(filter.Range);
+        var (where, values) = filter.Where(filter.Range);
         using var cmd = db.Command(
             $"SELECT id, start_ms, app_id, end_ms - start_ms, gross_cpm FROM session WHERE {where} ORDER BY start_ms DESC, id DESC LIMIT {MaxSessions + 1}",
             values);

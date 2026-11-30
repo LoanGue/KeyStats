@@ -55,7 +55,7 @@ public static class SpeedApi
     /// <summary>Les sessions les plus récentes d'abord, une de plus que le plafond pour savoir s'il est atteint.</summary>
     private static List<SpeedSession> SessionsOf(KeyStatsDb db, StatsFilter filter)
     {
-        var (where, values) = filter.SessionWhere(filter.Range);
+        var (where, values) = filter.Where(filter.Range);
         using var cmd = db.Command(
             "SELECT start_ms, app_id, real_cpm, gross_cpm, peak_cpm, kind, typed, typos, end_ms - start_ms, utc_offset_min FROM session WHERE "
             + where + $" ORDER BY start_ms DESC, id DESC LIMIT {MaxSessions + 1}", values);
@@ -82,7 +82,7 @@ public static class SpeedApi
         var calendar = new CalendarWeeks(filter.Range.ToDay, WeekCount);
         // Par semaine : vitesse de frappe × temps actif, temps actif, caractères nets, durée.
         var sums = new (double Typing, double Active, double Chars, double Duration)[WeekCount];
-        var (where, values) = filter.SessionWhere(calendar.Range);
+        var (where, values) = filter.Where(calendar.Range);
         using (var cmd = db.Command(
             "SELECT day, TOTAL(gross_cpm * active_ms), TOTAL(active_ms), TOTAL(chars), TOTAL(end_ms - start_ms) FROM session WHERE "
             + where + " GROUP BY day", values))

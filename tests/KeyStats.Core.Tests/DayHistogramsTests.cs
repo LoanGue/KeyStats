@@ -29,7 +29,7 @@ public sealed class DayHistogramsTests : IDisposable
     [Fact]
     public void Somme_par_sous_cle_sur_la_periode_et_le_seul_histogramme_demande()
     {
-        var map = DayHistograms.BySub(_temp.Db, s_range, HistogramKind.HoldMs);
+        var map = DayHistograms.BySub(_temp.Db, DayScope.Of(s_range), HistogramKind.HoldMs);
 
         Assert.Equal([30, 31], map.Keys.Order());
         Assert.Equal(7, map[30][3]);
@@ -41,7 +41,7 @@ public sealed class DayHistogramsTests : IDisposable
     [Fact]
     public void Somme_toutes_sous_cles_confondues()
     {
-        int[] counts = DayHistograms.Sum(_temp.Db, s_range, HistogramKind.HoldMs);
+        int[] counts = DayHistograms.Sum(_temp.Db, DayScope.Of(s_range), HistogramKind.HoldMs);
 
         Assert.Equal(7, counts[3]);
         Assert.Equal(4, counts[7]);

@@ -11,7 +11,7 @@ import { measures, prepare } from "./keyboard-measures.js";
 import { el, showEmptyPeriod } from "./states.js";
 
 const unfiltered =
-  "Les appuis suivent le filtre de clavier ; le filtre d'application ou de nature ne s'y applique pas, et les autres mesures couvrent toute la période.";
+  "Les appuis suivent les filtres ; les autres mesures couvrent toute la période.";
 
 /** Boutons des mesures ; ils restent en place, le focus ne se perd pas au changement. */
 function measurePicker(current, onPick) {

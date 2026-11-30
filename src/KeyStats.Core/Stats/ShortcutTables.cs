@@ -65,7 +65,7 @@ internal static class ShortcutTables
 
     public static List<ChordCount> Chords(KeyStatsDb db, DayRange range)
     {
-        var counts = DayHistograms.Sum(db, range, HistogramKind.Chord);
+        var counts = DayHistograms.Sum(db, DayScope.Of(range), HistogramKind.Chord);
         int last = counts.AsSpan().LastIndexOfAnyExcept(0);
         var list = new List<ChordCount>();
         for (int keys = 1; keys <= last; keys++) list.Add(new ChordCount(keys, counts[keys]));

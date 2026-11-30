@@ -16,8 +16,8 @@ public enum CsvTables
 }
 
 /// <summary>
-/// Export CSV des statistiques en clair : par jour et par session (table <c>session</c>, avec les filtres de
-/// l'en-tête), par touche (<c>key_minute</c>, filtre clavier seul). Rien ne vient du brut ni des titres de
+/// Export CSV des statistiques en clair : par jour et par session (table <c>session</c>), par touche
+/// (<c>key_minute</c>), tous avec les filtres de l'en-tête. Rien ne vient du brut ni des titres de
 /// fenêtre : seuls des nombres, des noms d'exécutables et des noms de claviers sont écrits.
 /// </summary>
 public static class CsvExport
@@ -46,7 +46,7 @@ public static class CsvExport
         ArgumentNullException.ThrowIfNull(filter);
         var csv = new CsvTable("jour", "sessions", "durée (min)", "écriture active (min)", "touches (en session)", "caractères",
             "vitesse réelle (mots/min)", "précision (%)");
-        var (where, values) = filter.SessionWhere(filter.Range);
+        var (where, values) = filter.Where(filter.Range);
         using var cmd = db.Command(
             "SELECT day, COUNT(*), TOTAL(end_ms - start_ms), TOTAL(active_ms), TOTAL(keys), TOTAL(chars), "
             + $"TOTAL(CASE WHEN kind = {(int)SessionKind.Prose} THEN typed END), TOTAL(CASE WHEN kind = {(int)SessionKind.Prose} THEN typos END) "
@@ -73,7 +73,7 @@ public static class CsvExport
         var csv = new CsvTable("début", "fin", "application", "nature", "clavier", "écriture active (s)", "touches",
             "caractères", "tapés", "effacés", "vitesse réelle (mots/min)", "vitesse de frappe (mots/min)",
             "pointe (mots/min)", "fautes", "corrections", "précision (%)");
-        var (where, values) = filter.SessionWhere(filter.Range);
+        var (where, values) = filter.Where(filter.Range);
         using var cmd = db.Command(
             "SELECT start_ms, end_ms, app_id, kind, device_id, active_ms, keys, chars, typed, deleted, real_cpm, gross_cpm, "
             + $"peak_cpm, typos, corrections FROM session WHERE {where} ORDER BY start_ms, id", values);
@@ -99,7 +99,7 @@ public static class CsvExport
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(filter);
         var csv = new CsvTable("touche", "code", "appuis", "répétitions");
-        string where = KeyboardApi.KeyMinuteWhere(clock, filter, filter.Range, out object?[] values);
+        var (where, values) = filter.MinuteWhere(clock, filter.Range);
         using var cmd = db.Command(
             $"SELECT key, TOTAL(presses), TOTAL(repeats) FROM key_minute WHERE {where} GROUP BY key ORDER BY TOTAL(presses) DESC, key", values);
         using var r = cmd.ExecuteReader();

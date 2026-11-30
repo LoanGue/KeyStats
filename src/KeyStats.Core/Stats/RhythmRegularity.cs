@@ -32,7 +32,7 @@ internal static class RhythmRegularityTable
         {
             while (r.Read()) metrics[(r.GetInt32(0), (DayMetric)r.GetInt32(1))] = (long)r.GetDouble(2);
         }
-        var ratios = DayHistograms.ByDay(db, range, HistogramKind.IntervalRatio);
+        var ratios = DayHistograms.ByDay(db, DayScope.Of(range), HistogramKind.IntervalRatio);
         var all = new int[StatsAccumulator.HistogramSize(HistogramKind.IntervalRatio)];
         var days = new List<RhythmRegularityDay>(range.Days);
         long intervals = 0, hitches = 0;

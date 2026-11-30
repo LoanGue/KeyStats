@@ -4,13 +4,15 @@ using KeyStats.Core.Web;
 
 namespace KeyStats.Core.Stats;
 
-/// <param name="Keys">Touches pressées. Avec un filtre d'appli, de nature ou de clavier : celles des sessions seulement.</param>
-/// <param name="KeysInSessions">Vrai quand <paramref name="Keys"/> ne compte que les sessions d'écriture.</param>
+/// <param name="Keys">
+/// Touches pressées, en session ou non, sous les filtres. Hors session, une touche n'a pas de nature : avec un filtre de
+/// nature, seules celles des sessions de cette nature comptent.
+/// </param>
 /// <param name="Words">Mots de 5 caractères nets écrits en session.</param>
 /// <param name="WritingMs">Temps actif des sessions, pauses de plus de 2 s exclues.</param>
 /// <param name="RealWpm">Mots nets par minute sur la durée réelle des sessions, pauses comprises ; null sans session.</param>
 /// <param name="Accuracy">1 − fautes / caractères tapés, sur les sessions de texte ; null sans texte analysé.</param>
-public sealed record OverviewTotals(long Keys, bool KeysInSessions, int Sessions, long Words, long WritingMs, double? RealWpm, double? Accuracy);
+public sealed record OverviewTotals(long Keys, int Sessions, long Words, long WritingMs, double? RealWpm, double? Accuracy);
 
 /// <param name="Monday">Lundi de la semaine (aaaa-mm-jj).</param>
 /// <param name="Partial">Semaine en cours, pas encore finie.</param>
@@ -47,20 +49,19 @@ public static class OverviewApi
 
     private static OverviewTotals TotalsOf(KeyStatsDb db, StatsFilter filter, DayRange range)
     {
-        var (where, values) = filter.SessionWhere(range);
-        using var cmd = db.Command("SELECT " + SessionSums + " FROM session WHERE " + where, values);
+        var scope = filter.Where(range);
+        using var cmd = db.Command("SELECT " + SessionSums + " FROM session WHERE " + scope.Sql, scope.Values);
         using var r = cmd.ExecuteReader();
         r.Read();
         var sums = Sums.Read(r);
-        long keys = filter.HasSessionFilter ? sums.Keys : DayKeys(db, range);
-        return new OverviewTotals(keys, filter.HasSessionFilter, sums.Sessions, sums.Chars / 5, sums.ActiveMs, sums.RealWpm, sums.Accuracy);
+        return new OverviewTotals(DayKeys(db, scope), sums.Sessions, sums.Chars / 5, sums.ActiveMs, sums.RealWpm, sums.Accuracy);
     }
 
     private static List<OverviewWeek> WeeksOf(KeyStatsDb db, StatsFilter filter)
     {
         var calendar = new CalendarWeeks(filter.Range.ToDay, WeekCount);
         var weeks = new Sums[WeekCount];
-        var (where, values) = filter.SessionWhere(calendar.Range);
+        var (where, values) = filter.Where(calendar.Range);
         using (var cmd = db.Command("SELECT day, " + SessionSums + " FROM session WHERE " + where + " GROUP BY day", values))
         using (var r = cmd.ExecuteReader())
         {
@@ -76,10 +77,11 @@ public static class OverviewApi
         return list;
     }
 
-    private static long DayKeys(KeyStatsDb db, DayRange range)
+    /// <summary>Appuis de la période sous les filtres, en session ou non.</summary>
+    private static long DayKeys(KeyStatsDb db, DayScope scope)
     {
-        using var cmd = db.Command("SELECT TOTAL(value) FROM day_metric WHERE metric = $m AND day >= $from AND day <= $to",
-            (int)DayMetric.KeyPresses, range.FromDay, range.ToDay);
+        using var cmd = db.Command($"SELECT TOTAL(value) FROM day_metric WHERE {scope.Sql} AND metric = {(int)DayMetric.KeyPresses}",
+            scope.Values);
         return (long)(double)cmd.ExecuteScalar()!;
     }
 

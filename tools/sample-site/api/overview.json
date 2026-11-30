@@ -1,8 +1,8 @@
 {
   "from": "2026-11-21",
   "to": "2026-11-27",
-  "current": {"keys": 184320, "keysInSessions": false, "sessions": 142, "words": 24410, "writingMs": 27360000, "realWpm": 56.9, "accuracy": 0.962},
-  "previous": {"keys": 171050, "keysInSessions": false, "sessions": 131, "words": 22180, "writingMs": 25560000, "realWpm": 55.6, "accuracy": 0.96},
+  "current": {"keys": 184320, "sessions": 142, "words": 24410, "writingMs": 27360000, "realWpm": 56.9, "accuracy": 0.962},
+  "previous": {"keys": 171050, "sessions": 131, "words": 22180, "writingMs": 25560000, "realWpm": 55.6, "accuracy": 0.96},
   "weeks": [
     {"monday": "2026-09-07", "partial": false, "writingMs": 34200000, "realWpm": 48.2, "accuracy": 0.941},
     {"monday": "2026-09-14", "partial": false, "writingMs": 40320000, "realWpm": 49.0, "accuracy": 0.944},
