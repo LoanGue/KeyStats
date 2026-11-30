@@ -1,5 +1,6 @@
 // Carte « Compteur à l'écran » : interrupteur, coin de l'écran et opacité, enregistrés à chaque changement.
 
+import { getJson } from "./api.js";
 import { el } from "./states.js";
 import { saveSettings, settingsCard, statusLine } from "./settings-card.js";
 
@@ -129,7 +130,10 @@ export function liveCard(settings) {
   // fait entre-temps est fusionné aux autres et envoyé ensuite, jamais perdu.
   let queued = null;
   let busy = false;
+  // Compte les changements : une relecture partie avant l'un d'eux rapporte un état périmé.
+  let changes = 0;
   async function change(patch) {
+    changes += 1;
     shown = { ...shown, ...patch };
     queued = { ...queued, ...patch };
     draw();
@@ -150,6 +154,24 @@ export function liveCard(settings) {
     shown = live;
     draw();
   }
+
+  // Le menu de l'icône de notification peut changer ce réglage pendant que la fenêtre est ailleurs :
+  // il est relu au retour du focus, sauf si un changement est en cours ou a eu lieu pendant la lecture.
+  async function reread() {
+    if (!section.isConnected) {
+      window.removeEventListener("focus", reread);
+      return;
+    }
+    if (busy) return;
+    const asked = changes;
+    const fresh = await getJson("/api/settings").catch(() => null);
+    if (!fresh?.liveCounter || changes !== asked || !section.isConnected)
+      return;
+    live = fresh.liveCounter;
+    shown = live;
+    draw();
+  }
+  window.addEventListener("focus", reread);
 
   sw.addEventListener("click", () => change({ enabled: !shown.enabled }));
   section.append(body, status.node);

@@ -7,7 +7,9 @@ namespace KeyStats.Core.Storage;
 /// Verse un <see cref="StatsAccumulator"/> dans la base. Tout est additif (UPSERT) : on peut
 /// écrire aussi souvent qu'on veut. Les histogrammes en BLOB sont relus, fusionnés et réécrits
 /// (pas de fonction SQLite maison, pour rester compatible AOT).
-/// À appeler dans une transaction ouverte par l'appelant, avec le bloc brut de la même période.
+/// Les tables par jour et <c>key_minute</c> fusionnent sur leur clé entière, dimensions comprises
+/// (appli, nature, clavier). À appeler dans une transaction ouverte par l'appelant, avec le bloc brut de la même période.
+/// La part d'une session encore ouverte n'est pas écrite : elle le sera après sa fermeture.
 /// </summary>
 public sealed class StatsWriter
 {
@@ -72,11 +74,11 @@ public sealed class StatsWriter
     {
         if (s.KeyMinutes.Count == 0) return;
         using var cmd = Prepare(
-            "INSERT INTO key_minute(ts_min, key, device_id, presses, repeats) VALUES($m, $k, $d, $p, $r) " +
+            "INSERT INTO key_minute(ts_min, app_id, kind, device_id, key, presses, repeats) VALUES($m, $a, $ki, $d, $k, $p, $r) " +
             "ON CONFLICT DO UPDATE SET presses = presses + excluded.presses, repeats = repeats + excluded.repeats",
-            "$m", "$k", "$d", "$p", "$r");
-        foreach (var ((minute, key, device), c) in s.KeyMinutes)
-            Exec(cmd, minute, key, device, c.Presses, c.Repeats);
+            "$m", "$a", "$ki", "$d", "$k", "$p", "$r");
+        foreach (var ((minute, d, key), c) in s.KeyMinutes)
+            Exec(cmd, minute, d.App, (int)d.Kind, d.Device, key, c.Presses, c.Repeats);
     }
 
     private void WriteMinutes(StatsAccumulator s)
@@ -133,32 +135,34 @@ public sealed class StatsWriter
     {
         if (s.Chars.Count == 0) return;
         using var cmd = Prepare(
-            "INSERT INTO day_char(day, kind, ch, n) VALUES($d, $k, $c, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
-            "$d", "$k", "$c", "$n");
-        foreach (var ((day, kind, ch), n) in s.Chars)
-            Exec(cmd, day, (int)kind, (int)ch, n);
+            "INSERT INTO day_char(day, app_id, kind, device_id, ch, n) VALUES($d, $a, $ki, $dv, $c, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
+            "$d", "$a", "$ki", "$dv", "$c", "$n");
+        foreach (var ((day, d, ch), n) in s.Chars)
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, (int)ch, n);
     }
 
     private void WriteBigrams(StatsAccumulator s)
     {
         if (s.Bigrams.Count == 0) return;
-        using var find = Prepare("SELECT lat FROM day_bigram WHERE day = $d AND a = $a AND b = $b", "$d", "$a", "$b");
+        using var find = Prepare(
+            "SELECT lat FROM day_bigram WHERE day = $d AND app_id = $ap AND kind = $ki AND device_id = $dv AND a = $a AND b = $b",
+            "$d", "$ap", "$ki", "$dv", "$a", "$b");
         using var cmd = Prepare(
-            "INSERT INTO day_bigram(day, a, b, n, errors, lat) VALUES($d, $a, $b, $n, $e, $l) " +
+            "INSERT INTO day_bigram(day, app_id, kind, device_id, a, b, n, errors, lat) VALUES($d, $ap, $ki, $dv, $a, $b, $n, $e, $l) " +
             "ON CONFLICT DO UPDATE SET n = n + excluded.n, errors = errors + excluded.errors, lat = coalesce(excluded.lat, lat)",
-            "$d", "$a", "$b", "$n", "$e", "$l");
+            "$d", "$ap", "$ki", "$dv", "$a", "$b", "$n", "$e", "$l");
         var merged = new int[LogScale.Buckets];
-        foreach (var ((day, a, b), t) in s.Bigrams)
+        foreach (var ((day, d, a, b), t) in s.Bigrams)
         {
             byte[]? lat = null;
             if (t.Latency is not null)
             {
                 t.Latency.CopyTo(merged, 0);
-                SetValues(find, day, (int)a, (int)b);
+                SetValues(find, day, d.App, (int)d.Kind, d.Device, (int)a, (int)b);
                 if (find.ExecuteScalar() is byte[] old) HistogramCodec.AddTo(old, merged);
                 lat = HistogramCodec.Encode(merged);
             }
-            Exec(cmd, day, (int)a, (int)b, t.N, t.Errors, lat);
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, (int)a, (int)b, t.N, t.Errors, lat);
         }
     }
 
@@ -166,55 +170,60 @@ public sealed class StatsWriter
     {
         if (s.WordLengths.Count == 0) return;
         using var cmd = Prepare(
-            "INSERT INTO day_wordlen(day, kind, len, n) VALUES($d, $k, $l, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
-            "$d", "$k", "$l", "$n");
-        foreach (var ((day, kind, len), n) in s.WordLengths)
-            Exec(cmd, day, (int)kind, len, n);
+            "INSERT INTO day_wordlen(day, app_id, kind, device_id, len, n) VALUES($d, $a, $ki, $dv, $l, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
+            "$d", "$a", "$ki", "$dv", "$l", "$n");
+        foreach (var ((day, d, len), n) in s.WordLengths)
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, len, n);
     }
 
     private void WriteShortcuts(StatsAccumulator s)
     {
         if (s.Shortcuts.Count == 0) return;
         using var cmd = Prepare(
-            "INSERT INTO day_shortcut(day, mods, key, n) VALUES($d, $m, $k, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
-            "$d", "$m", "$k", "$n");
-        foreach (var ((day, mods, key), n) in s.Shortcuts)
-            Exec(cmd, day, (int)mods, key, n);
+            "INSERT INTO day_shortcut(day, app_id, kind, device_id, mods, key, n) VALUES($d, $a, $ki, $dv, $m, $k, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
+            "$d", "$a", "$ki", "$dv", "$m", "$k", "$n");
+        foreach (var ((day, d, mods, key), n) in s.Shortcuts)
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, (int)mods, key, n);
     }
 
     private void WriteErrorPairs(StatsAccumulator s)
     {
         if (s.ErrorPairs.Count == 0) return;
         using var cmd = Prepare(
-            "INSERT INTO day_error_pair(day, typed, wanted, type, n) VALUES($d, $t, $w, $ty, $n) ON CONFLICT DO UPDATE SET n = n + excluded.n",
-            "$d", "$t", "$w", "$ty", "$n");
-        foreach (var ((day, typed, wanted, type), n) in s.ErrorPairs)
-            Exec(cmd, day, (int)typed, (int)wanted, (int)type, n);
+            "INSERT INTO day_error_pair(day, app_id, kind, device_id, typed, wanted, type, n) VALUES($d, $a, $ki, $dv, $t, $w, $ty, $n) " +
+            "ON CONFLICT DO UPDATE SET n = n + excluded.n",
+            "$d", "$a", "$ki", "$dv", "$t", "$w", "$ty", "$n");
+        foreach (var ((day, d, typed, wanted, type), n) in s.ErrorPairs)
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, (int)typed, (int)wanted, (int)type, n);
     }
 
     private void WriteMetrics(StatsAccumulator s)
     {
         if (s.Metrics.Count == 0) return;
         using var cmd = Prepare(
-            "INSERT INTO day_metric(day, metric, value) VALUES($d, $m, $v) ON CONFLICT DO UPDATE SET value = value + excluded.value",
-            "$d", "$m", "$v");
-        foreach (var ((day, metric), value) in s.Metrics)
-            Exec(cmd, day, (int)metric, value);
+            "INSERT INTO day_metric(day, app_id, kind, device_id, metric, value) VALUES($d, $a, $ki, $dv, $m, $v) " +
+            "ON CONFLICT DO UPDATE SET value = value + excluded.value",
+            "$d", "$a", "$ki", "$dv", "$m", "$v");
+        foreach (var ((day, d, metric), value) in s.Metrics)
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, (int)metric, value);
     }
 
     private void WriteHistograms(StatsAccumulator s)
     {
         if (s.Histograms.Count == 0) return;
-        using var find = Prepare("SELECT data FROM day_hist WHERE day = $d AND hist = $h AND sub = $s", "$d", "$h", "$s");
+        using var find = Prepare(
+            "SELECT data FROM day_hist WHERE day = $d AND app_id = $a AND kind = $ki AND device_id = $dv AND hist = $h AND sub = $s",
+            "$d", "$a", "$ki", "$dv", "$h", "$s");
         using var cmd = Prepare(
-            "INSERT INTO day_hist(day, hist, sub, data) VALUES($d, $h, $s, $data) ON CONFLICT DO UPDATE SET data = excluded.data",
-            "$d", "$h", "$s", "$data");
-        foreach (var ((day, kind, sub), counts) in s.Histograms)
+            "INSERT INTO day_hist(day, app_id, kind, device_id, hist, sub, data) VALUES($d, $a, $ki, $dv, $h, $s, $data) " +
+            "ON CONFLICT DO UPDATE SET data = excluded.data",
+            "$d", "$a", "$ki", "$dv", "$h", "$s", "$data");
+        foreach (var ((day, d, kind, sub), counts) in s.Histograms)
         {
             var merged = (int[])counts.Clone();
-            SetValues(find, day, (int)kind, sub);
+            SetValues(find, day, d.App, (int)d.Kind, d.Device, (int)kind, sub);
             if (find.ExecuteScalar() is byte[] old) HistogramCodec.AddTo(old, merged);
-            Exec(cmd, day, (int)kind, sub, HistogramCodec.Encode(merged));
+            Exec(cmd, day, d.App, (int)d.Kind, d.Device, (int)kind, sub, HistogramCodec.Encode(merged));
         }
     }
 

@@ -480,6 +480,17 @@ All notable changes to this project are documented here. The format follows
   page and its title; charts that no render takes back are released once the
   new content is in place.
 
+- `KeyStats.Core`: `StatsAccumulator` keys every per-day row and `key_minute`
+  by app, session kind and keyboard, and `StatsWriter` writes and merges on
+  that full key, histogram re-reads included (#569, step 2 of #550). The
+  caller sets the current app and keyboard. Callers do not set dimensions
+  yet, so rows still land in the unknown bucket as before.
+
+- `KeyStats.Core`: keystroke stats added while a session is open stay apart
+  in `StatsAccumulator`, are neither written nor cleared by a periodic save,
+  and take the session's kind when it closes (#582, step 2 of #550). Callers
+  do not open session scopes yet.
+
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
   and `key_minute` gain `app_id`, `kind` and `device_id` in their primary
@@ -544,6 +555,9 @@ All notable changes to this project are documented here. The format follows
   them) still carry (#570).
 - `KeyStats.Core`: after a database reopen, device ids are read again from
   the reopened file instead of a cache that a restore could have outdated (#570).
+- Dashboard: the Réglages page rereads the live counter setting when the
+  window regains focus, so the switch follows a change made from the tray menu
+  meanwhile.
 - `KeyStats.Core`: a database reopened after a fault keeps the Caps Lock and
   Num Lock state, and a lock change made in an excluded app before the fault
   is still written to the raw stream at the next recorded window (#565).
