@@ -1,8 +1,8 @@
 {
   "apps": [
-    {"id": 1, "name": "Code.exe"},
-    {"id": 2, "name": "firefox.exe"},
-    {"id": 3, "name": "WINWORD.EXE"}
+    {"id": 2, "name": "Firefox"},
+    {"id": 3, "name": "Microsoft Word"},
+    {"id": 1, "name": "Visual Studio Code"}
   ],
   "devices": [
     {"id": 1, "name": "Clavier du portable"},

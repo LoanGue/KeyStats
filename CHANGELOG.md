@@ -516,6 +516,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Core`, `KeyStats.Dashboard`: the header's application filter
+  lists only the apps with statistics in the selected period and keyboard,
+  plus the selected app, by product name, falling back to the executable name
+  without `.exe` (#621). `GET /api/filters` takes the `period`, `app` and
+  `device` filters (400 on an invalid one), and the dashboard reloads the list
+  when they change.
 - `KeyStats.Dashboard`: the Vue d'ensemble progression curve plots writing
   time in minutes, written like every other duration ("42 min",
   "1 h 30 min") on its axis, pointer and tooltip, instead of decimal hours

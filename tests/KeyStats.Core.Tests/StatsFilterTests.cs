@@ -93,23 +93,50 @@ public sealed class StatsFilterTests : IDisposable
     public void Route_des_filtres()
     {
         var db = _temp.Db;
-        int word = db.GetOrAddApp("winword.exe"), code = db.GetOrAddApp("code.exe");
+        int word = db.GetOrAddApp("winword.exe"), code = db.GetOrAddApp("code.exe", "Visual Studio Code");
+        int old = db.GetOrAddApp("ancien.exe");
         db.GetOrAddApp("jamais.exe");
-        int keyboard = db.GetOrAddDevice([1], "Clavier du portable", 1);
+        int keyboard = db.GetOrAddDevice([1], "Clavier du portable", 1), usb = db.GetOrAddDevice([3], "Clavier USB", 1);
         db.GetOrAddDevice([2], "Souris", 2);
-        db.Exec($"INSERT INTO app_hour VALUES (1, {code}, 1, 1, 0, 0), (2, {word}, 1, 1, 0, 0), (3, {word}, 1, 1, 0, 0)");
-        db.Exec("INSERT INTO day_metric(day, metric, value) VALUES (20261030, 1, 5), (20261102, 1, 7)");
+        db.Exec($"INSERT INTO day_metric(day, app_id, kind, device_id, metric, value) VALUES "
+            + $"(20261030, {old}, 1, {keyboard}, 1, 5), (20261125, {code}, 1, {keyboard}, 1, 7), (20261126, {word}, 1, {usb}, 1, 3)");
         long now = new DateTimeOffset(2026, 11, 27, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
         var stats = new StatsContext(db, () => now, TimeZoneInfo.Utc);
         var router = new WebRouter(Path.GetTempPath());
         FiltersApi.Register(router, stats);
+        string Get(string query) => Encoding.UTF8.GetString(router.Handle("GET", WebRouter.Origin + FiltersApi.Path + query).Body);
 
-        var response = router.Handle("GET", WebRouter.Origin + FiltersApi.Path);
         Assert.Equal(
-            $$"""{"apps":[{"id":{{code}},"name":"code.exe"},{"id":{{word}},"name":"winword.exe"}],"devices":[{"id":{{keyboard}},"name":"Clavier du portable"}],"firstDay":"2026-10-30","today":"2026-11-27"}""",
-            Encoding.UTF8.GetString(response.Body));
+            $$"""{"apps":[{"id":{{code}},"name":"Visual Studio Code"},{"id":{{word}},"name":"winword"}],"devices":[{"id":{{usb}},"name":"Clavier USB"},{"id":{{keyboard}},"name":"Clavier du portable"}],"firstDay":"2026-10-30","today":"2026-11-27"}""",
+            Get(""));
+        Assert.Contains($$"""{"apps":[{"id":{{old}},"name":"ancien"},{"id":{{code}},"name":"Visual Studio Code"},{"id":{{word}},"name":"winword"}]""", Get("?period=all"));
+        // Le filtre d'appli ne réduit pas la liste ; l'appli choisie y reste sans données dans la période.
+        Assert.Contains($$"""{"apps":[{"id":{{code}},"name":"Visual Studio Code"}]""", Get($"?device={keyboard}&app={code}"));
+        Assert.Contains($$"""{"apps":[{"id":{{old}},"name":"ancien"},{"id":{{code}},"name":"Visual Studio Code"}]""", Get($"?device={keyboard}&app={old}"));
+        Assert.Equal(400, router.Handle("GET", WebRouter.Origin + FiltersApi.Path + "?period=siecle").Status);
+
         Assert.Equal(new DayRange(20261030, Today), stats.Filter(WebQuery.Parse("period=all"))!.Range);
+
+        // Jour d'avant le schéma v4 : day_metric n'y porte pas l'appli, la session si.
+        int notes = db.GetOrAddApp("notepad.exe");
+        db.Exec("INSERT INTO day_metric(day, app_id, kind, device_id, metric, value) VALUES (20260601, 0, 0, 0, 1, 9)");
+        db.Exec($"""
+            INSERT INTO session (day, start_ms, end_ms, app_id, title_id, device_id, kind, chars, typed, deleted, keys, text_keys, repeats,
+                active_ms, gross_cpm, net_cpm, real_cpm, peak_cpm, typos, collateral, corrections, unanalyzed, retyped, reformulations, overlaps, kspc)
+            VALUES (20260601, 0, 1, {notes}, NULL, {keyboard}, 1, 100, 100, 0, 100, 100, 0, 60000, 300, 0, 250, NULL, 0, 0, 0, 0, 0, 0, 0, 1)
+            """);
+        Assert.Contains($$"""{"id":{{notes}},"name":"notepad"}""", Get("?period=all"));
+        Assert.DoesNotContain("notepad", Get(""));
     }
+
+    [Theory]
+    [InlineData("code.exe", null, "code")]
+    [InlineData("WINWORD.EXE", "", "WINWORD")]
+    [InlineData("code.exe", "Visual Studio Code", "Visual Studio Code")]
+    [InlineData(".exe", null, ".exe")]
+    [InlineData("outil", null, "outil")]
+    public void Nom_affiche_d_une_appli(string exe, string? product, string expected) =>
+        Assert.Equal(expected, FiltersApi.DisplayName(exe, product));
 
     [Fact]
     public void Route_recoit_les_parametres_et_refuse_les_filtres_invalides()

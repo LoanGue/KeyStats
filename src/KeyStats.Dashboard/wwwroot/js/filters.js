@@ -57,13 +57,44 @@ function segment(container, options, current, onPick) {
   );
 }
 
-/** Liste des applications et des claviers, lue une fois par ouverture de la fenêtre. */
-export async function loadOptions() {
-  options = await getJson("/api/filters");
-  return options;
+let loadedFor = null;
+let asked = null;
+
+/** Filtres de l'adresse tels quels, pour /api/filters : la liste des applications suit la période et le clavier. */
+export function optionsQuery(params) {
+  const query = new URLSearchParams();
+  for (const key of keys) {
+    const value = params.get(key);
+    if (value) query.set(key, value);
+  }
+  const text = query.toString();
+  return text ? `?${text}` : "";
 }
 
-/** Nom d'une application d'après /api/filters, ou son numéro quand elle n'y figure pas. */
+/**
+ * Applications qui ont des données dans la vue de l'adresse, et claviers ; relues seulement quand ces filtres
+ * changent. Une adresse que l'API refuse (400) reçoit la liste sans filtres, comme readFilters les écartera.
+ * Une réponse arrivée après une demande plus récente est écartée : elle ne remplace pas la liste de la vue en cours.
+ */
+export async function loadOptions(params = new URLSearchParams()) {
+  const query = optionsQuery(params);
+  asked = query;
+  if (options && loadedFor === query) return options;
+  let next;
+  try {
+    next = await getJson(`/api/filters${query}`);
+  } catch (error) {
+    if (!query || error.status !== 400) throw error;
+    next = await getJson("/api/filters");
+  }
+  if (asked === query) {
+    options = next;
+    loadedFor = query;
+  }
+  return next;
+}
+
+/** Nom d'une application d'après /api/filters (vue en cours), ou son numéro quand elle n'y figure pas. */
 export function appName(id) {
   const app = options ? options.apps.find((a) => a.id === id) : null;
   return app ? app.name : `Application ${id}`;
