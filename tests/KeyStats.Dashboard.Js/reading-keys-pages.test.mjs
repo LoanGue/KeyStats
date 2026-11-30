@@ -10,7 +10,7 @@ globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
 globalThis.matchMedia = () => ({ matches: false });
 const js = "../../src/KeyStats.Dashboard/wwwroot/js/";
 const { chartCard } = await import(`${js}chart-card.js`);
-const { distributionCard } = await import(`${js}speed-sessions.js`);
+const { distributionCard } = await import(`${js}speed-distribution.js`);
 const { quantile } = await import(`${js}speed-stats.js`);
 const { accuracyCard } = await import(`${js}typos-text.js`);
 const { holdCard } = await import(`${js}rhythm-hold.js`);

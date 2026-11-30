@@ -13,7 +13,7 @@ const { binsOption } =
 const { hoursCard } =
   await import("../../src/KeyStats.Dashboard/wwwroot/js/speed-breakdown.js");
 const { distributionCard } =
-  await import("../../src/KeyStats.Dashboard/wwwroot/js/speed-sessions.js");
+  await import("../../src/KeyStats.Dashboard/wwwroot/js/speed-distribution.js");
 
 const tip = (option, dataIndex) => option.tooltip.formatter([{ dataIndex }]);
 const session = (localHour, realWpm) => ({
