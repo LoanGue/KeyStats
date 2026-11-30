@@ -15,6 +15,8 @@ public sealed partial class KeyStatsDb : IDisposable
 
     private readonly SqliteConnection _conn;
     private readonly Dictionary<string, int> _apps = new(StringComparer.Ordinal);
+    // Applis dont le nom de produit a déjà été écrit depuis l'ouverture.
+    private readonly HashSet<int> _named = [];
     private readonly Dictionary<string, int> _layoutIds = new(StringComparer.Ordinal);
     private readonly Dictionary<int, LayoutTable> _layouts = [];
     private bool _inTransaction;
@@ -114,10 +116,23 @@ public sealed partial class KeyStatsDb : IDisposable
 
     // ---- Référentiels ----
 
-    /// <summary>Identifiant de l'appli (nom d'exécutable, mis en minuscules).</summary>
-    public int GetOrAddApp(string exe)
+    /// <summary>
+    /// Identifiant de l'appli (nom d'exécutable, mis en minuscules). <paramref name="name"/>, nom du produit lu dans
+    /// les informations de version, remplace celui de la base s'il en diffère, une fois par appli et par ouverture.
+    /// </summary>
+    public int GetOrAddApp(string exe, string? name = null)
     {
-        exe = exe.ToLowerInvariant();
+        int id = AppId(exe.ToLowerInvariant());
+        if (name is { Length: > 0 } && _named.Add(id))
+        {
+            using var rename = Command("UPDATE app SET name = $n WHERE id = $id AND name IS NOT $n", name, id);
+            rename.ExecuteNonQuery();
+        }
+        return id;
+    }
+
+    private int AppId(string exe)
+    {
         if (_apps.TryGetValue(exe, out int id)) return id;
         using (var find = Command("SELECT id FROM app WHERE exe = $e", exe))
         {

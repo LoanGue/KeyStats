@@ -7,7 +7,7 @@ namespace KeyStats.Core.Storage;
 /// </summary>
 public static class Schema
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     internal static readonly string[] Migrations =
     [
@@ -220,6 +220,11 @@ public static class Schema
         ALTER TABLE session ADD COLUMN utc_offset_min INTEGER;
         """,
         SchemaV4.Migration,
+        // Version 5 : nom du produit pour l'affichage (FileDescription, sinon ProductName des informations de version
+        // de l'exécutable), jamais tiré d'un titre de fenêtre. NULL tant que l'agent n'a pas revu l'appli.
+        """
+        ALTER TABLE app ADD COLUMN name TEXT;
+        """,
     ];
 }
 
