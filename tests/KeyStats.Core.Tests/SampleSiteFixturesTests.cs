@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -72,6 +73,39 @@ public sealed class SampleSiteFixturesTests
             .Order(StringComparer.Ordinal);
         var routes = Table.Select(row => row.Route).Order(StringComparer.Ordinal);
         Assert.Equal(routes, files);
+    }
+
+    /// <summary>Routes de Core servies seulement en POST : elles n'ont pas de fichier d'exemple.</summary>
+    private static readonly string[] PostOnly =
+    [
+        "agent/start",
+        "backup/folder",
+        "backup/run",
+        "export",
+        "key/hello",
+        "key/passphrase",
+        "recompute/cancel",
+        "setup",
+    ];
+
+    /// <summary>
+    /// Chaque constante <c>/api/…</c> de Core est soit une route GET qui a son fichier d'exemple, soit
+    /// une route POST listée dans <see cref="PostOnly"/> : une nouvelle route GET sans donnée d'exemple
+    /// fait échouer ce test.
+    /// </summary>
+    [Fact]
+    public void Chaque_route_de_Core_a_son_fichier_d_exemple()
+    {
+        var routes = typeof(WebRouter).Assembly.GetTypes()
+            .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .Where(v => v.StartsWith("/api/", StringComparison.Ordinal))
+            .Select(v => v["/api/".Length..])
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+        var known = Table.Select(row => row.Route).Concat(PostOnly).Order(StringComparer.Ordinal);
+        Assert.Equal(known, routes);
     }
 
     [Fact]
