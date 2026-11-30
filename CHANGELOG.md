@@ -482,6 +482,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: on the Clavier heatmap, the Taux de faute, Durée
+  d'appui and Lenteur measures color keys on a logarithmic scale, so 10 %
+  stands apart from 1 % (#627). A key with fewer than 50 presses stays
+  neutral, its value and press count kept in its tooltip, so one rare key at
+  100 % no longer flattens the scale; such keys also leave the mean delay
+  behind Lenteur. The sample site's `&` key is now such a rare key.
+
 - `tests/KeyStats.Core.Tests`: `AnalyzerTests` is split by capability into
   partial files (sessions, typos, shortcuts, characters, privacy), with no
   test changed (#261).
