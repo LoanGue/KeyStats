@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `KeyStats.Agent`, `KeyStats.Dashboard`: a backup folder refused because it
+  holds another `keystats.db` is reported in the `backup_failure` meta key
+  with the code `foreign`, and the Réglages backup card says that the folder
+  holds another database, left intact (#573).
 - `tests/KeyStats.Core.Tests`: `SampleSiteFixturesTests` reads every file of
   `tools/sample-site/api` with the generated JSON contexts, refusing unknown
   and missing required fields, and checks that each file has its response

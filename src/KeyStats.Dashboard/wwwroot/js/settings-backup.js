@@ -41,6 +41,8 @@ const causes = {
   missing: "dossier introuvable",
   io: "fichier impossible à lire ou à écrire",
   sqlite: "base ou copie refusée par SQLite",
+  foreign:
+    "le dossier contient une autre base keystats.db, laissée intacte",
 };
 
 /** Ligne « Dernier échec » de la carte, ou null s'il n'y en a pas eu depuis la dernière sauvegarde. */
