@@ -1,6 +1,6 @@
 // Carte de graphique commune aux pages : titre, légende, zone ECharts et tableau masqué de ses valeurs.
 
-import { loadCharts, mount } from "./charts.js";
+import { drawKept, loadCharts } from "./charts.js";
 import { el } from "./states.js";
 
 export const chartsMissing =
@@ -108,10 +108,18 @@ export function chartCard(spec) {
   }
   if (spec.after) section.append(spec.after);
   if (spec.footnote) section.append(el("p", "chart-footnote", spec.footnote));
-  return { section, node, option: node ? spec.option : null };
+  return {
+    section,
+    node,
+    option: node ? spec.option : null,
+    key: spec.key ?? spec.title,
+  };
 }
 
-/** Trace les cartes une fois dans la page ; sans ECharts, seules leurs zones de graphique changent. */
+/**
+ * Trace les cartes une fois dans la page ; sans ECharts, seules leurs zones de graphique changent.
+ * Une carte du même titre au rendu précédent reprend son graphique (drawKept) : c.node devient ce nœud.
+ */
 export async function drawCharts(cards, isCurrent) {
   const drawn = cards.filter((c) => c.node);
   // Aucune carte de la page ne porte de graphique : ECharts n'a pas à être chargé.
@@ -125,5 +133,12 @@ export async function drawCharts(cards, isCurrent) {
     return;
   }
   if (!isCurrent()) return;
-  for (const c of shown()) mount(echarts, c.node, c.option);
+  // Clé : page (sans les filtres), titre, puis rang parmi les cartes du même titre.
+  const page = location.hash.split("?")[0];
+  const seen = new Map();
+  for (const c of shown()) {
+    const n = seen.get(c.key) ?? 0;
+    seen.set(c.key, n + 1);
+    c.node = drawKept(echarts, `${page} ${c.key} ${n}`, c.node, c.option);
+  }
 }

@@ -2,6 +2,7 @@
 
 import { initAgentStart, showAgentStart } from "./agent-start.js";
 import { getJson } from "./api.js";
+import { releaseDetached } from "./charts.js";
 import { filterQuery, loadOptions, renderFilters } from "./filters.js";
 import { defaultPage, pages } from "./pages.js";
 import { parseRoute } from "./route.js";
@@ -126,6 +127,8 @@ async function render() {
     cancelLoading();
     if (ctx.isCurrent()) {
       view.removeAttribute("aria-busy");
+      // Graphiques de l'ancien contenu que ce rendu n'a pas repris.
+      releaseDetached();
       playEntrance(view, fresh);
       shownPage = id;
     }

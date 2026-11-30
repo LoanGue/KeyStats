@@ -29,6 +29,7 @@ test("a card with a chart still loads ECharts and mounts its option", async () =
   globalThis.ResizeObserver = class {
     observe() {}
   };
+  globalThis.location = { hash: "#/vitesse" };
   const option = { series: [] };
   try {
     await drawCharts(
@@ -38,6 +39,7 @@ test("a card with a chart still loads ECharts and mounts its option", async () =
   } finally {
     delete globalThis.window;
     delete globalThis.ResizeObserver;
+    delete globalThis.location;
   }
   assert.deepEqual(set, [option]);
 });

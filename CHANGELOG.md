@@ -465,6 +465,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `KeyStats.Dashboard`: a filter change keeps each chart of the page and
+  moves its series from the old values to the new ones, in 250 ms, instead
+  of drawing it again from nothing (#556). A card keeps its chart under the
+  page and its title; charts that no render takes back are released once the
+  new content is in place.
+
 - `KeyStats.Core`: schema v4 (#557, step 1 of #550). `day_char`, `day_bigram`,
   `day_wordlen`, `day_shortcut`, `day_error_pair`, `day_metric`, `day_hist`
   and `key_minute` gain `app_id`, `kind` and `device_id` in their primary
