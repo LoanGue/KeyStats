@@ -10,9 +10,6 @@ import { keyName, keyOfCode } from "./keyboard-layout.js";
 import { measures, prepare } from "./keyboard-measures.js";
 import { el, showEmptyPeriod } from "./states.js";
 
-const unfiltered =
-  "Les appuis suivent les filtres ; les autres mesures couvrent toute la période.";
-
 /** Boutons des mesures ; ils restent en place, le focus ne se perd pas au changement. */
 function measurePicker(current, onPick) {
   const group = el("div", "seg small");
@@ -76,7 +73,6 @@ function heatCard(data, state, onPick) {
     body,
     wide: true,
     className: "keyboard-card",
-    footnote: data.dayTablesUnfiltered ? unfiltered : undefined,
   }).section;
 }
 
@@ -95,12 +91,11 @@ async function showDetail(state, data, ctx, code, announce) {
   const query = `${ctx.query ? `${ctx.query}&` : "?"}key=${code}`;
   const k = keyOfCode(code);
   const name = keyName(k);
-  const footnote = data.dayTablesUnfiltered ? unfiltered : undefined;
   replaceDetail(state, waiting(name));
   let spec;
   try {
     const minutes = await getJson(`/api/keyboard/minutes${query}`);
-    spec = detailCard(k, name, data, minutes, footnote);
+    spec = detailCard(k, name, data, minutes);
   } catch {
     spec = {
       title: `Touche ${name}`,

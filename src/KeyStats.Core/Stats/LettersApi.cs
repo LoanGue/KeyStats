@@ -23,15 +23,11 @@ public sealed record LettersWordLength(int Length, long Count, double French);
 /// <param name="French">Lettres par mot du français de référence, comptées comme ici (coupure à tout ce qui n'est pas une lettre).</param>
 public sealed record LettersWords(long Count, double? Average, int? Median, double? Prose, double? Code, double French);
 
-/// <param name="DayTablesUnfiltered">
-/// Vrai avec un filtre d'appli ou de clavier, que les tables par jour ignorent : tout est alors compté sur la période.
-/// Le filtre de nature, lui, s'applique.
-/// </param>
 /// <param name="Letters">Les 26 lettres de a à z.</param>
 /// <param name="WordLengths">Longueurs de 1 à <see cref="LettersApi.MaxLength"/>.</param>
 /// <param name="Sources">Sources des références : français des lettres, anglais des lettres, français des mots.</param>
 public sealed record LettersStats(
-    string From, string To, bool DayTablesUnfiltered, IReadOnlyList<LettersLetter> Letters,
+    string From, string To, IReadOnlyList<LettersLetter> Letters,
     IReadOnlyList<LettersWordLength> WordLengths, LettersWords Words, IReadOnlyList<string> Sources);
 
 /// <summary>
@@ -54,7 +50,8 @@ public static class LettersApi
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(filter);
-        var lengths = LengthsByKind(db, filter);
+        var scope = filter.Where(filter.Range);
+        var lengths = LengthsByKind(db, scope);
         var all = new long[SessionBuilder.MaxWordLength + 1];
         foreach (var counts in lengths.Values)
         {
@@ -63,20 +60,14 @@ public static class LettersApi
         var words = new LettersWords(all.Sum(), Average(all), Median(all), Average(lengths.GetValueOrDefault(SessionKind.Prose)),
             Average(lengths.GetValueOrDefault(SessionKind.Code)), WordLengths.French.Average);
         return new LettersStats(StatsFilter.Iso(filter.Range.FromDay), StatsFilter.Iso(filter.Range.ToDay),
-            filter.AppId is not null || filter.DeviceId is not null, LettersOf(db, filter), Bins(all), words,
+            LettersOf(db, scope), Bins(all), words,
             [LetterFrequencies.French.Source, LetterFrequencies.English.Source, WordLengths.French.Source]);
     }
 
-    private static string Where(StatsFilter filter, out object?[] values)
-    {
-        values = filter.Kind is { } kind ? [filter.Range.FromDay, filter.Range.ToDay, (int)kind] : [filter.Range.FromDay, filter.Range.ToDay];
-        return filter.Kind is null ? "day >= $from AND day <= $to" : "day >= $from AND day <= $to AND kind = $kind";
-    }
-
-    private static List<LettersLetter> LettersOf(KeyStatsDb db, StatsFilter filter)
+    private static List<LettersLetter> LettersOf(KeyStatsDb db, DayScope scope)
     {
         var counts = new long[26];
-        using (var cmd = db.Command($"SELECT ch, TOTAL(n) FROM day_char WHERE {Where(filter, out var values)} GROUP BY ch", values))
+        using (var cmd = db.Command($"SELECT ch, TOTAL(n) FROM day_char WHERE {scope.Sql} GROUP BY ch", scope.Values))
         using (var r = cmd.ExecuteReader())
         {
             while (r.Read())
@@ -107,10 +98,10 @@ public static class LettersApi
         return shares;
     }
 
-    private static Dictionary<SessionKind, long[]> LengthsByKind(KeyStatsDb db, StatsFilter filter)
+    private static Dictionary<SessionKind, long[]> LengthsByKind(KeyStatsDb db, DayScope scope)
     {
         var map = new Dictionary<SessionKind, long[]>();
-        using var cmd = db.Command($"SELECT kind, len, TOTAL(n) FROM day_wordlen WHERE {Where(filter, out var values)} GROUP BY kind, len", values);
+        using var cmd = db.Command($"SELECT kind, len, TOTAL(n) FROM day_wordlen WHERE {scope.Sql} GROUP BY kind, len", scope.Values);
         using var r = cmd.ExecuteReader();
         while (r.Read())
         {

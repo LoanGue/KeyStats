@@ -7,9 +7,6 @@ import { el } from "./states.js";
 const top = "--chart";
 const pad = "--chart-typing";
 
-const unfiltered =
-  "Les chiffres couvrent toute la période : les filtres d'application, de nature et de clavier ne s'y appliquent pas.";
-
 /** Barre décorative : la part de la rangée du haut, puis celle du pavé. */
 function bar(d) {
   const box = el("span", "digit-bar");
@@ -59,7 +56,6 @@ export function digitsCard(data) {
     title: "Chiffres : rangée du haut ou pavé",
     note: "Pour chaque chiffre, d'où il a été tapé.",
     className: "digits-card",
-    footnote: data.dayTablesUnfiltered ? unfiltered : undefined,
   };
   if (!total) return { ...card, empty: "Aucun chiffre tapé sur la période." };
   const list = el("ul", "digit-rows");

@@ -6,10 +6,6 @@ import { frequencyCard } from "./letters-frequency.js";
 import { lengthsCard, wordsCard } from "./letters-words.js";
 import { el, showEmptyPeriod } from "./states.js";
 
-// Les tables par jour connaissent la nature de session, pas l'application ni le clavier.
-const unfiltered =
-  "Le filtre d'application ou de clavier ne s'applique pas à cette carte : elle couvre toute la frappe de la période.";
-
 const isEmpty = (data) =>
   !data.words.count && !data.letters.some((l) => l.count);
 
@@ -30,14 +26,7 @@ export async function renderLetters(view, ctx) {
       `Référence française : ${frenchWords}. Ce français parlé a des mots un peu plus courts qu'un texte écrit.`,
     ],
     [lengthsCard(data.wordLengths), `Référence française : ${frenchWords}.`],
-  ].map(([spec, note]) =>
-    chartCard({
-      ...spec,
-      footnote: [note, data.dayTablesUnfiltered && unfiltered]
-        .filter(Boolean)
-        .join(" "),
-    }),
-  );
+  ].map(([spec, note]) => chartCard({ ...spec, footnote: note }));
   const grid = el("div", "chart-grid letters-grid");
   grid.append(...cards.map((c) => c.section));
   view.replaceChildren(grid);
