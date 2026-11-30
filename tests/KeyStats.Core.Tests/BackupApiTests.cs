@@ -272,9 +272,10 @@ public sealed class BackupApiTests : IDisposable
             }
         });
         agent.Start();
-        Assert.Equal("saved", BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere));
+        string result = BackupApi.SaveFolder(_tmp.DbPath, settings, _elsewhere);
         agent.Join();
         Assert.Null(agentError);
+        Assert.Equal("saved", result);
         var load = SettingsStore.Load(settings);
         Assert.False(load.Settings.LiveCounter.Enabled);
         Assert.Equal(_elsewhere, load.Settings.BackupFolder);
