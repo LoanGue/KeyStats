@@ -4,9 +4,11 @@ using KeyStats.Core.Focus;
 namespace KeyStats.Core.Settings;
 
 /// <summary>
-/// Contenu de <c>settings.json</c>, lu par l'agent et écrit par le tableau de bord. Une clé absente
+/// Contenu de <c>settings.json</c>, lu par l'agent et écrit par le tableau de bord ; l'agent y écrit aussi le
+/// choix du compteur en direct de son menu. Les deux écrivains passent par <see cref="SettingsStore.Update"/>,
+/// sous un verrou partagé, et gardent ce que l'autre a modifié. Une clé absente
 /// garde sa valeur par défaut ; une clé inconnue est ignorée, pour qu'une version plus ancienne lise
-/// le fichier d'une plus récente. Seuls des noms d'exécutables et des seuils y figurent, jamais de texte.
+/// le fichier d'une plus récente. Seuls des noms d'exécutables, des seuils, des choix et le dossier de sauvegarde y figurent, jamais de texte tapé.
 /// </summary>
 public sealed class KeyStatsSettings
 {
