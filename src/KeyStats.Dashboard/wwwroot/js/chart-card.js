@@ -1,6 +1,7 @@
 // Carte de graphique commune aux pages : titre, légende, zone ECharts et tableau masqué de ses valeurs.
 
 import { drawKept, loadCharts, releaseDetached } from "./charts.js";
+import { readingKey } from "./reading-key.js";
 import { el } from "./states.js";
 
 export const chartsMissing =
@@ -75,7 +76,7 @@ export function legend(items) {
  * Carte d'un graphique. spec : title, note (texte ou nœuds), aside (nœud en haut à droite), wide,
  * className, footnote, et soit empty (message à la place du graphique), soit body (contenu HTML
  * déjà lisible), label, headers, rows (tableau masqué) et option, l'un ou l'autre ou les deux ;
- * after : contenu lisible placé sous le graphique.
+ * key : clé de lecture (reading-key.js) sous le graphique, absente si empty ; after : contenu lisible placé ensuite.
  */
 export function chartCard(spec) {
   const section = el(
@@ -102,6 +103,7 @@ export function chartCard(spec) {
     fillTable(table, spec.headers, spec.rows);
     section.append(node, hidden);
   }
+  if (spec.key && !spec.empty) section.append(readingKey(spec.key));
   if (spec.after) section.append(spec.after);
   if (spec.footnote) section.append(el("p", "chart-footnote", spec.footnote));
   return {

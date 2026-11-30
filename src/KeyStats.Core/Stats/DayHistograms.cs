@@ -7,8 +7,10 @@ namespace KeyStats.Core.Stats;
 public sealed record HistogramBin(double FromMs, double? ToMs, long Count);
 
 /// <param name="MedianMs">Médiane approchée de l'histogramme ; null s'il est vide.</param>
+/// <param name="Q1Ms">Premier quartile, approché comme la médiane ; null si vide.</param>
+/// <param name="Q3Ms">Troisième quartile, approché comme la médiane ; null si vide.</param>
 /// <param name="Bins">Cases logarithmiques, de la plus courte à la dernière non vide.</param>
-public sealed record TimeDistribution(double? MedianMs, IReadOnlyList<HistogramBin> Bins)
+public sealed record TimeDistribution(double? MedianMs, double? Q1Ms, double? Q3Ms, IReadOnlyList<HistogramBin> Bins)
 {
     public static TimeDistribution Of(LogScale scale, ReadOnlySpan<int> counts)
     {
@@ -20,9 +22,11 @@ public sealed record TimeDistribution(double? MedianMs, IReadOnlyList<HistogramB
             double upper = scale.UpperBound(i);
             bins.Add(new HistogramBin(scale.LowerBound(i), double.IsPositiveInfinity(upper) ? null : upper, counts[i]));
         }
-        double median = scale.Median(counts);
-        return new TimeDistribution(double.IsNaN(median) ? null : median, bins);
+        return new TimeDistribution(
+            Known(scale.Quantile(counts, 0.5)), Known(scale.Quantile(counts, 0.25)), Known(scale.Quantile(counts, 0.75)), bins);
     }
+
+    private static double? Known(double v) => double.IsNaN(v) ? null : v;
 }
 
 /// <summary>Lecture de la table <c>day_hist</c> sur une période et ses filtres.</summary>

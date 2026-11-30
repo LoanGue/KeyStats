@@ -29,7 +29,7 @@
     {"a": "k", "b": "i", "count": 41, "medianMs": 164, "fastMs": 153, "gainMs": 451, "slowness": 0.34, "errorRate": 0.081}
   ],
   "hold": {
-    "medianMs": 95.3,
+    "medianMs": 95.3, "q1Ms": 67.1, "q3Ms": 130.2,
     "bins": [
       {"fromMs": 10.0, "toMs": 11.801, "count": 0},
       {"fromMs": 11.801, "toMs": 13.926, "count": 0},

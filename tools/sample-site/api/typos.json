@@ -54,7 +54,7 @@
   ],
   "types": {"substitutions": 2410, "omissions": 612, "insertions": 438, "transpositions": 180},
   "delay": {
-    "medianMs": 412.0,
+    "medianMs": 412.0, "q1Ms": 334.0, "q3Ms": 743.0,
     "bins": [
       {"fromMs": 50.0, "toMs": 61.1, "count": 0},
       {"fromMs": 61.1, "toMs": 74.6, "count": 0},

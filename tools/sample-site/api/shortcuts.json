@@ -44,7 +44,7 @@
   ],
   "overlap": {"rolls": 3870, "shiftHeld": 1190, "shortcuts": 1612},
   "durations": {
-    "medianMs": 31.6,
+    "medianMs": 31.6, "q1Ms": 20.4, "q3Ms": 46.7,
     "bins": [
       {"fromMs": 0, "toMs": 5.9, "count": 1},
       {"fromMs": 5.9, "toMs": 6.963, "count": 33},

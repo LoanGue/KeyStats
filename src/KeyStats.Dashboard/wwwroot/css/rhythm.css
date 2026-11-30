@@ -279,3 +279,9 @@
   justify-content: flex-end;
   gap: 8px 28px;
 }
+
+/* La clé de lecture vaut pour les trois chiffres : une ligne pleine sous eux, alignée à droite. */
+.rhythm-figures > .reading-key {
+  flex-basis: 100%;
+  text-align: right;
+}

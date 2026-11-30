@@ -55,6 +55,15 @@ All notable changes to this project are documented here. The format follows
   et al., CHI 2018 (transcription of English sentences, cited in a tooltip).
   Accuracy has no published reference: the study counts errors left in the
   final text, not corrected ones (#629).
+- `KeyStats.Core`: the time distributions of `/api/rhythm`, `/api/shortcuts`
+  and `/api/typos` return `q1Ms` and `q3Ms`, the first and third quartiles,
+  read from the histogram like the median (#629).
+- `KeyStats.Dashboard`: reading keys on the Vitesse, Fautes and Rythme cards.
+  The speed distribution gives the middle half of the sessions and the
+  published mean and standard deviation; day accuracy its spread from one day
+  to the next; key hold time its middle half and the published mean per
+  person; the overlap rate and the regularity figures their direction
+  (#629).
 - `KeyStats.Agent`, `KeyStats.Dashboard`: a backup folder refused because it
   holds another `keystats.db` is reported in the `backup_failure` meta key
   with the code `foreign`, and the Réglages backup card says that the folder

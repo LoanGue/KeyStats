@@ -1,7 +1,8 @@
 // Cartes de la page Fautes sur le texte tapé : précision par jour, paires confondues, accents.
 
 import { baseOption, token, valueAxis } from "./charts.js";
-import { dayLong, dayTick, nf, pct } from "./format.js";
+import { dayLong, dayTick, nf, nf1, pct } from "./format.js";
+import { sd } from "./reading-key.js";
 import { el } from "./states.js";
 
 const MIN_DAY = 200; // caractères de texte qu'il faut à un jour pour être « meilleur jour »
@@ -40,9 +41,22 @@ export function accuracyCard(data) {
     figure("Meilleur jour", best?.accuracy),
   );
   const round = (v) => (v == null ? null : Math.round(v * 1000) / 10);
+  // Chaque jour pèse ses caractères tapés, comme dans la précision de la période.
+  const spread = sd(
+    days.map((d) => d.accuracy),
+    days.map((d) => d.typed),
+  );
   return {
     ...card,
     aside,
+    // Pas de repère publié : l'étude de référence compte les fautes laissées, pas celles reprises.
+    key: {
+      sense: "up",
+      spread:
+        spread == null
+          ? null
+          : `±\u00a0${nf1.format(spread * 100)}\u00a0pt d'un jour à l'autre`,
+    },
     label: `Précision par jour, ${pct(data.accuracy)} sur la période`,
     headers: ["Jour", "Caractères tapés", "Précision"],
     rows: days.map((d) => [
