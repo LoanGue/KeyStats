@@ -1,33 +1,42 @@
 // Fragment d'adresse et filtres de l'en-tête (route.js, filters.js).
-// Les tests qui chargent les options passent en dernier : readFilters lit ensuite la liste chargée.
+// filters.js garde la liste chargée en état de module : chaque test qui la lit ou la charge prend sa propre
+// instance du module, donc l'ordre des tests ne compte pas.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  appName,
   filterQuery,
-  loadOptions,
   optionsQuery,
-  readFilters,
 } from "../../src/KeyStats.Dashboard/wwwroot/js/filters.js";
 import {
   parseRoute,
   routeParams,
 } from "../../src/KeyStats.Dashboard/wwwroot/js/route.js";
 
-const read = (query) => readFilters(new URLSearchParams(query));
+const filtersUrl = new URL(
+  "../../src/KeyStats.Dashboard/wwwroot/js/filters.js",
+  import.meta.url,
+);
+let instances = 0;
+/** Nouvelle instance de filters.js, sans liste chargée. */
+const fresh = () => import(`${filtersUrl.href}?instance=${++instances}`);
+const reader = (filters) => (query) =>
+  filters.readFilters(new URLSearchParams(query));
 const known = (id) => ["ensemble", "vitesse"].includes(id);
 
-test("readFilters keeps a known period and drops the former kind filter", () => {
+test("readFilters keeps a known period and drops the former kind filter", async () => {
+  const read = reader(await fresh());
   assert.deepEqual(read("period=month&kind=code"), { period: "month" });
 });
 
-test("readFilters drops unknown values and the hidden week period", () => {
+test("readFilters drops unknown values and the hidden week period", async () => {
+  const read = reader(await fresh());
   assert.deepEqual(read("period=week&other=1"), {});
   assert.deepEqual(read("period=decade"), {});
 });
 
-test("readFilters ignores app and device ids before options load", () => {
+test("readFilters ignores app and device ids before options load", async () => {
+  const read = reader(await fresh());
   assert.deepEqual(read("app=3&device=1&period=day"), { period: "day" });
 });
 
@@ -61,6 +70,9 @@ test("optionsQuery keeps the raw filters of the address, in a fixed order", () =
 });
 
 test("loadOptions follows the filters of the address and keeps the list until they change", async (t) => {
+  const filters = await fresh();
+  const { appName, loadOptions } = filters;
+  const read = reader(filters);
   const asked = [];
   const answers = {
     "/api/filters?period=day": {
@@ -109,6 +121,7 @@ test("loadOptions follows the filters of the address and keeps the list until th
 });
 
 test("loadOptions keeps the latest request when an older answer arrives last", async (t) => {
+  const { appName, loadOptions } = await fresh();
   const pending = {};
   t.mock.method(globalThis, "fetch", (path) => {
     const apps = path.endsWith("year")
@@ -134,6 +147,7 @@ test("loadOptions keeps the latest request when an older answer arrives last", a
 });
 
 test("loadOptions drops a late answer once the view went back to a cached list", async (t) => {
+  const { appName, loadOptions } = await fresh();
   const pending = {};
   t.mock.method(globalThis, "fetch", (path) => {
     const apps = [
